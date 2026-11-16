@@ -54,7 +54,7 @@ public partial class ColonyScreen
     // The mouse moved over the map, `point` in tiles: the colonist under it, or else the tile.
     void Hover(Vector2 point)
     {
-        if ((view!.Figures ? Inspect.WorkerUnder(Colony, point.X, point.Y) : Inspect.WorkerAt(Colony, point.X, point.Y)) is Worker w)
+        if (view!.WorkerUnder(point.X, point.Y) is Worker w)
             (view!.HoverWorker, view.HoverTile) = (w.Id, null);
         else
         {

@@ -62,16 +62,44 @@ public sealed record Waiting(int X, int Y, string What, Explanation Why);
 public static class Inspect
 {
     /// <summary>
-    /// The colonist under tile-space point (x, y) when colonists are drawn as figures standing on their feet (step A4):
-    /// of the figures covering the point (a box `width` wide and `height` tall standing on each one's feet), the one
-    /// standing lowest, since it is drawn in front and so is what the player sees there (on a tie, the lowest number);
-    /// if none covers it, the one whose feet are nearest within `reach`, as <see cref="WorkerAt"/>.
+    /// The box a colonist's figure covers, in tiles (step A4): standing, 1 wide and 1.5 tall on their feet at (x, y);
+    /// collapsed, lying on its side, 1.5 wide and 1 tall, its middle a quarter tile above the feet (as ColonyView
+    /// draws it). Used for picking and for canopy fading, so both match what is on screen.
     /// </summary>
-    public static Worker? WorkerUnder(Colony colony, double x, double y, double width = 1, double height = 1.5, double reach = 0.7) =>
-        (colony.Work?.Workers ?? Array.Empty<Worker>())
-            .Where(w => Math.Abs(x - w.X) <= width / 2 && y <= w.Y && y >= w.Y - height)
-            .OrderByDescending(w => w.Y).ThenBy(w => w.Id.Value)
-            .FirstOrDefault() ?? WorkerAt(colony, x, y, reach);
+    public static Box FigureBox(double x, double y, bool lying) =>
+        lying ? new Box(x - 0.75, y - 0.75, 1.5, 1) : new Box(x - 0.5, y - 1.5, 1, 1.5);
+
+    /// <summary>
+    /// The colonist under tile-space point (x, y) when colonists are drawn as figures (step A4). `drawnAt` gives where
+    /// each colonist is drawn (between two ticks it can differ from where the simulation has them), and `order`
+    /// lists them in drawing order, last on top; both default to the simulation's positions and list.
+    ///
+    /// Of the figures whose <see cref="FigureBox"/> covers the point, the one drawn last (the frontmost) is chosen; if
+    /// none covers it, the one whose drawn feet are nearest within `reach`.
+    /// </summary>
+    public static Worker? WorkerUnder(Colony colony, double x, double y, Func<Worker, (double X, double Y)>? drawnAt = null,
+                                      IReadOnlyList<Worker>? order = null, double reach = 0.7)
+    {
+        drawnAt ??= w => (w.X, w.Y);
+        var workers = order ?? (colony.Work?.Workers ?? Array.Empty<Worker>()).ToList();
+        for (int i = workers.Count - 1; i >= 0; i--)
+        {
+            var (wx, wy) = drawnAt(workers[i]);
+            var box = FigureBox(wx, wy, workers[i].Collapsed != null);
+            if (x >= box.X && x <= box.Right && y >= box.Y && y <= box.Bottom)
+                return workers[i];
+        }
+        Worker? best = null;
+        double near = reach * reach;
+        foreach (var w in workers)
+        {
+            var (wx, wy) = drawnAt(w);
+            double d = (wx - x) * (wx - x) + (wy - y) * (wy - y);
+            if (d <= near)
+                (best, near) = (w, d);
+        }
+        return best;
+    }
 
     /// <summary>The colonist nearest the middle of tile-space point (x, y), within `reach` metres, or null.</summary>
     public static Worker? WorkerAt(Colony colony, double x, double y, double reach = 0.7)

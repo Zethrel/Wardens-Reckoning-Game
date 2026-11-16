@@ -141,4 +141,39 @@ public class InspectTests
         // Far from everyone, nobody.
         Assert.Null(Inspect.WorkerUnder(colony, ada.X + 5, ada.Y + 5));
     }
+
+    [Fact]
+    public void A_lying_figure_is_picked_where_it_lies_not_where_it_would_stand()
+    {
+        // Standing at (10, 10): 9.5..10.5 across, 8.5..10 up. Lying: 9.25..10.75 across, 9.25..10.25 up.
+        Assert.Equal(new Box(9.5, 8.5, 1, 1.5), Inspect.FigureBox(10, 10, false));
+        Assert.Equal(new Box(9.25, 9.25, 1.5, 1), Inspect.FigureBox(10, 10, true));
+    }
+
+    [Fact]
+    public void Picking_uses_where_figures_are_drawn_and_the_one_drawn_last_wins()
+    {
+        var (colony, _) = Founded();
+        var workers = colony.Work!.Workers.ToList();
+        var (a, b) = (workers[0], workers[1]);
+        // Both drawn on the same spot far from where the simulation has them: the one drawn last (b) is picked.
+        (double, double) Spot(Worker w) => w == a || w == b ? (50.0, 50.0) : (w.X, w.Y);
+        Assert.Equal(b.Id, Inspect.WorkerUnder(colony, 50, 49, Spot, new[] { a, b })!.Id);
+        Assert.Equal(a.Id, Inspect.WorkerUnder(colony, 50, 49, Spot, new[] { b, a })!.Id);
+        // The simulation's own position no longer counts once the figure is drawn elsewhere.
+        if (Math.Abs(a.X - 50) > 2 || Math.Abs(a.Y - 50) > 2)
+            Assert.NotEqual(a.Id, Inspect.WorkerUnder(colony, a.X, a.Y - 1, Spot, new[] { a, b })?.Id);
+    }
+
+    [Fact]
+    public void A_collapsed_colonist_is_picked_by_their_head_on_the_ground_not_in_the_air()
+    {
+        var (colony, _) = Founded();
+        var a = colony.Work!.Workers.First();
+        (double, double) Far(Worker w) => w == a ? (40.0, 40.0) : (w.X + 100, w.Y + 100);
+        var order = new[] { a };
+        a.Collapsed = "hunger";
+        Assert.Equal(a.Id, Inspect.WorkerUnder(colony, 39.3, 39.8, Far, order)!.Id);     // the head, lying to the left
+        Assert.Null(Inspect.WorkerUnder(colony, 40, 38.7, Far, order));                 // where a standing head would be
+    }
 }

@@ -70,10 +70,26 @@ The ring under a picked colonist is a circle squashed to half its height
 (the `0.5f` in `new Vector2(1, 0.5f)`), so it lies flat round the feet.
 
 A circle could be clicked anywhere near its middle. A figure is tall, so a
-click on the head has to count too. `Inspect.WorkerUnder` (in `src/Colony`,
-with tests) looks for the figures whose box covers the point and picks the
-one standing lowest, since that one is drawn in front. If no figure covers it,
-it falls back to the nearest feet, as before.
+click on the head has to count too. `Inspect.FigureBox` gives the box a figure
+covers: standing, 1 wide and 1.5 tall on the feet; lying, 1.5 wide and 1 tall.
+`Inspect.WorkerUnder` (in `src/Colony`, with tests) goes through the figures
+from the one drawn last to the first and picks the first whose box covers the
+point: the one drawn last is the one in front.
+
+Two details came from Codex's review of this step:
+- It uses where each colonist is *drawn*, not where the simulation has them.
+  Between two ticks a walking colonist is drawn part of the way along
+  (`DrawnAt`), so the two can differ by a fraction of a tile. `ColonyView`
+  passes its own positions and drawing order in:
+
+  ```csharp
+  Inspect.WorkerUnder(c, x, y, w => { var at = DrawnAt(w); return (at.X, at.Y); }, order);
+  ```
+
+  `w => ...` is a small function written in place (Python's `lambda w: ...`).
+- A collapsed colonist is picked, and faded under trees, by their lying box.
+
+If no figure covers the point, the nearest feet within reach win, as before.
 
 ## Exercise
 

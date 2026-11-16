@@ -98,6 +98,19 @@ public partial class ColonyView : Node2D
             before[w.Id.Value] = (w.X, w.Y);
     }
 
+    /// <summary>
+    /// The colonist drawn under map point (x, y) (step A4): as figures, by where they are drawn and in the order they
+    /// are drawn (the frontmost wins), so a click picks what the player sees; as circles, the nearest within reach.
+    /// </summary>
+    public Worker? WorkerUnder(double x, double y)
+    {
+        var c = colony();
+        if (!Figures)
+            return Inspect.WorkerAt(c, x, y);
+        var order = (c.Work?.Workers ?? Array.Empty<Worker>()).OrderBy(w => DrawnAt(w).Y).ToList();
+        return Inspect.WorkerUnder(c, x, y, w => { var at = DrawnAt(w); return (at.X, at.Y); }, order);
+    }
+
     /// <summary>Where a colonist is drawn now.</summary>
     Vector2 DrawnAt(Worker w)
     {
@@ -242,7 +255,7 @@ public partial class ColonyView : Node2D
                 {
                     var at = DrawnAt(w);
                     // The colonist as drawn: a figure 1 × 1.5 tiles on their feet, or a circle.
-                    targets.Add(new Canopy.Target(at.Y, Figures ? new Box(at.X - 0.5, at.Y - 1.5, 1, 1.5)
+                    targets.Add(new Canopy.Target(at.Y, Figures ? Inspect.FigureBox(at.X, at.Y, w.Collapsed != null)
                                                                 : new Box(at.X - lastRadius, at.Y - lastRadius, 2 * lastRadius, 2 * lastRadius)));
                     // The trees that can be in front: from one column left to one right, from their row to 3 rows below
                     // (a crown reaches less than 3 tiles up from its foot and one tile to each side).
