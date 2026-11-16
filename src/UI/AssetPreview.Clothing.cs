@@ -92,6 +92,7 @@ public partial class AssetPreview
                 var picture = ReadPixels(folder + build + part + ".png");
                 for (int i = 0; i < Skins.Length; i++)
                 {
+                    skinned.Add("bodies/" + build + part);
                     string name = Skinned("bodies/" + build + part, i);
                     if (picture is var (width, height, bytes) && mask is var (_, _, maskBytes) && maskBytes.Length == bytes.Length)
                     {
@@ -119,8 +120,11 @@ public partial class AssetPreview
         return (image.GetWidth(), image.GetHeight(), image.GetData());
     }
 
-    // A base body's layer in skin `i`: "bodies/male_body" becomes "bodies/male_body@1". Other layers are as they are.
-    static string Skinned(string layer, int i) => layer.StartsWith("bodies/") ? layer + "@" + i : layer;
+    // The layers made once in each skin (the base bodies', Style I's skin and heads).
+    readonly HashSet<string> skinned = new();
+
+    // A skinned layer in skin `i`: "bodies/male_body" becomes "bodies/male_body@1". Other layers are as they are.
+    string Skinned(string layer, int i) => skinned.Contains(layer) ? layer + "@" + i : layer;
 
     // C: to the clothing patch and back.
     void ToggleClothing()
@@ -129,7 +133,7 @@ public partial class AssetPreview
         if (clothing)
         {
             clothingCamera = camera!.Position;
-            camera.Position = new Vector2(ClothLeft + ClothWide / 2f, ClothHigh / 2f);
+            camera.Position = new Vector2(ClothLeft + (ClothWide + 2 + StyleWide) / 2f, ClothHigh / 2f);
         }
         else if (clothingCamera is Vector2 back)
             camera!.Position = back;
@@ -137,7 +141,7 @@ public partial class AssetPreview
 
     string ClothingLine() => "Clothing (C): " + string.Join(", ", Dressed.Select(d => d.Name))
                              + " · bare, own outfit, green tunic, blue-grey trousers, both · grass, dark ground, snow, wood"
-                             + " · base bodies' skin: " + Skins[skin].Name + " (S)"
+                             + " · skin of the base bodies and Style I: " + Skins[skin].Name + " (S)" + "\n" + StyleILine()
                              + (missingFits.Count > 0 ? "\nMissing fit, not drawn (red mark): " + string.Join("; ", missingFits) : "");
 
     // One figure in one outfit, standing on `feet`: the layers drawn in order, each 1 × 1.5 tiles. The bare body
@@ -148,9 +152,12 @@ public partial class AssetPreview
                     outfit.Lower == null ? null : Dressed[who].Clothes + "/boots", feet);
 
     // One figure wearing the given garments (null: that slot left empty), each looked up for its build.
-    void DrawDressed(int who, string? lower, string? upper, string? boots, Vector2 feet)
+    void DrawDressed(int who, string? lower, string? upper, string? boots, Vector2 feet) =>
+        DrawFitted(Dressed[who].Build, Dressed[who].Body, Dressed[who].Head, lower, upper, boots, feet);
+
+    // A figure of `build`: its body layer, the garments looked up for the build, its head layer, in that order.
+    void DrawFitted(string build, string body, string head, string? lower, string? upper, string? boots, Vector2 feet)
     {
-        var (_, build, body, head, _) = Dressed[who];
         var rect = new Rect2(feet.X - 0.5f, feet.Y - 1.5f, 1, 1.5f);
         bool warned = false;
         void Layer(string name)

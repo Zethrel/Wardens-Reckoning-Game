@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Zethrel. All rights reserved. See LICENSE.
+using System.Text.Json;
+
 namespace WardensReckoning.Colony;
 
 /// <summary>A colour as red, green and blue, each 0 to 255.</summary>
@@ -12,6 +14,49 @@ public sealed record SkinPalette(string Name, Rgb Light, Rgb Mid, Rgb Dark)
 {
     /// <summary>The three shades in order, light first.</summary>
     public Rgb[] Shades => new[] { Light, Mid, Dark };
+
+    /// <summary>One of the three shades.</summary>
+    public Rgb Of(Shade shade) => shade switch { Shade.Light => Light, Shade.Mid => Mid, _ => Dark };
+}
+
+/// <summary>Which of a skin palette's three shades a pixel belongs to.</summary>
+public enum Shade { Dark, Mid, Light }
+
+/// <summary>
+/// A picture's skin pixels by position (Style I, step A3l): for each shade, the (x, y) of every pixel drawn in it.
+/// Style I's skin uses more colours than three, so its pixels can't be found by colour; the artist listed them
+/// instead, in a `skin_shades.json` beside the pictures, one list for each picture that carries skin.
+/// </summary>
+public sealed record SkinShades(SkinPalette Source, IReadOnlyDictionary<string, IReadOnlyDictionary<Shade, IReadOnlyList<(int X, int Y)>>> Pictures)
+{
+    /// <summary>
+    /// Reads a `skin_shades.json` (its text): `source_skin_palette` (the three shades the art was drawn in, as hex
+    /// like "a96443") and `skin_shade_positions`: for each picture, for each shade, a list of [x, y].
+    /// </summary>
+    public static SkinShades Read(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        var source = root.GetProperty("source_skin_palette");
+        var palette = new SkinPalette("source", Hex(source, "light"), Hex(source, "mid"), Hex(source, "dark"));
+        var pictures = new Dictionary<string, IReadOnlyDictionary<Shade, IReadOnlyList<(int X, int Y)>>>();
+        foreach (var picture in root.GetProperty("skin_shade_positions").EnumerateObject())
+        {
+            var shades = new Dictionary<Shade, IReadOnlyList<(int X, int Y)>>();
+            foreach (var shade in picture.Value.EnumerateObject())
+                shades[Enum.Parse<Shade>(shade.Name, ignoreCase: true)] =
+                    shade.Value.EnumerateArray().Select(p => (p[0].GetInt32(), p[1].GetInt32())).ToList();
+            pictures[picture.Name] = shades;
+        }
+        return new SkinShades(palette, pictures);
+    }
+
+    // "a96443" as a colour: two hex digits each for red, green and blue.
+    static Rgb Hex(JsonElement palette, string shade)
+    {
+        string hex = palette.GetProperty(shade).GetString()!;
+        return new Rgb(Convert.ToByte(hex[..2], 16), Convert.ToByte(hex[2..4], 16), Convert.ToByte(hex[4..6], 16));
+    }
 }
 
 /// <summary>A body part's place in the outfit: trousers, tunic or boots.</summary>
@@ -74,6 +119,42 @@ public static class Appearance
             if (shade < 0)
                 continue;
             (result[i], result[i + 1], result[i + 2]) = (target[shade].R, target[shade].G, target[shade].B);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// A copy of a picture `width` pixels wide with its skin shifted from <paramref name="from"/> to
+    /// <paramref name="to"/>, by position (Style I, step A3l): each pixel listed under a shade moves by that shade's
+    /// difference, channel by channel, kept within 0 to 255:
+    ///
+    ///     new = original + to's shade − from's shade
+    ///
+    /// So a pixel a little lighter than its shade stays a little lighter: the shading inside a shade is kept (unless
+    /// a channel hits 0 or 255). Alpha and every pixel not listed are copied as they are. Shifting to the same palette
+    /// gives the picture back unchanged. A position outside the picture, or on a see-through pixel, is skipped.
+    /// </summary>
+    public static byte[] Shift(byte[] rgba, int width, IReadOnlyDictionary<Shade, IReadOnlyList<(int X, int Y)>> positions,
+                               SkinPalette from, SkinPalette to)
+    {
+        if (width <= 0 || rgba.Length % (4 * width) != 0)
+            throw new ArgumentException("The picture must be RGBA rows of the given width.");
+        int height = rgba.Length / (4 * width);
+        var result = (byte[])rgba.Clone();
+        foreach (var (shade, pixels) in positions)
+        {
+            Rgb a = from.Of(shade), b = to.Of(shade);
+            foreach (var (x, y) in pixels)
+            {
+                if (x < 0 || y < 0 || x >= width || y >= height)
+                    continue;
+                int i = 4 * (y * width + x);
+                if (rgba[i + 3] == 0)
+                    continue;
+                result[i] = (byte)Math.Clamp(rgba[i] + b.R - a.R, 0, 255);
+                result[i + 1] = (byte)Math.Clamp(rgba[i + 1] + b.G - a.G, 0, 255);
+                result[i + 2] = (byte)Math.Clamp(rgba[i + 2] + b.B - a.B, 0, 255);
+            }
         }
         return result;
     }

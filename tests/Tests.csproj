@@ -25,5 +25,7 @@
     <None Include="../content/*.json" Link="content/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The tree pictures' manifest (step 27a), so the tests read the real one. -->
     <None Include="../assets/vegetation/manifest.json" Link="assets/vegetation/manifest.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Style I's skin positions (step A3l), so the tests read the real ones. -->
+    <None Include="../assets/prototype-style-i-v0.1/*/skin_shades.json" Link="assets/prototype-style-i-v0.1/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

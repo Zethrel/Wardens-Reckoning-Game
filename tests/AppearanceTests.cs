@@ -100,4 +100,73 @@ public class AppearanceTests
     {
         Assert.IsType<Fit.Empty>(Clothes().Resolve("male", GarmentSlot.Upper, null));
     }
+
+    // ---- Style I: shifting skin by position (step A3l) --------------------------------------------------------------
+
+    static SkinShades StyleI(string build) => SkinShades.Read(File.ReadAllText(
+        Path.Combine(AppContext.BaseDirectory, "assets", "prototype-style-i-v0.1", build, "skin_shades.json")));
+
+    // A picture `width` wide from rows of (colour, alpha).
+    static byte[] Row(params (Rgb Colour, byte Alpha)[] pixels) => Picture(pixels);
+
+    [Fact]
+    public void Shifting_moves_each_listed_pixel_by_its_shades_difference_and_keeps_its_offset()
+    {
+        var from = Appearance.Reference;
+        var to = Appearance.Test;
+        // Three pixels in a row: the dark shade itself, a pixel 10 lighter than the mid shade, and the light shade.
+        var near = new Rgb((byte)(from.Mid.R + 10), (byte)(from.Mid.G + 10), (byte)(from.Mid.B + 10));
+        var picture = Row((from.Dark, 255), (near, 255), (from.Light, 255));
+        var positions = new Dictionary<Shade, IReadOnlyList<(int X, int Y)>>
+        {
+            [Shade.Dark] = new[] { (0, 0) }, [Shade.Mid] = new[] { (1, 0) }, [Shade.Light] = new[] { (2, 0) },
+        };
+        var result = Appearance.Shift(picture, 3, positions, from, to);
+        var shifted = new Rgb((byte)(to.Mid.R + 10), (byte)(to.Mid.G + 10), (byte)(to.Mid.B + 10));
+        Assert.Equal(Row((to.Dark, 255), (shifted, 255), (to.Light, 255)), result);
+    }
+
+    [Fact]
+    public void Shifting_leaves_unlisted_and_see_through_pixels_and_alpha_alone_and_stops_at_0_and_255()
+    {
+        var from = Appearance.Reference;
+        var dark = new SkinPalette("very dark", new(0, 0, 0), new(0, 0, 0), new(0, 0, 0));
+        var picture = Row((Outline, 255), (from.Light, 0), (from.Light, 180), (new Rgb(255, 255, 255), 255));
+        var positions = new Dictionary<Shade, IReadOnlyList<(int X, int Y)>>
+        {
+            [Shade.Light] = new[] { (1, 0), (2, 0), (9, 9) },          // (9, 9) is outside: skipped
+        };
+        var result = Appearance.Shift(picture, 4, positions, from, dark);
+        // The outline and the white pixel aren't listed; the see-through one is skipped; the listed one goes to black.
+        Assert.Equal(Row((Outline, 255), (from.Light, 0), (new Rgb(0, 0, 0), 180), (new Rgb(255, 255, 255), 255)), result);
+    }
+
+    [Fact]
+    public void Shifting_to_the_art_s_own_palette_changes_nothing()
+    {
+        var shades = StyleI("male");
+        var picture = Row((Appearance.Reference.Light, 255), (Outline, 255));
+        var all = new Dictionary<Shade, IReadOnlyList<(int X, int Y)>> { [Shade.Light] = new[] { (0, 0), (1, 0) } };
+        Assert.Equal(picture, Appearance.Shift(picture, 2, all, shades.Source, shades.Source));
+    }
+
+    [Theory]
+    [InlineData("male", 99, 12)]
+    [InlineData("female", 54, 26)]
+    public void Style_I_s_skin_positions_are_read_and_lie_on_a_32_by_48_picture(string build, int skin, int face)
+    {
+        var shades = StyleI(build);
+        // Style I was drawn in Human v5's three skin shades, so the trial's test skin applies to it as it is.
+        Assert.Equal((Appearance.Reference.Light, Appearance.Reference.Mid, Appearance.Reference.Dark),
+                     (shades.Source.Light, shades.Source.Mid, shades.Source.Dark));
+        Assert.Equal(new[] { "exposed_skin", "head" }, shades.Pictures.Keys.OrderBy(k => k));
+        Assert.Equal(skin, shades.Pictures["exposed_skin"].Values.Sum(p => p.Count));
+        Assert.Equal(face, shades.Pictures["head"].Values.Sum(p => p.Count));
+        foreach (var picture in shades.Pictures.Values)
+        {
+            var all = picture.Values.SelectMany(p => p).ToList();
+            Assert.Equal(all.Count, all.Distinct().Count());              // no pixel in two shades
+            Assert.All(all, p => Assert.True(p.X is >= 0 and < 32 && p.Y is >= 0 and < 48));
+        }
+    }
 }

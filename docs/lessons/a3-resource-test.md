@@ -285,6 +285,30 @@ missing fit draws nothing either, never another build's picture, but a red box
 goes round the figure and the panel names the build, slot and garment. The
 "fit check" at the wood's right end shows both.
 
+## Step A3l: Style I, and skin shifted by position
+
+Style I is drawn differently from the base bodies: each build has its own clothes,
+there is no bare body, and the skin uses more colours than three. So its skin
+can't be found by colour, as `Recolour` does. Its artist listed every skin pixel's
+position instead, under its shade, in `skin_shades.json`.
+
+`SkinShades.Read` turns that file into lists of `(X, Y)` pairs (a tuple, like
+Python's `(x, y)`), one list per shade. `Appearance.Shift` then moves each listed
+pixel by its shade's difference:
+
+```csharp
+result[i] = (byte)Math.Clamp(rgba[i] + b.R - a.R, 0, 255);
+```
+
+`a` is the shade the art was drawn in, `b` the new one. A pixel slightly lighter
+than its shade stays slightly lighter, so the shading inside the skin survives.
+`Math.Clamp` keeps the result between 0 and 255 (Python's `max(0, min(255, v))`),
+and `(byte)` turns the number back into one byte. A picture is a flat row of
+bytes, so the pixel at `(x, y)` starts at `4 * (y * width + x)`.
+
+Both ways live side by side: the base bodies keep `Recolour` with their masks,
+Style I uses `Shift` with its positions. S switches both at once.
+
 ## Exercise
 
 1. In `AssetPreview.Resources.cs`, change `BoardHalf` from 10 to 12. What
@@ -306,5 +330,8 @@ goes round the figure and the panel names the build, slot and garment. The
    `dotnet test`: which test notices?
 8. In `LoadClothing`, add `"male"` to the dwarf's builds. What happens at the
    fit check, and why is that not the same as the tunic fitting?
+9. In `Appearance.Shift`, remove `Math.Clamp(` and its `, 0, 255)`, and set the
+   test skin's `Light` to `new(255, 255, 255)`. What happens to Style I's lightest
+   skin pixels, and why? (Hint: a byte can't hold 260.)
 
 Put each change back afterwards.

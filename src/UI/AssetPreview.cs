@@ -76,6 +76,7 @@ public partial class AssetPreview : Node2D
         LoadColonyTrees();
         LoadResources();
         LoadClothing();
+        LoadStyleI();
 
         TextureFilter = TextureFilterEnum.Nearest;
         // Ask Godot to measure how long each frame takes to render (read in _Process).
@@ -218,6 +219,7 @@ public partial class AssetPreview : Node2D
             DrawWood();
         DrawBoard();
         DrawClothing();
+        DrawStyleI();
         DrawMarks();
         drawMs = (Time.GetTicksUsec() - start) / 1000.0;
     }
