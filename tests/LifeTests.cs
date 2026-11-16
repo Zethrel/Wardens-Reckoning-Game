@@ -486,6 +486,90 @@ public class LifeTests
         Refused(s => s["work"]!["schedules"]![0]!["name"] = "standard day");                           // name taken
         Refused(s => s["work"]!["schedules"]![0]!["id"] = "standard_day");                             // not the colony's
         Refused(s => s["work"]!["schedules"] = new JsonArray());                                       // Bram's is gone
+        Refused(s => s["work"]!["schedules"]![0]!["hours"]![3] = "99");                                // a number, not a block
+        Refused(s => s["work"]!["schedules"]![0]!["hours"]![3] = "Work");                              // block names are lowercase
+        foreach (var id in new[] { "colony_01", "colony_0", "colony_-1", "colony_+1", "colony_ 1", "colony_x", "colony_",
+                                   "colony_99999999999", "Colony_1" })
+            Refused(s => s["work"]!["schedules"]![0]!["id"] = id);                                     // not written as the colony writes it
+    }
+
+    [Fact]
+    public void Colony_schedule_ids_are_written_one_way()
+    {
+        foreach (var id in new[] { "colony_1", "colony_9", "colony_10", "colony_2147483647" })
+            Assert.True(Work.IsColonyScheduleId(id), id);
+        foreach (var id in new[] { "colony_01", "colony_0", "colony_-1", "colony_+1", "colony_x", "colony_", "colony_1 ",
+                                   "colony_2147483648", "colony_١", "standard_day" })
+            Assert.False(Work.IsColonyScheduleId(id), id);
+    }
+
+    [Fact]
+    public void A_refused_template_change_leaves_everything_as_it_was()
+    {
+        var camp = new Camp(people: 2);
+        var late = camp.Work.AddSchedule("Late Shift", Day(Block.Flexible));
+        string before = ColonySave.Text(camp.Colony);
+        var undefined = Day(Block.Work);
+        undefined[5] = (Block)99;                                       // C# lets an enum hold any number
+        Assert.Throws<ArgumentException>(() => camp.Work.AddSchedule("Odd", undefined));
+        Assert.Throws<ArgumentException>(() => camp.Work.EditSchedule(late.Id, "Late Shift", undefined));
+        Assert.Throws<ArgumentException>(() => camp.Work.EditSchedule(late.Id, "Standard Day", Day(Block.Work)));
+        Assert.Throws<ArgumentException>(() => camp.Work.EditSchedule(late.Id, "", Day(Block.Work)));
+        Assert.Throws<ArgumentException>(() => camp.Work.AddSchedule("Late shift", Day(Block.Work)));
+        Assert.Equal(before, ColonySave.Text(camp.Colony));
+        Assert.Equal(new[] { "standard_day", late.Id }, camp.Work.Schedules.Select(t => t.Id));
+    }
+
+    [Fact]
+    public void Templates_are_listed_by_number_past_nine_and_editing_one_urges_every_follower()
+    {
+        var camp = new Camp(people: 3);
+        for (int i = 1; i <= 11; i++)
+            camp.Work.AddSchedule("T" + i, Day(Block.Work));
+        Assert.Equal(new[] { "standard_day" }.Concat(Enumerable.Range(1, 11).Select(i => "colony_" + i)),
+                     camp.Work.Schedules.Select(t => t.Id));          // colony_10 after colony_9, not after colony_1
+        foreach (var p in camp.People)
+            camp.Work.SetSchedule(p.Id, "colony_10");
+        camp.RunMinutes(5);
+        camp.Work.EditSchedule("colony_10", "T10", Day(Block.Recreation));
+        var loaded = ColonySave.Read(ColonySave.Text(camp.Colony), Real);
+        Assert.Equal(ColonySave.Text(camp.Colony), ColonySave.Text(loaded));                       // eleven templates round-trip
+        Assert.All(camp.People, p =>
+        {
+            Assert.Equal(Block.Recreation, camp.Work.BlockOf(p));
+            Assert.True(p.NextThink <= camp.Colony.Now.Tick + 1);                                    // every follower thinks again
+        });
+    }
+
+    [Fact]
+    public void A_save_with_the_colonys_templates_goes_on_the_same_and_a_repeated_id_is_refused()
+    {
+        var straight = new Camp(people: 2);
+        var halves = new Camp(people: 2);
+        foreach (var camp in new[] { straight, halves })
+        {
+            var hours = Day(Block.Work);
+            for (int h = 0; h < 8; h++)
+                hours[h] = Block.Sleep;
+            hours[12] = Block.Meals;
+            hours[20] = Block.Recreation;
+            var early = camp.Work.AddSchedule("Early", hours);
+            camp.Work.AddSchedule("Spare", Day(Block.Flexible));
+            camp.Work.SetSchedule(camp.People[0].Id, early.Id);
+            camp.RunMinutes(300);
+        }
+        var loaded = ColonySave.Read(ColonySave.Text(halves.Colony), Real);
+        Assert.Equal(ColonySave.Text(halves.Colony), ColonySave.Text(loaded));
+        for (int i = 0; i < Calendar.MinutesPerDay; i++)
+        {
+            straight.Colony.RunMinutes(1);
+            loaded.RunMinutes(1);
+        }
+        Assert.Equal(ColonySave.Fingerprint(straight.Colony), ColonySave.Fingerprint(loaded));
+
+        var twice = ColonySave.Write(halves.Colony);
+        twice["work"]!["schedules"]![1]!["id"] = "colony_1";                                           // two templates, one id
+        Assert.Throws<ColonySaveException>(() => ColonySave.Read(twice.ToJsonString(), Real));
     }
 
     [Fact]

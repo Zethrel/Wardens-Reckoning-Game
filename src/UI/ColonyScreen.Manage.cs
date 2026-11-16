@@ -329,7 +329,12 @@ public partial class ColonyScreen
                                       TooltipText = t.Name + ": followed by " + work.UsersOf(t.Id) + (work.Protected(t.Id) ? " (protected: copy it to change it)" : "") };
             button.Pressed += () =>
             {
-                if (id != draftId && DraftChanged)
+                if (id == draftId)
+                {
+                    ShowManage();          // already open: keep its unsaved changes, just keep the button pressed
+                    return;
+                }
+                if (DraftChanged)
                 {
                     Status("Apply or discard the changes to " + draftName + " first.", true);
                     return;
@@ -354,7 +359,17 @@ public partial class ColonyScreen
         var nameRow = new HBoxContainer();
         var nameEdit = new LineEdit { Text = draftName, Editable = !locked, MaxLength = Work.ScheduleNameLength,
                                       CustomMinimumSize = new Vector2(260, 0), TooltipText = locked ? "Standard Day can't be renamed" : "The template's name" };
-        nameEdit.TextChanged += text => draftName = text;
+        // The Apply and Discard buttons and the "Unsaved changes" note are made further down; typing a name updates
+        // them in place (rebuilding the panel would take the cursor out of the box).
+        Button? apply = null, discard = null;
+        Label? unsaved = null;
+        nameEdit.TextChanged += text =>
+        {
+            draftName = text;
+            discard!.Disabled = !DraftChanged;
+            apply!.Disabled = !DraftChanged || locked;
+            unsaved!.Visible = DraftChanged;
+        };
         nameEdit.TextSubmitted += _ => ShowManage();
         nameRow.AddChild(nameEdit);
         nameRow.AddChild(Words("Used by " + users + (users == 1 ? " colonist" : " colonists"), 13, Ledger.Faded));
@@ -443,16 +458,17 @@ public partial class ColonyScreen
         if (cannotDelete != null)
             actions.AddChild(Words(cannotDelete, 13, Ledger.Faded));
         actions.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        if (DraftChanged)
-            actions.AddChild(Words("Unsaved changes", 13, Ledger.Brass));
-        var discard = new Button { Text = "Discard", Disabled = !DraftChanged, TooltipText = "Go back to the saved hours and name" };
+        unsaved = Words("Unsaved changes", 13, Ledger.Brass);
+        unsaved.Visible = DraftChanged;
+        actions.AddChild(unsaved);
+        discard = new Button { Text = "Discard", Disabled = !DraftChanged, TooltipText = "Go back to the saved hours and name" };
         discard.Pressed += () =>
         {
             Edit(source.Id);
             Status("Changes to " + source.Name + " discarded.");
         };
         actions.AddChild(discard);
-        var apply = new Button { Text = "Apply", Disabled = !DraftChanged || locked,
+        apply = new Button { Text = "Apply", Disabled = !DraftChanged || locked,
                                  TooltipText = "Keep the changes: everyone following " + source.Name + " follows them from now" };
         apply.Pressed += () =>
         {

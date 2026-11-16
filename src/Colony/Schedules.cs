@@ -93,7 +93,25 @@ public sealed partial class Work
             throw new ArgumentException("There is already a schedule called " + name + ".");
         if (hours.Count != Calendar.HoursPerDay)
             throw new ArgumentException("A schedule has " + Calendar.HoursPerDay + " hours.");
+        // An enum can hold any number, not only the five named blocks: (Block)99 is allowed by C#, so check.
+        if (hours.Any(b => !Enum.IsDefined(b)))
+            throw new ArgumentException("Every hour must be one of the five blocks: sleep, work, meals, recreation or flexible.");
         return name;
+    }
+
+    /// <summary>
+    /// Whether `id` is written as the colony's own templates are: "colony_" and a whole number from 1 up, with no
+    /// leading zero and nothing else ("colony_7", not "colony_07", "colony_0", "colony_x" or "colony_99999999999").
+    /// One way to write each number, so two ids can never mean the same template.
+    /// </summary>
+    public static bool IsColonyScheduleId(string id)
+    {
+        const string prefix = "colony_";
+        if (!id.StartsWith(prefix, StringComparison.Ordinal))
+            return false;
+        string digits = id[prefix.Length..];
+        return int.TryParse(digits, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n)
+               && n > 0 && n.ToString(System.Globalization.CultureInfo.InvariantCulture) == digits;
     }
 
     // "colony_12" → 12, for ordering.

@@ -49,6 +49,20 @@ The save file's version went from 23 to 24: the templates are saved under
 `"schedules"` in `"work"`, and are read before the colonists, since a colonist
 may follow one. Older saves are refused, as the project decided until 1.0.
 
+### Two checks added after review
+
+An enum in C# is a number with names on it, and nothing stops code from
+writing `(Block)99`: a "block" with no name. So `CheckSchedule` refuses any
+hour that isn't one of the five, with `Enum.IsDefined(b)`, and reading a save
+does the same (`Enum.TryParse` alone accepts the text `"99"`).
+
+A template's id is written one way only: `colony_` and a whole number from 1
+with no leading zero (`Work.IsColonyScheduleId`). Otherwise `colony_7` and
+`colony_07` could both be in a save, two names for what the game treats as one
+number. The check parses the digits and writes them back: if the result isn't
+the same text, the id is refused. In Python that is
+`str(int(digits)) == digits`.
+
 ## The panels (`src/UI/ColonyScreen.Manage.cs`)
 
 A panel is built from Godot's containers: a `VBoxContainer` stacks things, an
@@ -68,6 +82,14 @@ saved.Name != draftName || !saved.Hours.SequenceEqual(draftHours)
 `SequenceEqual` compares two lists item by item (Python's `list(a) == list(b)`).
 While there are changes, closing or switching away is refused, so nothing is
 lost by accident.
+Clicking the template already open does nothing, for the same reason.
+
+Typing a name is the one change that doesn't rebuild the panel: rebuilding
+would take the cursor out of the box after every letter. Instead the name box's
+`TextChanged` updates the Apply and Discard buttons and the "Unsaved changes"
+note in place. Those are made further down in the method, so they are declared
+first as `Button? apply = null` and filled in later; the `!` in `apply!` tells
+C# "this is set by the time this runs".
 
 Painting by sweeping: pressing the mouse on an hour sets `painting`, and every
 hour the mouse then enters is painted too, until the button is let go

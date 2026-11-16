@@ -430,7 +430,7 @@ public static class ColonySave
             string at = "work.schedules[" + i + "]";
             var o = Item(node, at);
             string id = Text(o, "id", at), name = Text(o, "name", at);
-            if (!id.StartsWith("colony_", StringComparison.Ordinal) || colony.Work.ScheduleOf(id) != null)
+            if (!Work.IsColonyScheduleId(id) || colony.Work.ScheduleOf(id) != null)
                 throw new ColonySaveException(at + ".id \"" + id + "\" is not a new colony schedule");
             if (name.Trim().Length == 0 || name.Length > Work.ScheduleNameLength || !scheduleNames.Add(name))
                 throw new ColonySaveException(at + ".name \"" + name + "\" is empty, too long or taken");
@@ -438,7 +438,8 @@ public static class ColonySave
             if (hours.Count != Calendar.HoursPerDay)
                 throw new ColonySaveException(at + ".hours has " + hours.Count + " hours, not " + Calendar.HoursPerDay);
             var blocks = hours.Select((h, k) => h is JsonValue hv && hv.TryGetValue(out string? b)
-                                                && Enum.TryParse<Block>(b, true, out var block) && b == block.ToString().ToLowerInvariant()
+                                                && Enum.TryParse<Block>(b, true, out var block) && Enum.IsDefined(block)
+                                                && b == block.ToString().ToLowerInvariant()
                 ? block : throw new ColonySaveException(at + ".hours[" + k + "] is not a block")).ToArray();
             colony.Work.PutSchedule(new Schedule(id, name, blocks));
         }
