@@ -7,7 +7,7 @@ namespace WardensReckoning.UI;
 /// <summary>
 /// Canopy fading in the asset preview (prototype step A2; the adopted Forest Visibility and Canopy Occlusion
 /// specification v1.3, Experiments A to C of its §10.2). It works on the colony's own trees (`res://assets/vegetation/`,
-/// T's last option, "the colony's trees"), in the two fields and in the test wood (W).
+/// where the preview starts; T switches to v0.8 and back), in the two fields and in the test wood (W).
 ///
 /// - Point at a colonist to see through the crowns in front of them (hover, B1); click to pick one (Shift-click adds
 ///   more, B6); Esc lets go.
@@ -38,8 +38,8 @@ public partial class AssetPreview
     // The colonists standing in the test wood, by tile from its corner.
     static readonly (int X, int Y)[] WoodColonists = { (5, 4), (12, 9), (20, 6), (30, 15), (45, 20), (8, 30) };
 
-    /// <summary>Whether T is on the last option: the colony's own trees, the ones that can fade.</summary>
-    bool ColonyTrees => treeSet == Sets.Length + Experiments.Length;
+    /// <summary>Whether the colony's own trees are shown (T), the ones that can fade.</summary>
+    bool ColonyTrees => !v08;
 
     void LoadColonyTrees()
     {
@@ -137,7 +137,7 @@ public partial class AssetPreview
     }
 
     string CanopyLine() =>
-        !ColonyTrees ? "Canopy fading: on the colony's trees only (T to \"the colony's trees\")"
+        !ColonyTrees ? "Canopy fading: on the colony's trees only (T back to them)"
         : "Canopy fading " + (fading ? "on" : "off") + " (O) · cap " + (cap * 100).ToString("0") + " % (- =)"
           + " · manual mode " + (manual || Input.IsKeyPressed(Key.N) ? "on" : "off") + " (M, hold N) at " + (manualOpacity * 100).ToString("0") + " % (9 0)"
           + " · Reduced Motion " + (fader.ReducedMotion ? "on" : "off") + " (R)\n"

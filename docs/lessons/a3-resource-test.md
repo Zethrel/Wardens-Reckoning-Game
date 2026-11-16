@@ -179,7 +179,8 @@ A3h) after a gap. A new picture needs only a line in `Humans` and a
 `DrawHuman` call.
 
 Press **Q** to go to the peoples and back, **Z** to switch the lower rows and
-the wood between 48 and 64, and **A** to see each one's feet.
+the wood between 48 and 64, and **A** to see each one's feet. (The people
+patch was taken out in step A3j; see below.)
 
 ## Step A3i: clothing in layers
 
@@ -200,6 +201,46 @@ An outfit is a tuple of names, like `("tunic", "runtime_reference_lower",
 "alternate_upper")`: Python's `("tunic", "...", "...")`. Swapping a garment is
 only choosing another name.
 
+## Step A3j: tidying up, and two bare bodies
+
+The preview had grown a test for every set of pictures that came in. Step A3j
+keeps only what is still being judged:
+
+- **Trees:** the colony's own trees and v0.8, the first baseline. T switches
+  between the two, so `int treeSet` with its lists `Sets` and `Experiments`
+  became one `bool v08`. A `bool` is Python's `True`/`False`; `!v08` flips it.
+- **Resources:** the newest picture of each kind, gathered in one folder,
+  `assets/prototype-resources-final/`. Its README says where each came from.
+  With one folder, `LoadResources` is a single loop, and the L and U switches
+  are gone.
+- **Peoples:** the adopted three, in the clothing patch. The people patch
+  (`AssetPreview.People.cs`), Q and Z are gone.
+
+Nothing is lost: every removed picture and line of code is in the git history
+(`git log -- assets/prototype-v0.3` shows when it left).
+
+The clothing patch also gained two figures between Human v5 and the dwarf: the
+bald male and female from Base Body Trial 01, wearing Human v5's clothes. A
+figure is now a tuple of four names:
+
+```csharp
+("male", "bodies/male_body", "bodies/male_head", "human_v5"),
+```
+
+the name on screen, its body layer, its head layer, and whose clothes it wears.
+`DrawDressed` builds the list of layers from that:
+
+```csharp
+var layers = outfit.Lower == null
+    ? new[] { body, head }
+    : new[] { body, "clothing/" + clothes + "/" + outfit.Lower, ... , head };
+```
+
+`a ? b : c` is Python's `b if a else c`. The bare body gets only its body and
+head; dressed, it gets trousers, tunic and boots in between. So the question
+the review left open, whether the two builds can be told apart once dressed,
+can now be judged on grass, dark ground and snow at any zoom.
+
 ## Exercise
 
 1. In `AssetPreview.Resources.cs`, change `BoardHalf` from 10 to 12. What
@@ -208,11 +249,13 @@ only choosing another name.
    tile, and at 64?
 3. Remove `DrawSetTransform(Vector2.Zero);`. What happens to the tree and the
    colonist at the top, and why?
-4. In `AssetPreview.People.cs`, change `WorldCanvas` to 1. How big are the
-   peoples now against the tree, and do the 48 and the 64 still match?
-5. Change the elf's `["elf_48"] = 45` to 38. Press A. Where does the elf
-   stand now?
-6. In `AssetPreview.Clothing.cs`, move `"head"` to the start of the layer
-   list in `DrawDressed`. Press C. What happens to the dwarf's beard, and why?
+4. In `AssetPreview.Clothing.cs`, move `head` to the start of the dressed
+   layer list in `DrawDressed`. Press C. What happens to the dwarf's beard,
+   and why?
+5. In `Dressed`, change the female's last name from `"human_v5"` to
+   `"dwarf_v5"`. Press C. Which clothes does she wear now, and do they fit?
+6. Remove `"female"`'s whole line from `Dressed`. What happens to the patch's
+   width, and to the wood? (Hint: `ClothWide` is worked out from
+   `Dressed.Length`.)
 
 Put each change back afterwards.

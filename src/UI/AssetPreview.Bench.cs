@@ -44,14 +44,13 @@ public partial class AssetPreview
         SetZoom(16);
         camera!.Position = new Vector2(WoodWide / 2f, WoodTop + WoodHigh / 2f);
         var rid = GetViewport().GetViewportRid();
-        int v08 = Array.IndexOf(Sets, "v0.8"), colony = Sets.Length + Experiments.Length;
         var rows = new List<BenchRow>();
 
-        foreach (int set in new[] { v08, colony })
+        foreach (bool old in new[] { true, false })             // v0.8's trees, then the colony's
             for (int density = 0; density < Woods.Length; density++)
-                foreach (bool fade in set == colony && density > 0 ? new[] { false, true } : new[] { false })
+                foreach (bool fade in !old && density > 0 ? new[] { false, true } : new[] { false })
                 {
-                    treeSet = set;
+                    v08 = old;
                     wood = density;
                     fading = fade;
                     picked.Clear();
@@ -73,7 +72,7 @@ public partial class AssetPreview
                         cpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeCpu(rid));
                         gpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid));
                     }
-                    rows.Add(new BenchRow(set == v08 ? "v0.8" : "colony's (v3)", Woods[density], set == colony && density > 0 ? (fade ? "on" : "off") : "–",
+                    rows.Add(new BenchRow(old ? "v0.8" : "colony's (v3)", Woods[density], !old && density > 0 ? (fade ? "on" : "off") : "–",
                                           WoodTrees().Count(), draw.Average(), cpu.Average(), gpu.Average(), frame.Average(), frame.Max()));
                     GD.Print("bench: " + rows[^1]);
                 }

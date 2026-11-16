@@ -4,26 +4,17 @@ using Godot;
 namespace WardensReckoning.UI;
 
 /// <summary>
-/// The resource test (steps A3 and A3b): the test pictures of piles and containers (resource asset library TEST v0.1,
-/// batches 1 to 6, `res://assets/prototype-resources-v0.1/`; and the refinements of batches 2 and 3, TEST v0.2,
-/// `res://assets/prototype-resources-v0.2/`), shrunk ahead of time to the game's scale, on a board to the right of the
-/// fields. K goes there and back; L shows the refined pictures (v0.2) of stone, grain, flour, vegetables and fruit in
-/// place of v0.1's.
-///
-/// Below them, three rows from TEST v0.3 (`res://assets/prototype-resources-v0.3/`, step A3c): the empty containers
-/// with the cleaned-up mortar; the contents on their own; and the contents laid over the containers, put together ahead
-/// of time without any masking, to see what a front rim that hides part of the contents would need. U takes off the
-/// white outline these pictures came with.
-///
-/// Last, three rows from the release candidate (v1.0 RC, `res://assets/prototype-resources-rc/`, step A3d): its four
-/// sizes of clean mortar and its cooler steel; the containers drawn in three layers in the game, the empty container,
-/// then the contents, then the container's front piece over them, as the RC's README suggests; and the same without
-/// the front piece, to compare. U takes off the white outline here too.
+/// The resource test (steps A3 to A3d, tidied in A3j): the newest test picture of each kind of pile, and the containers
+/// in layers, on a board to the right of the fields (`res://assets/prototype-resources-final/`, its README says where
+/// each comes from). K goes there and back. Nothing here is adopted.
 ///
 /// Each kind has four pictures, small, medium, large and full, for how full its tile is (library Review 45, D3). Each
 /// stands on its own tile, its bottom edge on the tile's bottom edge, as goods will lie on a stockpile tile. The board
 /// shows every kind twice: on grass (left) and on dark ground (right), since the pictures' edges were cut out of a
-/// light background. A v3 tree and a colonist stand at its top for scale.
+/// light background. A tree and a colonist stand at its top for scale.
+///
+/// Under the kinds, one row of containers drawn in three layers, as the game would: the empty container, then the
+/// contents, then the container's front piece over them.
 ///
 /// J switches between the two sizes made from each picture:
 /// - compact: 32 pixels across a tile, as the trees are (the Vegetation Art Standard's scale);
@@ -31,78 +22,38 @@ namespace WardensReckoning.UI;
 /// </summary>
 public partial class AssetPreview
 {
-    // The kinds, in the board's order, two to a row: wood and storage (batch 1), stone and ore (2), food (3),
-    // building materials (4), metals and tools (5), more storage (6).
+    // The kinds, in the board's order, two to a row: wood and storage, stone and ore, food, building materials, metals
+    // and tools, more storage.
     static readonly string[] ResourceKinds =
     {
         "timber", "lumber", "crate", "barrel", "stone", "rubble", "coal", "iron_ore", "copper_ore", "grain", "flour",
         "harvested_crops", "vegetables", "fruit", "bricks", "clay", "cut_stone", "mortar", "sand", "copper_ingots",
         "bronze_ingots", "iron_ingots", "steel_ingots", "tools", "sacks", "baskets", "shelves", "timber_rack",
     };
-    // The kinds that TEST v0.2 drew again (L): loose grain and flour, no sacks; clearer vegetables, fruit and stone.
-    static readonly string[] RefinedKinds = { "stone", "grain", "flour", "vegetables", "fruit" };
     static readonly string[] ResourceStates = { "small", "medium", "large", "full" };
-    const string ResourceFolder = "res://assets/prototype-resources-v0.1/";
+    // The containers drawn in layers, as (container, contents).
+    static readonly (string Container, string Contents)[] Layered =
+    {
+        ("basket", "fruit"), ("basket", "vegetables"), ("sack", "grain"), ("sack", "flour"), ("shelves", "tools"),
+        ("timber_rack", "timber"), ("timber_rack", "lumber"),
+    };
+    const string ResourceFolder = "res://assets/prototype-resources-final/";
     const int BoardLeft = 2 * Wide + Gap + 3;             // the board's left edge, in tiles, right of the two fields
     const int BoardRow = 2;                               // tiles from one kind's row to the next
     const int BoardHalf = 10;                             // tiles across one half: grass, then dark ground
 
     bool board;                                           // K: the camera is on the board
     bool fine;                                            // J: the 64-pixel pictures instead of the 32-pixel ones
-    bool refined;                                         // L: TEST v0.2's pictures for the kinds it drew again
-    bool outlineOff;                                      // U: v0.3's pictures without their white outline
-
-    // TEST v0.3's three rows: the empty containers and the clean mortar; the contents; contents in containers.
-    static readonly string[][] V03Rows =
-    {
-        new[] { "basket_empty", "sack_empty", "shelves_empty", "timber_rack_empty", "mortar" },
-        new[] { "grain", "flour", "timber", "lumber", "vegetables", "fruit", "tools" },
-        new[] { "basket_with_fruit", "basket_with_vegetables", "sack_with_grain", "sack_with_flour", "shelves_with_tools",
-                "timber_rack_with_timber", "timber_rack_with_lumber" },
-    };
-    static readonly string[] V03Names = { "v0.3: empty containers, clean mortar", "v0.3: contents", "v0.3: contents in containers (no masking)" };
-
-    // The release candidate: its new piles, and its containers with their contents, as (container, contents).
-    static readonly string[] RcPiles = { "mortar", "steel_ingots_cool" };
-    static readonly (string Container, string Contents)[] RcLayered =
-    {
-        ("basket", "fruit"), ("basket", "vegetables"), ("sack", "grain"), ("sack", "flour"), ("shelves", "tools"),
-        ("timber_rack", "timber"), ("timber_rack", "lumber"),
-    };
-    static readonly string[] RcNames = { "RC: clean mortar, cooler steel", "RC: in three layers: container, contents, front", "RC: without the front" };
     Vector2? fieldCamera;                                 // where the camera was before going to the board
 
     void LoadResources()
     {
+        var names = ResourceKinds.SelectMany(k => ResourceStates.Select(s => k + "_" + s))
+            .Concat(Layered.SelectMany(l => new[] { l.Container + "_base", l.Container + "_with_" + l.Contents, l.Container + "_front" }))
+            .Distinct();
         foreach (var size in new[] { "compact", "fine" })
-            foreach (var kind in ResourceKinds)
-                foreach (var state in ResourceStates)
-                    LoadAs(size + "/" + kind + "_" + state, ResourceFolder + size + "/" + kind + "_" + state + ".png");
-        foreach (var size in new[] { "compact", "fine" })
-            foreach (var look in new[] { "outlined", "clean" })
-                foreach (var name in V03Rows.SelectMany(r => r))
-                    LoadAs("v0.3/" + size + "/" + look + "/" + name, "res://assets/prototype-resources-v0.3/" + size + "/" + look + "/" + name + ".png");
-        foreach (var size in new[] { "compact", "fine" })
-            foreach (var look in new[] { "outlined", "clean" })
-            {
-                string at = "res://assets/prototype-resources-rc/" + size + "/" + look + "/";
-                var names = RcPiles.SelectMany(p => ResourceStates.Select(s => p + "_" + s))
-                    .Concat(RcLayered.SelectMany(l => new[] { l.Container + "_base", l.Container + "_front", l.Container + "_with_" + l.Contents }))
-                    .Distinct();
-                foreach (var name in names)
-                    LoadAs("rc/" + size + "/" + look + "/" + name, at + name + ".png");
-            }
-        foreach (var size in new[] { "compact", "fine" })
-            foreach (var kind in RefinedKinds)
-                foreach (var state in ResourceStates)
-                    LoadAs("v0.2/" + size + "/" + kind + "_" + state, "res://assets/prototype-resources-v0.2/" + size + "/" + kind + "_" + state + ".png");
-    }
-
-    // The picture of a kind in a state, at the size shown: from v0.2 when L is on and v0.2 drew that kind again.
-    Texture2D? ResourcePicture(string kind, string state)
-    {
-        string name = (fine ? "fine" : "compact") + "/" + kind + "_" + state;
-        return refined && RefinedKinds.Contains(kind) ? Picture("v0.2/" + name) : Picture(name);
+            foreach (var name in names)
+                LoadAs(size + "/" + name, ResourceFolder + size + "/" + name + ".png");
     }
 
     // K: to the board and back.
@@ -119,15 +70,34 @@ public partial class AssetPreview
     }
 
     string ResourceLine() =>
-        "Resources (K): " + (fine ? "fine, 64 px a tile" : "compact, 32 px a tile") + " (J) · "
-        + (refined ? "v0.2 for " + string.Join(", ", RefinedKinds) : "all v0.1") + " (L) · left on grass, right on dark ground · "
-        + "each row small, medium, large, full · v0.3 below, outline " + (outlineOff ? "off" : "on") + " (U)";
+        "Resources (K): " + (fine ? "fine, 64 px a tile" : "compact, 32 px a tile") + " (J) · left on grass, right on dark ground · "
+        + "each row small, medium, large, full · last row: containers in three layers";
 
-    // The board: two halves of ground, each kind's four pictures on both, a tree and a colonist for scale, and names.
+    // One picture on the board, standing on `bottom` with its middle at `middle`, at the size J chose.
+    void DrawResource(string name, float middle, float bottom)
+    {
+        if (Picture((fine ? "fine/" : "compact/") + name) is not Texture2D texture)
+            return;
+        float pixels = fine ? 64 : 32;
+        float wide = texture.GetWidth() / pixels, tall = texture.GetHeight() / pixels;
+        DrawTextureRect(texture, new Rect2(middle - wide / 2, bottom - tall, wide, tall), false);
+    }
+
+    // A name under a row, drawn small: 1/32 of a tile a font pixel, 10 pixels high; light on grass, pale on dark ground.
+    void BoardLabel(string text, float left, float bottom, bool onGrass)
+    {
+        DrawSetTransform(new Vector2(left, bottom + 0.4f), 0, new Vector2(1 / 32f, 1 / 32f));
+        DrawString(ThemeDB.FallbackFont, Vector2.Zero, text, HorizontalAlignment.Left, -1, 10,
+                   onGrass ? Colors.White : new Color(0.9f, 0.85f, 0.7f));
+        DrawSetTransform(Vector2.Zero);
+    }
+
+    // The board: two halves of ground, each kind's four pictures on both, the layered containers, a tree and a
+    // colonist for scale, and names.
     void DrawBoard()
     {
         int rows = (ResourceKinds.Length + 1) / 2;
-        int high = rows * BoardRow + 6 + (V03Rows.Length + RcNames.Length) * BoardRow;
+        int high = rows * BoardRow + 6 + BoardRow;
         for (int y = 0; y < high; y++)
             for (int x = 0; x < 2 * BoardHalf; x++)
             {
@@ -137,8 +107,6 @@ public partial class AssetPreview
                 else
                     DrawRect(tile, x < BoardHalf ? ColonyView.ColourOf("grass") : ColonyView.ColourOf("mud"));
             }
-        float pixels = fine ? 64 : 32;
-        var font = ThemeDB.FallbackFont;
         for (int i = 0; i < ResourceKinds.Length; i++)
         {
             int row = i / 2, column = i % 2;
@@ -147,65 +115,24 @@ public partial class AssetPreview
             {
                 float left = BoardLeft + half + column * 5;
                 for (int s = 0; s < ResourceStates.Length; s++)
-                    if (ResourcePicture(ResourceKinds[i], ResourceStates[s]) is Texture2D texture)
-                    {
-                        float wide = texture.GetWidth() / pixels, tall = texture.GetHeight() / pixels;
-                        float middle = left + 1 + s + 0.5f;
-                        DrawTextureRect(texture, new Rect2(middle - wide / 2, bottom - tall, wide, tall), false);
-                    }
-                // The kind's name under its row, drawn small: 1/32 of a tile a font pixel, 10 pixels high.
-                DrawSetTransform(new Vector2(left + 1, bottom + 0.4f), 0, new Vector2(1 / 32f, 1 / 32f));
-                string name = ResourceKinds[i].Replace('_', ' ') + (refined && RefinedKinds.Contains(ResourceKinds[i]) ? " (v0.2)" : "");
-                DrawString(font, Vector2.Zero, name, HorizontalAlignment.Left, -1, 10,
-                           half == 0 ? Colors.White : new Color(0.9f, 0.85f, 0.7f));
-                DrawSetTransform(Vector2.Zero);
+                    DrawResource(ResourceKinds[i] + "_" + ResourceStates[s], left + 1 + s + 0.5f, bottom);
+                BoardLabel(ResourceKinds[i].Replace('_', ' '), left + 1, bottom, half == 0);
             }
         }
-        // TEST v0.3's rows, under the others: one picture a tile, side by side.
-        for (int r = 0; r < V03Rows.Length; r++)
+        // The containers in layers, under the kinds: one a tile, side by side.
+        float under = 4 + rows * BoardRow + 1;
+        foreach (int half in new[] { 0, BoardHalf })
         {
-            float bottom = 4 + rows * BoardRow + r * BoardRow + 1;
-            foreach (int half in new[] { 0, BoardHalf })
+            float left = BoardLeft + half + 1;
+            for (int k = 0; k < Layered.Length; k++)
             {
-                float left = BoardLeft + half + 1;
-                for (int k = 0; k < V03Rows[r].Length; k++)
-                    if (Picture("v0.3/" + (fine ? "fine" : "compact") + "/" + (outlineOff ? "clean" : "outlined") + "/" + V03Rows[r][k]) is Texture2D texture)
-                    {
-                        float wide = texture.GetWidth() / pixels, tall = texture.GetHeight() / pixels;
-                        DrawTextureRect(texture, new Rect2(left + k + 0.5f - wide / 2, bottom - tall, wide, tall), false);
-                    }
-                DrawSetTransform(new Vector2(left, bottom + 0.4f), 0, new Vector2(1 / 32f, 1 / 32f));
-                DrawString(font, Vector2.Zero, V03Names[r], HorizontalAlignment.Left, -1, 10, half == 0 ? Colors.White : new Color(0.9f, 0.85f, 0.7f));
-                DrawSetTransform(Vector2.Zero);
+                var (container, contents) = Layered[k];
+                foreach (var layer in new[] { container + "_base", container + "_with_" + contents, container + "_front" })
+                    DrawResource(layer, left + k + 0.5f, under);
             }
+            BoardLabel("containers in three layers: container, contents, front", left, under, half == 0);
         }
-        // The release candidate's rows, under v0.3's.
-        string rc = "rc/" + (fine ? "fine" : "compact") + "/" + (outlineOff ? "clean" : "outlined") + "/";
-        for (int r = 0; r < RcNames.Length; r++)
-        {
-            float bottom = 4 + rows * BoardRow + (V03Rows.Length + r) * BoardRow + 1;
-            foreach (int half in new[] { 0, BoardHalf })
-            {
-                float left = BoardLeft + half + 1;
-                // What goes on each tile of the row, in the order it is drawn.
-                var tiles = r == 0
-                    ? RcPiles.SelectMany((p, i) => ResourceStates.Select((s, k) => (Tile: i * 5 + k, Layers: new[] { p + "_" + s }))).ToList()
-                    : RcLayered.Select((l, k) => (Tile: k, Layers: r == 1
-                        ? new[] { l.Container + "_base", l.Container + "_with_" + l.Contents, l.Container + "_front" }
-                        : new[] { l.Container + "_base", l.Container + "_with_" + l.Contents })).ToList();
-                foreach (var (tile, layers) in tiles)
-                    foreach (var layer in layers)
-                        if (Picture(rc + layer) is Texture2D texture)
-                        {
-                            float wide = texture.GetWidth() / pixels, tall = texture.GetHeight() / pixels;
-                            DrawTextureRect(texture, new Rect2(left + tile + 0.5f - wide / 2, bottom - tall, wide, tall), false);
-                        }
-                DrawSetTransform(new Vector2(left, bottom + 0.4f), 0, new Vector2(1 / 32f, 1 / 32f));
-                DrawString(font, Vector2.Zero, RcNames[r], HorizontalAlignment.Left, -1, 10, half == 0 ? Colors.White : new Color(0.9f, 0.85f, 0.7f));
-                DrawSetTransform(Vector2.Zero);
-            }
-        }
-        // For scale: the colony's deciduous tree and a colonist at the board's top, on each half.
+        // For scale: a deciduous tree and a colonist at the board's top, on each half.
         foreach (int half in new[] { 0, BoardHalf })
         {
             DrawColonist(new Vector2(BoardLeft + half + 7.5f, 2.6f), true);

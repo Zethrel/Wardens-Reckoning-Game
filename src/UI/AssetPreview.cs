@@ -4,39 +4,34 @@ using Godot;
 namespace WardensReckoning.UI;
 
 /// <summary>
-/// A test bench for the first pictures (asset prototype v0.2, `res://assets/prototype/`; and the trees of the
-/// vegetation prototypes v0.3 to v0.8, `res://assets/prototype-v0.3/` to `prototype-v0.8/`, as more sets to compare;
-/// and the high-detail experiments v1 to v3, `res://assets/prototype-hd-v1/` to `prototype-hd-v3/`), on its own:
-/// no colony, no simulation, nothing of the game is loaded or changed. Run it alone (src/UI/AssetPreview.tscn: in the editor, open
-/// it and press F6; or `godot --path . res://src/UI/AssetPreview.tscn`).
+/// A test bench for the pictures, on its own: no colony, no simulation, nothing of the game is loaded or changed. Run
+/// it alone (src/UI/AssetPreview.tscn: in the editor, open it and press F6; or
+/// `godot --path . res://src/UI/AssetPreview.tscn`). Step A3j tidied it to what is still being judged; the earlier
+/// test sets are in the git history.
 ///
-/// It draws the same small field twice, side by side: on the left with the pictures, on the right with the shapes the
-/// game draws today (ColonyView), so the two can be compared. One tile is one unit, as in the game: a picture 32 pixels
-/// wide covers one tile. Trees stand with the foot of their trunk (16, 63) on the middle of their tile's bottom edge;
-/// a colonist with their feet (16, 47) on their position. Trees and colonists are drawn in the order of where their
-/// feet are, top first, so whoever stands lower on the screen is in front. One colonist stands still; one walks a
-/// loop that passes behind two trees and in front of another.
+/// It draws the same small field twice, side by side: on the left with the pictures (the prototype's ground and
+/// colonist, `res://assets/prototype/`, and the trees), on the right with the shapes the game draws today
+/// (ColonyView), so the two can be compared. One tile is one unit, as in the game: a picture 32 pixels wide covers one
+/// tile. A tree stands with the middle of its picture's bottom edge on the middle of its tile's bottom edge; a
+/// colonist with their feet (16, 47) on their position. Trees and colonists are drawn in the order of where their feet
+/// are, top first, so whoever stands lower on the screen is in front. One colonist stands still; one walks a loop that
+/// passes behind two trees and in front of another.
+///
+/// The trees (T switches): the colony's own (`res://assets/vegetation/`, the adopted v3 compact trees, step 27a),
+/// where the preview starts and where canopy fading can be tried (AssetPreview.Canopy.cs, step A2: hover or click a
+/// colonist, O, M, N, R, - =, 9 0, Esc); or v0.8 (`res://assets/prototype-v0.8/`), the first approved baseline.
 ///
 /// Keys: 1–4 zoom to 16, 32, 40 or 64 pixels a tile; the mouse wheel zooms in the game's steps (×1.15); the right
 /// mouse button or the arrows move; F nearest or smooth filtering; P snapping to whole pixels; A the anchor points;
-/// G a tile grid; [ and ] the walker's speed; Space stops or starts the walker; T the trees of v0.2 to v0.8;
-/// with v0.3, V the variant (green, green 2, autumn, winter; the conifer's 1 or 2) and Y the age (mature, young,
-/// sapling). A tree's foot is the middle of its picture's bottom edge (the READMEs from v0.4 on: (32, 95) and (16, 95)).
-/// After the sets, T goes on to the experiments (the high-detail trees, 128 × 192 and 64 × 192 at full size), and last
-/// to the colony's own trees (`res://assets/vegetation/`, step 27a), where the preview starts and where canopy fading
-/// can be tried (AssetPreview.Canopy.cs, step A2: hover or click a colonist, O, M, N, R, - =, 9 0, Esc); H shows
-/// an experiment's small trees, covering what v0.8's do: its own compact pictures where it has them (v2: 64 × 96 and
-/// 32 × 96), or else its full pictures shrunk to half while drawing (v1). W fills a large wood below the fields, with
-/// a tree on every fourth tile, every other tile or every tile, to see how the trees read and what they cost: the
-/// panel then shows the time spent drawing (CPU) and rendering (GPU) each frame. K goes to the resource test's board and
-/// back, J switches its pictures between 32 and 64 pixels a tile, L shows TEST v0.2's refined ones (AssetPreview.Resources.cs,
-/// steps A3 and A3b).
+/// G a tile grid; [ and ] the walker's speed; Space stops or starts the walker; T the trees. W fills a large wood
+/// below the fields, with a tree on every fourth tile, every other tile or every tile, to see how the trees read and
+/// what they cost: the panel then shows the time spent drawing (CPU) and rendering (GPU) each frame. K goes to the
+/// resource board and back, J switches its pictures' size (AssetPreview.Resources.cs); C goes to the clothing patch
+/// and back (AssetPreview.Clothing.cs).
 /// </summary>
 public partial class AssetPreview : Node2D
 {
     const string Folder = "res://assets/prototype/";
-    const string Vegetation = "res://assets/prototype-v0.3/vegetation/";
-    // The sets from v0.4 on: each has the same two trees, in `res://assets/prototype-<set>/vegetation/`.
     const int Pixels = 32;                         // a picture's pixels a tile
     const int Wide = 12, High = 8;                 // the field, in tiles
     const int Gap = 1;                             // tiles between the two fields
@@ -50,28 +45,12 @@ public partial class AssetPreview : Node2D
     Camera2D? camera;
     Label? info;
     bool anchors, grid, nearest = true, walking = true;
-    int treeSet;                                   // the trees shown (T): 0 v0.2, 1 v0.3, 2 v0.4 and on
-    static readonly string[] Sets = { "v0.2", "v0.3", "v0.4", "v0.5", "v0.6", "v0.7", "v0.8" };
-    // Experiments: trees of another kind than the sets, each in `res://assets/prototype-<Folder>/vegetation/` with its own
-    // end to the file names. T goes on to them after the last set.
-    // `Full` ends the full-size pictures' names; `Compact` the small ones' ("" when it has none).
-    static readonly (string Name, string Folder, string Full, string Compact)[] Experiments =
-    {
-        ("high-detail v1", "hd-v1", "_hd_01", ""),
-        ("high-detail v2", "hd-v2", "_hd_v2_full", "_hd_v2_compact"),
-        ("high-detail v3", "hd-v3", "_hd_v3_full", "_hd_v3_compact"),
-    };
-    bool small;                                    // H: an experiment's small trees (compact pictures, or else half size)
+    bool v08;                                      // T: v0.8's trees instead of the colony's own
     int wood;                                      // W: the test wood: 0 none, 1 every fourth tile, 2 every other, 3 every tile
     const int WoodWide = 120, WoodHigh = 68;       // the test wood, in tiles: a 1920 × 1080 screen at 16 px a tile
     const int WoodTop = High + 2;                  // its first row, below the fields
     static readonly string[] Woods = { "none", "a tree on every fourth tile", "on every other tile", "on every tile" };
     double drawMs;                                 // the time _Draw took last frame, in milliseconds (the CPU's part)
-    bool Experiment => treeSet >= Sets.Length && treeSet < Sets.Length + Experiments.Length;   // T on an experiment
-    int variant;                                   // v0.3: 0 green, 1 green 2, 2 autumn, 3 winter (V)
-    int age;                                       // v0.3: 0 mature, 1 young, 2 sapling (Y)
-    static readonly string[] Ages = { "mature", "young", "sapling" };
-    static readonly string[] Variants = { "green_01", "green_02", "autumn_01", "winter_01" };
     double speed = 2;                              // metres a second of the walker
     double walked;                                 // metres along the loop
     readonly Queue<double> frames = new();
@@ -90,30 +69,13 @@ public partial class AssetPreview : Node2D
         // Every picture, through Godot's import system (each file's .import file holds how it is imported).
         foreach (var name in new[] { "grass_01", "grass_02", "grass_03", "grass_04", "rough_01", "rough_02", "rough_03", "rough_04" })
             Load("surfaces/" + name);
-        Load("things/tree_01");
-        Load("things/tree_02");
         foreach (var type in new[] { "deciduous", "conifer" })
-            foreach (var young in new[] { "young", "sapling" })
-                Load("tree_" + young + "_" + type + "_01", Vegetation);
-        foreach (var name in Variants)
-            Load("tree_mature_deciduous_" + name, Vegetation);
-        Load("tree_mature_conifer_01", Vegetation);
-        Load("tree_mature_conifer_02", Vegetation);
-        foreach (var set in Sets.Skip(2))
-            foreach (var type in new[] { "deciduous", "conifer" })
-                LoadAs(set + "/tree_mature_" + type + "_01", "res://assets/prototype-" + set + "/vegetation/tree_mature_" + type + "_01.png");
-        foreach (var e in Experiments)
-            foreach (var type in new[] { "deciduous", "conifer" })
-                foreach (var end in new[] { e.Full, e.Compact }.Where(end => end != ""))
-                    LoadAs(e.Folder + "/tree_mature_" + type + end,
-                           "res://assets/prototype-" + e.Folder + "/vegetation/tree_mature_" + type + end + ".png");
+            LoadAs("v0.8/tree_mature_" + type + "_01", "res://assets/prototype-v0.8/vegetation/tree_mature_" + type + "_01.png");
         foreach (var layer in new[] { "base", "clothing", "hair" })
             Load("colonists/" + layer + "_idle_down");
         LoadColonyTrees();
         LoadResources();
-        LoadPeople();
         LoadClothing();
-        treeSet = Sets.Length + Experiments.Length;      // start on the colony's own trees
 
         TextureFilter = TextureFilterEnum.Nearest;
         // Ask Godot to measure how long each frame takes to render (read in _Process).
@@ -162,17 +124,15 @@ public partial class AssetPreview : Node2D
                      + "Zoom " + camera.Zoom.X.ToString("0.#") + " px a tile (×" + (camera.Zoom.X / Pixels).ToString("0.###") + ")"
                      + " · filter " + (nearest ? "nearest" : "smooth") + " · pixel snap " + (GetViewport().Snap2DTransformsToPixel ? "on" : "off")
                      + " · walker " + (walking ? speed.ToString("0.#") + " m/s" : "stopped") + "\n"
-                     + "Trees: " + (ColonyTrees ? "the colony's trees (v3 compact, res://assets/vegetation/)"
-                                    : Experiment ? Experiments[treeSet - Sets.Length].Name + ", " + SizeName() : Sets[treeSet])
-                     + (treeSet == 1 ? ", " + Ages[age] + (age == 0 ? ", " + Variants[variant].Replace("_01", "").Replace("_02", " 2") : "") : "") + "\n"
+                     + "Trees (T): " + (ColonyTrees ? "the colony's trees (v3 compact, res://assets/vegetation/)" : "v0.8, the first baseline") + "\n"
                      + "Frame " + frames.Average().ToString("0.0") + " ms average, " + frames.Max().ToString("0.0") + " ms slowest (last 60)"
                      + (wood > 0 ? "\nWood: " + Woods[wood] + ", " + WoodTrees().Count() + " trees · drawing " + drawMs.ToString("0.0")
                                    + " ms (CPU) · rendering " + RenderingServer.ViewportGetMeasuredRenderTimeCpu(GetViewport().GetViewportRid()).ToString("0.0")
                                    + " ms CPU, " + RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()).ToString("0.0") + " ms GPU" : "")
-                     + "\n" + CanopyLine() + "\n" + ResourceLine() + "\n" + PeopleLine() + "\n" + ClothingLine()
+                     + "\n" + CanopyLine() + "\n" + ResourceLine() + "\n" + ClothingLine()
                      + (missing.Count > 0 ? "\nMissing, drawn as shapes: " + string.Join(", ", missing) : "") + "\n"
                      + "1–4 zoom 16/32/40/64 · wheel ×1.15 · right drag or arrows move · F filter · P snap · A anchors · G grid · [ ] speed · Space walker"
-                     + " · T trees v0.2 to " + Sets[^1] + ", the experiments, the colony's · H an experiment's size · W test wood · V variant · Y age (v0.3) · K resources · J their size · L refined v0.2 · U v0.3 outline · Q peoples · Z their size · C clothing";
+                     + " · T trees · W test wood · K resources · J their size · C clothing";
         QueueRedraw();
     }
 
@@ -213,17 +173,10 @@ public partial class AssetPreview : Node2D
                     case Key.Bracketleft: speed = Math.Max(0.5, speed / 2); break;
                     case Key.Bracketright: speed = Math.Min(32, speed * 2); break;
                     case Key.Space: walking = !walking; break;
-                    case Key.T: treeSet = (treeSet + 1) % (Sets.Length + Experiments.Length + 1); break;
-                    case Key.H: small = !small; break;
+                    case Key.T: v08 = !v08; break;
                     case Key.W: wood = (wood + 1) % Woods.Length; break;
-                    case Key.V: variant = (variant + 1) % Variants.Length; break;
-                    case Key.Y: age = (age + 1) % Ages.Length; break;
                     case Key.K: ToggleBoard(); break;
                     case Key.J: fine = !fine; break;
-                    case Key.L: refined = !refined; break;
-                    case Key.U: outlineOff = !outlineOff; break;
-                    case Key.Q: TogglePeople(); break;
-                    case Key.Z: large = !large; break;
                     case Key.C: ToggleClothing(); break;
                     default: return;
                 }
@@ -263,7 +216,6 @@ public partial class AssetPreview : Node2D
         if (wood > 0)
             DrawWood();
         DrawBoard();
-        DrawPeople();
         DrawClothing();
         DrawMarks();
         drawMs = (Time.GetTicksUsec() - start) / 1000.0;
@@ -348,36 +300,10 @@ public partial class AssetPreview : Node2D
         }
     }
 
-    // How an experiment's trees are shown: full size; or small, from its compact pictures or shrunk to half while drawing.
-    string SizeName() => !small ? "full size" : Experiments[treeSet - Sets.Length].Compact != "" ? "compact" : "half size (shrunk while drawing)";
+    // v0.8's picture of a tree of `kind` (1 deciduous, 2 conifer).
+    Texture2D? TreePicture(int kind) => Picture("v0.8/tree_mature_" + (kind == 1 ? "deciduous" : "conifer") + "_01");
 
-    // The picture of a tree of `kind` (1 deciduous, 2 conifer) in the set shown: v0.2's, or v0.3's of the chosen age and
-    // variant.
-    Texture2D? TreePicture(int kind)
-    {
-        if (treeSet == 0)
-            return Picture("things/tree_0" + kind);
-        if (Experiment)
-        {
-            var e = Experiments[treeSet - Sets.Length];
-            string end = small && e.Compact != "" ? e.Compact : e.Full;
-            return Picture(e.Folder + "/tree_mature_" + (kind == 1 ? "deciduous" : "conifer") + end);
-        }
-        if (treeSet >= 2)
-            return Picture(Sets[treeSet] + "/tree_mature_" + (kind == 1 ? "deciduous" : "conifer") + "_01");
-        string type = kind == 1 ? "deciduous" : "conifer";
-        string name = age switch
-        {
-            0 when kind == 1 => "tree_mature_deciduous_" + Variants[variant],
-            0 => "tree_mature_conifer_0" + (variant % 2 + 1),
-            1 => "tree_young_" + type + "_01",
-            _ => "tree_sapling_" + type + "_01",
-        };
-        return Picture(name);
-    }
-
-    // A tree, its foot on `foot` (v0.2: the trunk's foot, picture pixel 16, 64; v0.3: the middle of the picture's bottom
-    // edge); or today's triangle on its tile.
+    // A tree, its foot on `foot` (the middle of its picture's bottom edge); or today's triangle on its tile.
     void DrawTree(Vector2 foot, int kind, bool withPictures, int crown = -1)
     {
         if (withPictures && ColonyTrees && DrawColonyTree(foot, kind, crown))
@@ -386,10 +312,8 @@ public partial class AssetPreview : Node2D
         }
         else if (withPictures && TreePicture(kind) is Texture2D texture)
         {
-            // Its size in tiles: Pixels picture pixels make a tile. An experiment's full pictures shown small (H), when it
-            // has no compact ones, are shrunk to half while drawing.
-            float scale = Experiment && small && Experiments[treeSet - Sets.Length].Compact == "" ? 0.5f : 1f;
-            float wide = texture.GetWidth() * scale / Pixels, high = texture.GetHeight() * scale / Pixels;
+            // Its size in tiles: Pixels picture pixels make a tile.
+            float wide = texture.GetWidth() / (float)Pixels, high = texture.GetHeight() / (float)Pixels;
             DrawTextureRect(texture, new Rect2(foot.X - wide / 2, foot.Y - high, wide, high), false);
         }
         else

@@ -94,6 +94,7 @@ in `docs/lessons/`.
 | A3g | Style C's human at 32 × 48 and 48 × 72 (the maintainer, 15 Nov 2026), both 1 × 1.5 tiles, right of the colonist on each row of the people patch (lesson A3) | |
 | A3h | The character resolution trial (the maintainer, 15 Nov 2026): style C's human at 32 × 48 and 48 × 72, at most 48 colours, both 1 × 1.5 tiles, after style C's first two in the people patch (lesson A3) | |
 | A3i | Clothing layers to judge (the maintainer, 16 Nov 2026): the clothing-layer trial's bodies, own outfits, a green tunic and blue-grey trousers for the human, dwarf and halfling, drawn in layers on grass, dark ground, snow and among trees (C; lesson A3). Not adopted | |
+| A3j | The asset preview tidied (the maintainer, 16 Nov 2026): trees v0.8 and the colony's only (T), H, V and Y gone; the resource board shows the newest picture of each kind from one folder (`assets/prototype-resources-final/`), L and U gone; the people patch (Q, Z) gone, the adopted three stay in the clothing patch. Base Body Trial 01's bald male and female in the clothing patch, bare and in Human v5's clothes (C; lesson A3). Not adopted | |
 | | Then: personality and convictions (with the first fighting or weapon-making); basic healthcare; the colony joins the world's years; the Wardens' war, peace, path and rituals; the legacy number; losing when the Wardens fall | |
 
 For each step, the generator adds what that system carries from year to year

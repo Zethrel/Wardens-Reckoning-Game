@@ -268,14 +268,22 @@ How long the drawing takes is measured twice:
 The frame time in the panel can't go below your screen's refresh (16.7 ms at
 60 Hz) while vsync is on, so read the drawing and rendering times instead.
 
+## Later: tidied in step A3j
+
+Step A3j took out the tree sets v0.2 to v0.7 and the three high-detail
+experiments, with their keys H, V and Y; T now switches between the colony's
+own trees and v0.8 only. The sections above still describe how they worked;
+the code and pictures are in the git history. Lesson A3 explains the change.
+
 ## Exercise
 
-1. Rename `tree_02.png` for a moment and run again: what does the bench show,
-   and what does the panel say? (Name it back.)
+1. Rename `assets/prototype-v0.8/vegetation/tree_mature_conifer_01.png` for a
+   moment, press T to v0.8 and look: what does the field show, and what does
+   the panel say? (Name it back.)
 2. In `Variant`, return `1` always. What does the grass look like now, and why
    do variants matter?
-3. Add a second entry to `Experiments` that points at a folder that doesn't
-   exist. What does the panel's "Missing" line show when T reaches it?
+3. In `TreePicture`, change `"v0.8/"` to `"v0.9/"`. What does the panel's
+   "Missing" line show when T is on v0.8?
 4. Make the test wood half as wide (`WoodWide = 60`). How does the drawing time
    change with a tree on every tile?
 5. Change the walker's loop so it passes *through* a tree's tile. What would the
