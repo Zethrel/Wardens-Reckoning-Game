@@ -240,8 +240,28 @@ public class AppearanceTests
     [InlineData("{\"dark\":\"a9644\",\"mid\":\"d88d5c\",\"light\":\"f1b47d\"}")]     // five digits
     [InlineData("{\"dark\":\"a9644g\",\"mid\":\"d88d5c\",\"light\":\"f1b47d\"}")]    // not hex
     [InlineData("{\"dark\":\"a96443\",\"mid\":\"d88d5c\"}")]                           // a shade missing
+    [InlineData("{\"dark\":\"a96443\",\"dark\":\"000000\",\"mid\":\"d88d5c\",\"light\":\"f1b47d\"}")]  // a shade given twice
     public void A_malformed_palette_is_refused(string palette)
     {
         Assert.Throws<FormatException>(() => SkinShades.Read(ShadesFile(GoodHead, palette)));
+    }
+
+    // ---- Step A4: colonists in the colony ---------------------------------------------------------------------------
+
+    [Fact]
+    public void A_colonists_build_comes_from_their_number_alone_and_both_builds_occur()
+    {
+        Assert.Equal("female", Appearance.StarterBuild(new ColonistId(1)));
+        Assert.Equal("male", Appearance.StarterBuild(new ColonistId(2)));
+        Assert.Equal(Appearance.StarterBuild(new ColonistId(7)), Appearance.StarterBuild(new ColonistId(7)));
+        Assert.Equal(2, Enumerable.Range(1, 3).Select(i => Appearance.StarterBuild(new ColonistId(i))).Distinct().Count());
+    }
+
+    [Fact]
+    public void A_picture_listed_twice_is_refused()
+    {
+        string twice = "{\"source_skin_palette\":{\"dark\":\"a96443\",\"mid\":\"d88d5c\",\"light\":\"f1b47d\"},"
+                       + "\"skin_shade_positions\":{\"head\":" + GoodHead + ",\"head\":" + GoodHead + "}}";
+        Assert.Throws<FormatException>(() => SkinShades.Read(twice));
     }
 }

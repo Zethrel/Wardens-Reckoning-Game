@@ -19,7 +19,10 @@ namespace WardensReckoning.UI;
 ///   tile's numbers (TreeArts.KindAt); further out, or if the pictures can't be loaded, a dark green triangle;
 /// - walls, doors, floors and roads as squares; buildings under way as outlines with their progress;
 /// - stores (the carts, stockpiles), the drinking place and bedrolls as shapes with a letter;
-/// - the colonists as circles, sorted with the trees by depth (step 27b): a tree's crown covers a colonist behind it;
+/// - the colonists (step A4): from `TreePictures` screen pixels a tile up, as Style I human figures (StyleIArt; a trial,
+///   not adopted art), 1 × 1.5 tiles standing on their position, the build by their number (Appearance.StarterBuild),
+///   all in the starter outfit, a collapsed one lying down and greyed; further out, or if the figures can't be
+///   loaded, circles. Sorted with the trees by depth (step 27b): a tree's crown covers a colonist behind it;
 ///   the crowns in front of the picked colonist and of the one under the mouse fade, and with the bar's Trees button
 ///   on (or V held) every crown does (the Forest Visibility and Canopy Occlusion specification v1.3);
 /// - over everything: the tile marks, the build ghost, and the colonists' rings, names and talk.
@@ -56,6 +59,11 @@ public partial class ColonyView : Node2D
     // The tree pictures by kind ("deciduous", "conifer"), with what the manifest says about each; empty if they
     // couldn't be loaded (then trees are triangles at every zoom).
     readonly Dictionary<string, (TreeArt Art, Texture2D Picture)> treePictures = new();
+    // The colonists' figures (step A4), loaded in _Ready; in their own skin only.
+    StyleIArt? figures;
+
+    /// <summary>Whether the colonists were last drawn as figures (step A4), so a click on a figure's head picks them.</summary>
+    public bool Figures { get; private set; }
 
     /// <summary>The tile picked in the inspector, outlined (or null).</summary>
     public (int X, int Y)? SelectedTile { get; set; }
@@ -111,6 +119,9 @@ public partial class ColonyView : Node2D
         // The tree pictures are pixel art: drawn with crisp pixels, not smoothed.
         TextureFilter = TextureFilterEnum.Nearest;
         LoadTreePictures();
+        figures = new StyleIArt(new[] { Appearance.Reference });
+        foreach (var name in figures.Missing)
+            GD.PushWarning("Style I picture missing, colonists stay circles: " + name);
     }
 
     /// <summary>
@@ -230,7 +241,9 @@ public partial class ColonyView : Node2D
                 if (id != null && work.Workers.FirstOrDefault(w => w.Id == id) is Worker w)
                 {
                     var at = DrawnAt(w);
-                    targets.Add(new Canopy.Target(at.Y, new Box(at.X - lastRadius, at.Y - lastRadius, 2 * lastRadius, 2 * lastRadius)));
+                    // The colonist as drawn: a figure 1 × 1.5 tiles on their feet, or a circle.
+                    targets.Add(new Canopy.Target(at.Y, Figures ? new Box(at.X - 0.5, at.Y - 1.5, 1, 1.5)
+                                                                : new Box(at.X - lastRadius, at.Y - lastRadius, 2 * lastRadius, 2 * lastRadius)));
                     // The trees that can be in front: from one column left to one right, from their row to 3 rows below
                     // (a crown reaches less than 3 tiles up from its foot and one tile to each side).
                     int fx = (int)Math.Floor(at.X), fy = (int)Math.Floor(at.Y);
@@ -368,21 +381,23 @@ public partial class ColonyView : Node2D
         // 3. Trees, rocks and colonists by depth. A thing on row y has its foot at y + 1; a colonist's foot is where
         // they stand. Row by row, the colonists whose feet are above the row's feet are drawn first.
         float radius = Math.Max(0.38f, 5f / pixels);
+        bool asFigures = pictures && figures is { Complete: true };      // colonists as figures (step A4)
         var standing = work.Workers.Select(w => (Worker: w, At: DrawnAt(w))).OrderBy(s => s.At.Y).ToList();
         int nextColonist = 0;
         crownsShown.Clear();
         for (int y = top; y <= treeBottom; y++)
         {
             for (; nextColonist < standing.Count && standing[nextColonist].At.Y < y + 1; nextColonist++)
-                DrawColonistBody(standing[nextColonist].Worker, standing[nextColonist].At, radius);
+                DrawColonistBody(standing[nextColonist].Worker, standing[nextColonist].At, radius, asFigures);
             for (int x = treeLeft; x <= treeRight; x++)
                 if (close && ground.ObstacleAt(x, y) is string thing && (pictures || (x >= left && x <= right && y <= bottom)))
                     DrawThing(thing, new Vector2(x, y), pictures);
         }
         for (; nextColonist < standing.Count; nextColonist++)
-            DrawColonistBody(standing[nextColonist].Worker, standing[nextColonist].At, radius);
+            DrawColonistBody(standing[nextColonist].Worker, standing[nextColonist].At, radius, asFigures);
         lastPictures = pictures;
         lastRadius = radius;
+        Figures = asFigures;
 
         // 4. The tile under the mouse, faintly; the picked tile in brass with a dark edge, so it shows on any ground
         // (step 26d).
@@ -432,14 +447,21 @@ public partial class ColonyView : Node2D
                 level++;
             drawn.Add((at, level));
             var middle = at;
+            // As a figure, the ring lies flat round the feet and the name goes above the head.
+            if (asFigures)
+                DrawSetTransform(at, 0, new Vector2(1, 0.5f));
+            var ringAt = asFigures ? Vector2.Zero : middle;
+            float ring = asFigures ? 0.42f : radius;
             if (SelectedWorker == w.Id)
             {
-                DrawArc(middle, radius * 1.65f, 0, Mathf.Tau, 28, Ink, radius * 0.42f);
-                DrawArc(middle, radius * 1.65f, 0, Mathf.Tau, 28, Ledger.Brass, radius * 0.26f);
+                DrawArc(ringAt, ring * 1.65f, 0, Mathf.Tau, 28, Ink, radius * 0.42f);
+                DrawArc(ringAt, ring * 1.65f, 0, Mathf.Tau, 28, Ledger.Brass, radius * 0.26f);
             }
             else if (HoverWorker == w.Id)
-                DrawArc(middle, radius * 1.5f, 0, Mathf.Tau, 24, new Color(1, 1, 1, 0.6f), radius * 0.15f);
-            DrawName(font, w.Name, middle - new Vector2(0, radius * 1.6f + level * 19f / pixels), pixels);
+                DrawArc(ringAt, ring * 1.5f, 0, Mathf.Tau, 24, new Color(1, 1, 1, 0.6f), radius * 0.15f);
+            if (asFigures)
+                DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+            DrawName(font, w.Name, middle - new Vector2(0, NameHeight(asFigures, w.Collapsed != null, radius) + level * 19f / pixels), pixels);
         }
         // Talk (step 25b): over whoever's turn it is in a talk, a bubble with what it is about, above their name.
         foreach (var talk in work.Talks)
@@ -447,7 +469,7 @@ public partial class ColonyView : Node2D
             {
                 var at = DrawnAt(who);
                 int level = drawn.FirstOrDefault(d => d.At == at).Level;
-                DrawBubble(font, words, at - new Vector2(0, radius * 1.6f + (level + 1) * 19f / pixels + 6f / pixels), pixels);
+                DrawBubble(font, words, at - new Vector2(0, NameHeight(Figures, who.Collapsed != null, radius) + (level + 1) * 19f / pixels + 6f / pixels), pixels);
             }
     }
 
@@ -514,10 +536,29 @@ public partial class ColonyView : Node2D
         DrawPolyline(notch.Append(notch[0]).ToArray(), paused ? new Color(0.78f, 0.25f, 0.12f) : Ink, size * 0.18f);
     }
 
-    // A colonist's body: a circle with an outline, grey while collapsed (at least 5 screen pixels across, so they
-    // show when zoomed out). Drawn by depth among the trees (step 27b); their rings and names come later, on top.
-    void DrawColonistBody(Worker w, Vector2 at, float radius)
+    // How far above a colonist's feet their name sits: over a figure's head (standing, or lying), or over a circle.
+    static float NameHeight(bool asFigures, bool lying, float radius) => asFigures ? (lying ? 0.95f : 1.62f) : radius * 1.6f;
+
+    // A colonist's body (step A4): a Style I figure standing on their feet, 1 × 1.5 tiles; collapsed, the same figure
+    // lying on its side across their tile and greyed. Zoomed out (or without the figures), a circle with an outline,
+    // grey while collapsed, at least 5 screen pixels across so they show. Drawn by depth among the trees (step 27b);
+    // their rings and names come later, on top.
+    void DrawColonistBody(Worker w, Vector2 at, float radius, bool asFigure)
     {
+        if (asFigure && figures != null)
+        {
+            string build = Appearance.StarterBuild(w.Id);
+            if (w.Collapsed == null)
+                figures.Draw(this, build, StyleIArt.Starter, new Rect2(at.X - 0.5f, at.Y - 1.5f, 1, 1.5f));
+            else
+            {
+                // Turned a quarter to lie head to the left, its middle a quarter tile above the feet.
+                DrawSetTransform(at + new Vector2(0, -0.25f), -Mathf.Pi / 2, Vector2.One);
+                figures.Draw(this, build, StyleIArt.Starter, new Rect2(-0.5f, -0.75f, 1, 1.5f), 0, new Color(0.62f, 0.62f, 0.62f));
+                DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+            }
+            return;
+        }
         DrawCircle(at, radius, w.Collapsed != null ? new Color(0.6f, 0.6f, 0.6f) : new Color(0.95f, 0.85f, 0.65f));
         DrawArc(at, radius, 0, Mathf.Tau, 20, Ink, radius * 0.18f);
     }

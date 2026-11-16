@@ -9,11 +9,11 @@ namespace WardensReckoning.UI;
 /// `godot --path . res://src/UI/AssetPreview.tscn`). Step A3j tidied it to what is still being judged; the earlier
 /// test sets are in the git history.
 ///
-/// It draws the same small field twice, side by side: on the left with the pictures (the prototype's ground and
-/// colonist, `res://assets/prototype/`, and the trees), on the right with the shapes the game draws today
+/// It draws the same small field twice, side by side: on the left with the pictures (the prototype's ground,
+/// `res://assets/prototype/`, the trees, and since step A4 Style I's humans as the colonists), on the right with the shapes the game draws today
 /// (ColonyView), so the two can be compared. One tile is one unit, as in the game: a picture 32 pixels wide covers one
 /// tile. A tree stands with the middle of its picture's bottom edge on the middle of its tile's bottom edge; a
-/// colonist with their feet (16, 47) on their position. Trees and colonists are drawn in the order of where their feet
+/// colonist, 32 × 48, with the middle of their picture's bottom edge on their position. Trees and colonists are drawn in the order of where their feet
 /// are, top first, so whoever stands lower on the screen is in front. One colonist stands still; one walks a loop that
 /// passes behind two trees and in front of another.
 ///
@@ -71,12 +71,10 @@ public partial class AssetPreview : Node2D
             Load("surfaces/" + name);
         foreach (var type in new[] { "deciduous", "conifer" })
             LoadAs("v0.8/tree_mature_" + type + "_01", "res://assets/prototype-v0.8/vegetation/tree_mature_" + type + "_01.png");
-        foreach (var layer in new[] { "base", "clothing", "hair" })
-            Load("colonists/" + layer + "_idle_down");
         LoadColonyTrees();
         LoadResources();
         LoadClothing();
-        LoadStyleI();
+        LoadStyleI();                                    // Style I's humans: also the colonists in the fields (step A4)
 
         TextureFilter = TextureFilterEnum.Nearest;
         // Ask Godot to measure how long each frame takes to render (read in _Process).
@@ -255,10 +253,12 @@ public partial class AssetPreview : Node2D
             int crown = WoodCrown(x, y);
             standing.Add((foot.Y, () => DrawTree(foot, kind, true, crown)));
         }
-        foreach (var (x, y) in WoodColonists)
+        for (int i = 0; i < WoodColonists.Length; i++)
         {
+            var (x, y) = WoodColonists[i];
             var feet = new Vector2(x + 0.5f, WoodTop + y + 0.5f);
-            standing.Add((feet.Y, () => DrawColonist(feet, true)));
+            string build = StyleIArt.Builds[i % 2];               // male and female in turn
+            standing.Add((feet.Y, () => DrawColonist(feet, true, build)));
         }
         foreach (var (_, draw) in standing.OrderBy(s => s.Feet))
             draw();
@@ -286,10 +286,11 @@ public partial class AssetPreview : Node2D
             int crown = i;
             standing.Add((foot.Y, () => DrawTree(foot, kind, withPictures, crown)));
         }
-        foreach (var at in new[] { Standing, Walker() })
+        // The one standing still is the male, the walker the female.
+        foreach (var (at, build) in new[] { (Standing, "male"), (Walker(), "female") })
         {
             var feet = new Vector2(left + at.X, at.Y);
-            standing.Add((feet.Y, () => DrawColonist(feet, withPictures)));
+            standing.Add((feet.Y, () => DrawColonist(feet, withPictures, build)));
         }
         foreach (var (_, draw) in standing.OrderBy(s => s.Feet))
             draw();
@@ -329,15 +330,12 @@ public partial class AssetPreview : Node2D
             Cross(foot);
     }
 
-    // A colonist, their feet (picture pixel 16, 47: below the soles on row 46) on `feet`: the three layers in order;
-    // or today's circle around `feet`.
-    void DrawColonist(Vector2 feet, bool withPictures)
+    // A colonist, their feet on `feet`: a Style I human (step A4) in the colony's starter outfit, 1 × 1.5 tiles, the
+    // male or the female (as the colony picks by number); or today's circle around `feet`.
+    void DrawColonist(Vector2 feet, bool withPictures, string build = "male")
     {
-        var layers = new[] { "base", "clothing", "hair" }.Select(l => Picture("colonists/" + l + "_idle_down")).ToList();
-        if (withPictures && layers.All(l => l != null))
-            foreach (var layer in layers)
-                DrawTextureRect(layer!, new Rect2(feet.X - 16f / Pixels, feet.Y - 47f / Pixels, layer!.GetWidth() / (float)Pixels,
-                                                  layer.GetHeight() / (float)Pixels), false);
+        if (withPictures && styleI is { Complete: true })
+            styleI.Draw(this, build, StyleIArt.Starter, new Rect2(feet.X - 0.5f, feet.Y - 1.5f, 1, 1.5f), skin);
         else
         {
             DrawCircle(feet, 0.38f, new Color(0.95f, 0.85f, 0.65f));

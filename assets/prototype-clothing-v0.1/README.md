@@ -6,7 +6,8 @@ design folder's `_Temporary_Files_need_review\clothes\interchange_trial_rev2`,
 16 Nov 2026), its `godot_fixture` pictures, copied as they came. Reviewed in
 that folder's `CLAUDE_REVIEW.md`. Shown in the asset preview's clothing patch (C).
 
-The adopted Human v5, Dwarf v5 and Halfling v7 taken apart into layers, each a
+The adopted Dwarf v5 and Halfling v7 taken apart into layers (Human v5's layers were taken out in step A4, when
+Style I became the preview's and the colony's humans; they are in the git history), each a
 32 × 48 picture with the same canvas and feet:
 
 | Layer | What it is |
@@ -42,10 +43,3 @@ colours are not adopted.
 | `halfling_v7/neutral.png` | 1ab08929777aaf43… |
 | `halfling_v7/reference_upper.png` | a11a67648ba9db33… |
 | `halfling_v7/runtime_reference_lower.png` | 23ea2a5cb3f76bc8… |
-| `human_v5/alternate_lower.png` | 90cb0b58cf558f77… |
-| `human_v5/alternate_upper.png` | f2250fc8e38fc1b5… |
-| `human_v5/boots.png` | d829b1a2ed93de33… |
-| `human_v5/head.png` | 52af0ce06bcd9b16… |
-| `human_v5/neutral.png` | 5a28e507ea50d468… |
-| `human_v5/reference_upper.png` | 49edf9013e45d2ce… |
-| `human_v5/runtime_reference_lower.png` | 44f680070696e23b… |

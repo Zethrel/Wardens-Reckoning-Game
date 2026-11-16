@@ -35,7 +35,7 @@ public sealed record SkinShades(SkinPalette Source, IReadOnlyDictionary<string, 
     /// [x, y].
     ///
     /// It is strict, so a mistake in the file stops the preview with a message instead of quietly colouring the wrong
-    /// pixels: each shade must be named exactly once (dark, mid or light, in any case), each colour must be exactly six
+    /// pixels: each picture and each shade must be named exactly once (dark, mid or light, in any case), each colour exactly six
     /// hex digits, and each position exactly two whole numbers. Anything else throws a <see cref="FormatException"/>
     /// naming the picture and shade.
     /// </summary>
@@ -74,13 +74,23 @@ public sealed record SkinShades(SkinPalette Source, IReadOnlyDictionary<string, 
             }
             if (shades.Count != 3)
                 throw new FormatException(picture.Name + ": all three shades (dark, mid, light) must be listed.");
+            if (pictures.ContainsKey(picture.Name))
+                throw new FormatException(picture.Name + ": the picture is listed twice.");
             pictures[picture.Name] = shades;
         }
         return new SkinShades(palette, pictures);
     }
 
-    static JsonElement Required(JsonElement element, string name, string where) =>
-        element.TryGetProperty(name, out var value) ? value : throw new FormatException(where + ": \"" + name + "\" is missing.");
+    // A property that must be there exactly once (JSON allows a name twice; the second would quietly win).
+    static JsonElement Required(JsonElement element, string name, string where)
+    {
+        int count = element.EnumerateObject().Count(p => p.Name == name);
+        if (count == 0)
+            throw new FormatException(where + ": \"" + name + "\" is missing.");
+        if (count > 1)
+            throw new FormatException(where + ": \"" + name + "\" is given twice.");
+        return element.GetProperty(name);
+    }
 
     // "a96443" as a colour: two hex digits each for red, green and blue, and nothing more.
     static Rgb Hex(JsonElement palette, string shade)
@@ -121,6 +131,14 @@ public abstract record Fit
 /// </summary>
 public static class Appearance
 {
+    /// <summary>
+    /// Which Style I build a colonist is drawn as (step A4), until colonists have an appearance of their own: by their
+    /// number alone, odd numbers "female" and even numbers "male". A colonist's number never changes and is saved, so
+    /// each keeps the same look after a reload, and a colony of two or more has both. Only how they look: nothing in
+    /// the simulation reads it.
+    /// </summary>
+    public static string StarterBuild(ColonistId id) => id.Value % 2 == 0 ? "male" : "female";
+
     /// <summary>The trial bodies' own skin: the adopted Human v5's three skin shades.</summary>
     public static readonly SkinPalette Reference = new("reference", new(241, 180, 125), new(216, 141, 92), new(169, 100, 67));
 

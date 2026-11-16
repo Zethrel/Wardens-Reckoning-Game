@@ -127,4 +127,18 @@ public class InspectTests
         Assert.Equal("nothing", Inspect.Goods(colony, new Dictionary<string, int> { ["timber"] = 0 }));
         Assert.Equal("2 Timber, 1 Wheat", Inspect.Goods(colony, new Dictionary<string, int> { ["wheat"] = 1, ["timber"] = 2 }));
     }
+
+    [Fact]
+    public void A_click_on_a_figure_picks_the_frontmost_figure_covering_it()
+    {
+        var (colony, _) = Founded();
+        var ada = colony.Work!.Workers.First();
+        // 1.3 tiles above her feet: out of WorkerAt's reach of her feet, inside a figure 1 × 1.5 tiles standing there.
+        var under = Inspect.WorkerUnder(colony, ada.X, ada.Y - 1.3)!;
+        Assert.True(Math.Abs(ada.X - under.X) <= 0.5 && ada.Y - 1.3 <= under.Y && ada.Y - 1.3 >= under.Y - 1.5);
+        // Of all figures covering that point, it is the one standing lowest (drawn in front).
+        Assert.DoesNotContain(colony.Work.Workers, w => Math.Abs(ada.X - w.X) <= 0.5 && ada.Y - 1.3 <= w.Y && w.Y > under.Y);
+        // Far from everyone, nobody.
+        Assert.Null(Inspect.WorkerUnder(colony, ada.X + 5, ada.Y + 5));
+    }
 }

@@ -4,7 +4,9 @@ From the Style I dressed-only trial, revision 3 (`style_i_dressed_trial_rev3.zip
 sha256 d52934e0…3fff, in the design folder's
 `_Temporary_Files_need_review\clothes\style_i_dressed_trial_rev3`, 16 Nov 2026),
 copied as they came. Reviewed in that folder's `CLAUDE_REVIEW.md`. Shown in the
-asset preview right of the clothing patch's figures (C).
+asset preview right of the clothing patch's figures (C), and since step A4 the
+colony's colonists (in the starter outfit: wrap, rust trousers, boots, copper
+hair; the build by the colonist's number).
 
 Two builds, `male/` and `female/`, each with its own drawn garments. Each picture is
 32 × 48, feet on row 47, drawn in this order:
@@ -27,4 +29,4 @@ uses one test skin for everything.
 Only complete outfits are supported: a top, trousers and boots. A garment that
 uncovers more than these do needs skin drawn for the new opening.
 
-**Status:** a test for the maintainer to judge. Nothing here is adopted.
+**Status:** a trial, in the game but not adopted.

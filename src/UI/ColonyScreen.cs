@@ -283,7 +283,7 @@ public partial class ColonyScreen : Node
 
     void OnMapClick(Vector2 point)
     {
-        if (Inspect.WorkerAt(Colony, point.X, point.Y) is Worker w)
+        if ((view!.Figures ? Inspect.WorkerUnder(Colony, point.X, point.Y) : Inspect.WorkerAt(Colony, point.X, point.Y)) is Worker w)
             PickWorker(w.Id, false);
         else
             PickTile((int)Math.Floor(point.X), (int)Math.Floor(point.Y));

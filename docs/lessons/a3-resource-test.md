@@ -203,6 +203,9 @@ only choosing another name.
 
 ## Step A3j: tidying up, and two bare bodies
 
+(Step A4 later took the bare bodies and Human v5 out of the preview again: the
+humans there are now Style I only. See lesson A4.)
+
 The preview had grown a test for every set of pictures that came in. Step A3j
 keeps only what is still being judged:
 
@@ -317,19 +320,19 @@ Style I uses `Shift` with its positions. S switches both at once.
    tile, and at 64?
 3. Remove `DrawSetTransform(Vector2.Zero);`. What happens to the tree and the
    colonist at the top, and why?
-4. In `AssetPreview.Clothing.cs`, move `head` to the start of the dressed
-   layer list in `DrawDressed`. Press C. What happens to the dwarf's beard,
-   and why?
-5. In `Dressed`, change the female's last name from `"human_v5"` to
-   `"dwarf_v5"`. Press C. Which clothes does she wear now, and do they fit?
-6. Remove `"female"`'s whole line from `Dressed`. What happens to the patch's
-   width, and to the wood? (Hint: `ClothWide` is worked out from
-   `Dressed.Length`.)
+4. In `AssetPreview.Clothing.cs`, move `Layer(head)` to before `Layer(body)`
+   in `DrawFitted`. Press C. What happens to the dwarf's beard, and why?
+5. In `Dressed`, change the halfling's last name from `"halfling_v7"` to
+   `"dwarf_v5"`. Press C. What does the halfling wear now, and why is it drawn
+   as a missing fit?
+6. Remove the halfling's whole line from `Dressed`. What happens to the
+   patch's width? (Hint: `ClothWide` is worked out from `Dressed.Length`.)
 7. In `Appearance.cs`, change the test palette's `Mid` to `new(0, 0, 255)`.
-   Press C, then S. Which pixels turn blue, and which don't? Run
+   Press C, then S. Which of Style I's pixels turn blue, and which don't? Run
    `dotnet test`: which test notices?
-8. In `LoadClothing`, add `"male"` to the dwarf's builds. What happens at the
-   fit check, and why is that not the same as the tunic fitting?
+8. In `LoadClothing`, add `"style_i_female"` to the dwarf's builds (after
+   `who`). What happens at the fit check, and why is that not the same as the
+   tunic fitting?
 9. In `Appearance.Shift`, remove `Math.Clamp(` and its `, 0, 255)`, and set the
    test skin's `Light` to `new(255, 255, 255)`. What happens to Style I's lightest
    skin pixels, and why? (Hint: a byte can't hold 260.)

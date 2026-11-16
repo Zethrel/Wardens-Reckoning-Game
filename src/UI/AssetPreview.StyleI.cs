@@ -5,8 +5,9 @@ using WardensReckoning.Colony;
 namespace WardensReckoning.UI;
 
 /// <summary>
-/// Style I (step A3l): the dressed-only trial (revision 3; `res://assets/prototype-style-i-v0.1/`), right of the
-/// clothing patch's figures, on the same grass, dark ground and snow. Nothing here is adopted.
+/// Style I (step A3l; since step A4 the only humans in the preview, and the colony's colonists): the dressed-only
+/// trial (revision 3; `res://assets/prototype-style-i-v0.1/`, loaded by StyleIArt), right of the clothing patch's
+/// dwarves and halflings, on the same grass, dark ground and snow. Nothing here is adopted.
 ///
 /// Each build (male, female) has its own garments drawn for it: a wrap or a short top, rust or blue trousers, and
 /// boots; and its head with copper or ash hair. There is no bare body: only the skin the clothes leave showing
@@ -15,11 +16,10 @@ namespace WardensReckoning.UI;
 ///
 /// S switches the skin here too. Style I's skin is drawn in more colours than three, so it is found by position,
 /// from each build's `skin_shades.json`, and shifted shade by shade (<see cref="Appearance.Shift"/>), when the
-/// pictures are loaded; the base bodies keep the colour swap through their masks.
+/// pictures are loaded.
 /// </summary>
 public partial class AssetPreview
 {
-    static readonly string[] StyleIBuilds = { "male", "female" };
     static readonly (string Upper, string Lower, string Hair)[] StyleIOutfits =
     {
         ("wrap_upper", "runtime_rust_lower", "copper"), ("wrap_upper", "runtime_blue_lower", "copper"),
@@ -28,51 +28,39 @@ public partial class AssetPreview
         ("short_upper", "runtime_rust_lower", "ash"), ("short_upper", "runtime_blue_lower", "ash"),
     };
     static int StyleLeft => ClothLeft + ClothWide + 2;             // right of the clothing patch's figures
-    static readonly int StyleWide = StyleIBuilds.Length * (2 * StyleIOutfits.Length + 2);
+    static readonly int StyleWide = StyleIArt.Builds.Length * (2 * StyleIOutfits.Length + 2);
+
+    // Style I's pictures, shared with the colony (StyleIArt), in both skins.
+    StyleIArt? styleI;
 
     void LoadStyleI()
     {
-        const string folder = "res://assets/prototype-style-i-v0.1/";
-        foreach (var build in StyleIBuilds)
+        styleI = new StyleIArt(Skins);
+        missing.AddRange(styleI.Missing);
+        foreach (var build in StyleIArt.Builds)
         {
-            string at = folder + build + "/", name = "style_i/" + build + "/";
-            foreach (var garment in new[] { "wrap_upper", "short_upper", "runtime_rust_lower", "runtime_blue_lower", "boots" })
+            string name = "style_i/" + build + "/";
+            // Under the preview's own names, so the fit check and the wardrobe find them like any other layer.
+            foreach (var garment in StyleIArt.Garments)
             {
-                LoadAs(name + garment, at + garment + ".png");
+                pictures[name + garment] = styleI.Garment(build, garment);
                 wardrobe.Add("style_i_" + build + "/" + garment, name + garment, "style_i_" + build);
             }
-            // The skin and the heads, once in each skin, shifted by position.
-            // A broken file is reported in the panel's "Missing" line; the skin is then left out, not drawn wrong.
-            SkinShades? shades = null;
-            try
-            {
-                if (Godot.FileAccess.FileExists(at + "skin_shades.json"))
-                    shades = SkinShades.Read(Godot.FileAccess.GetFileAsString(at + "skin_shades.json"));
-            }
-            catch (Exception error) when (error is FormatException or System.Text.Json.JsonException or InvalidOperationException)
-            {
-                missing.Add(name + "skin_shades.json (" + error.Message + ")");
-            }
-            foreach (var (layer, part) in new[] { ("exposed_skin", "exposed_skin"), ("head_copper", "head"), ("head_ash", "head") })
+            foreach (var layer in new[] { "exposed_skin", "head_copper", "head_ash" })
             {
                 skinned.Add(name + layer);
-                var picture = ReadPixels(at + layer + ".png");
                 for (int i = 0; i < Skins.Length; i++)
-                {
-                    string skinnedName = Skinned(name + layer, i);
-                    if (picture is var (width, height, bytes) && shades != null && shades.Pictures.TryGetValue(part, out var positions))
-                    {
-                        var shifted = Appearance.Shift(bytes, width, positions, shades.Source, Skins[i]);
-                        pictures[skinnedName] = ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rgba8, shifted));
-                    }
-                    else
-                    {
-                        pictures[skinnedName] = null;
-                        missing.Add(skinnedName);
-                    }
-                }
+                    pictures[Skinned(name + layer, i)] = styleI.Skinned(build, layer, i);
             }
         }
+    }
+
+    // One Style I human in one outfit, standing on `feet`, its garments looked up in the wardrobe.
+    void DrawStyleIFigure(string build, (string Upper, string Lower, string Hair) outfit, Vector2 feet)
+    {
+        string name = "style_i/" + build + "/", wears = "style_i_" + build + "/";
+        DrawFitted("style_i_" + build, name + "exposed_skin", name + "head_" + outfit.Hair, wears + outfit.Lower,
+                   wears + outfit.Upper, wears + "boots", feet);
     }
 
     string StyleILine() => "Style I (right of them): male, female, dressed only · wrap or short top, rust or blue trousers, copper then ash hair";
@@ -96,15 +84,11 @@ public partial class AssetPreview
             }
         int groupWide = 2 * StyleIOutfits.Length + 2;
         foreach (float bottom in new[] { 3f, 7f, 11f })
-            for (int b = 0; b < StyleIBuilds.Length; b++)
+            for (int b = 0; b < StyleIArt.Builds.Length; b++)
             {
-                string build = StyleIBuilds[b], name = "style_i/" + build + "/", wears = "style_i_" + build + "/";
+                string build = StyleIArt.Builds[b];
                 for (int o = 0; o < StyleIOutfits.Length; o++)
-                {
-                    var (upper, lower, hair) = StyleIOutfits[o];
-                    DrawFitted("style_i_" + build, name + "exposed_skin", name + "head_" + hair, wears + lower, wears + upper,
-                               wears + "boots", new Vector2(StyleLeft + 1.5f + groupWide * b + 2 * o, bottom));
-                }
+                    DrawStyleIFigure(build, StyleIOutfits[o], new Vector2(StyleLeft + 1.5f + groupWide * b + 2 * o, bottom));
                 DrawSetTransform(new Vector2(StyleLeft + 1 + groupWide * b, bottom + 0.35f), 0, new Vector2(1 / 32f, 1 / 32f));
                 DrawString(font, Vector2.Zero, "Style I " + build + ": wrap/short × rust/blue, copper, then ash",
                            HorizontalAlignment.Left, -1, 10, bottom == 11 ? new Color(0.3f, 0.25f, 0.2f) : Colors.White);

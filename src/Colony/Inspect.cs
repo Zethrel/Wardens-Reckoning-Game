@@ -61,6 +61,18 @@ public sealed record Waiting(int X, int Y, string What, Explanation Why);
 /// </summary>
 public static class Inspect
 {
+    /// <summary>
+    /// The colonist under tile-space point (x, y) when colonists are drawn as figures standing on their feet (step A4):
+    /// of the figures covering the point (a box `width` wide and `height` tall standing on each one's feet), the one
+    /// standing lowest, since it is drawn in front and so is what the player sees there (on a tie, the lowest number);
+    /// if none covers it, the one whose feet are nearest within `reach`, as <see cref="WorkerAt"/>.
+    /// </summary>
+    public static Worker? WorkerUnder(Colony colony, double x, double y, double width = 1, double height = 1.5, double reach = 0.7) =>
+        (colony.Work?.Workers ?? Array.Empty<Worker>())
+            .Where(w => Math.Abs(x - w.X) <= width / 2 && y <= w.Y && y >= w.Y - height)
+            .OrderByDescending(w => w.Y).ThenBy(w => w.Id.Value)
+            .FirstOrDefault() ?? WorkerAt(colony, x, y, reach);
+
     /// <summary>The colonist nearest the middle of tile-space point (x, y), within `reach` metres, or null.</summary>
     public static Worker? WorkerAt(Colony colony, double x, double y, double reach = 0.7)
     {
