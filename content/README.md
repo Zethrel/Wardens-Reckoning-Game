@@ -36,7 +36,8 @@ what is wrong, before anything runs.
   carried), `plenty_litres` (what a river or lake holds, topped up every
   hour), `brook_litres_by_month` (a brook's litres a day, January first),
   `freezing_months` and `cold_biomes` (where and when water freezes), and the
-  `ice_hole` piece.
+  `ice_hole` piece. `command_limit` (step 29a): hunger, thirst or fatigue at
+  this level (85: 15 % left) ends command, and the colonist sees to it.
 - `sanitation.json` (step 19b): `fouled_good` (the good fouled water is:
   `foul_water` in `goods.json`, shown to the player as water); `fouling`: on
   average once in how many days a river, lake or brook fouls

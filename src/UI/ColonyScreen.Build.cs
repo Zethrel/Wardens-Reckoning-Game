@@ -220,7 +220,8 @@ public partial class ColonyScreen
     {
         if (tool == null)
         {
-            OnMapClick(point);
+            if (!StartSelecting(point))      // step 29a: perhaps the start of a box, or Shift adding to the selection
+                OnMapClick(point);
             return;
         }
         if (TileUnderMouse() is var (x, y))
@@ -233,7 +234,12 @@ public partial class ColonyScreen
 
     void OnReleased(Vector2 point)
     {
-        if (tool == null || anchor == null)
+        if (tool == null)
+        {
+            EndSelecting();                  // step 29a: a box selects those in it
+            return;
+        }
+        if (anchor == null)
             return;
         if (TileUnderMouse() is var (x, y))
             cursor = (x, y);
@@ -245,6 +251,7 @@ public partial class ColonyScreen
         if (tool == null)
         {
             Hover(point);                    // step 26d: what is under the mouse, marked (ColonyScreen.Notices.cs)
+            DragSelecting(point);            // step 29a: a box to select colonists
             return;
         }
         if (TileUnderMouse() is not var (x, y) || (x, y) == cursor)

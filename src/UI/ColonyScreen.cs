@@ -19,8 +19,10 @@ namespace WardensReckoning.UI;
 /// the player's words; P, X and R do what the picked tile offers (pause, cancel or take down, remove a stockpile);
 /// I hides or shows the inspector, keeping what is picked; M shows more of it, or less (step 26a); holding V shows the
 /// trees see-through, as the bar's Trees button does while it is on (step 27b); Esc stops
-/// building, or else lets go of what is picked, or else opens the menu. The mouse: a left click inspects the colonist or the tile under it; the
-/// wheel zooms; the right button drags.
+/// building, or else lets go of what is picked, or else opens the menu. The mouse: a left click inspects the colonist or the tile under it, and
+/// selects that colonist for command; a left drag selects everyone in the box, Shift and a click adds or takes one out;
+/// a right click sends the selected colonists under command there (step 29a, ColonyScreen.Command.cs); the wheel
+/// zooms; the right button drags.
 /// </summary>
 public partial class ColonyScreen : Node
 {
@@ -106,6 +108,7 @@ public partial class ColonyScreen : Node
         view.Pressed += OnPressed;
         view.Released += OnReleased;
         view.Moved += OnMoved;
+        view.RightClicked += OnRightClick;           // step 29a: send those under command (ColonyScreen.Command.cs)
 
         // The inspector (step 26a, UI plan UI-01): a panel over the map's right side, 320 wide, from the top down to
         // the bar; hidden until something is picked. Its height follows what it shows, up to the map's, scrolling
@@ -141,6 +144,7 @@ public partial class ColonyScreen : Node
         reopen.Pressed += ToggleHidden;
         middle.AddChild(reopen);
         MakeNotices(middle);                 // the alerts and the hover tooltip (step 26d, ColonyScreen.Notices.cs)
+        MakeCommandBar(middle);              // the selection's bar and the command counter (step 29a)
         inspector = new VBoxContainer();
         column.AddChild(inspector);
         // The commands of the picked tile (pause, cancel, take down...): made again only when they change, so a
@@ -183,7 +187,7 @@ public partial class ColonyScreen : Node
         foreach (var w in Colony.Work!.Workers)
         {
             var id = w.Id;
-            Bar(row, w.Name, "Inspect " + w.Name + " (Tab: the next colonist)", () => PickWorker(id, true));
+            colonistButtons[id] = Bar(row, w.Name, "Inspect " + w.Name + " (Tab: the next colonist)", () => PickWorker(id, true));
         }
         said = new Label { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center,
                            ClipText = true, CustomMinimumSize = new Vector2(240, 0), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
@@ -218,6 +222,7 @@ public partial class ColonyScreen : Node
         view!.Due = session.Speed == Speed.Paused ? 1 : session.Pacer.Due;
         FitBuildPanel();
         FollowManage();                      // the management panels (step 26e, ColonyScreen.Manage.cs)
+        ShowCommandBar();                    // the selection, the command counter, the bar's pennants (step 29a)
         clock!.Text = Colony.Now.WithSeconds;
         // Anything the session has to tell (a failed autosave, a warning about a loaded save) is shown on the bar.
         if (session.Reports.Count > reportsShown)
@@ -292,8 +297,12 @@ public partial class ColonyScreen : Node
             PickTile((int)Math.Floor(point.X), (int)Math.Floor(point.Y));
     }
 
-    void PickWorker(ColonistId id, bool centre)
+    // Picks a colonist for the inspector; they are then the only one selected for command (step 29a), unless
+    // `keepChoice` (a box selected several).
+    void PickWorker(ColonistId id, bool centre, bool keepChoice = false)
     {
+        if (!keepChoice)
+            Choose(new[] { id });
         listWaiting = false;
         hidden = false;                  // picking something shows it (step 26a)
         view!.SelectedWorker = id;
@@ -310,6 +319,7 @@ public partial class ColonyScreen : Node
             return;
         listWaiting = false;
         hidden = false;
+        Choose(Array.Empty<ColonistId>());   // a tile picked: nobody is selected for command (step 29a)
         view!.SelectedTile = (x, y);
         view.SelectedWorker = null;
         ShowInspection();
@@ -343,6 +353,7 @@ public partial class ColonyScreen : Node
     // Esc with something picked (step 26a): nothing is picked any more, and the inspector goes.
     void LetGo()
     {
+        Choose(Array.Empty<ColonistId>());
         listWaiting = false;
         view!.SelectedTile = null;
         view.SelectedWorker = null;

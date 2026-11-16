@@ -62,7 +62,7 @@ public sealed partial class Work
     /// <summary>Whether a colonist can take a job now: not stopped, collapsed, asleep or busy with their own needs;
     /// in a Work hour; and with no urgent need.</summary>
     bool Available(Worker w) =>
-        !w.Stopped && w.Job == null && w.Collapsed == null && !w.Asleep && w.Personal == null
+        !Held(w) && w.Job == null && w.Collapsed == null && !w.Asleep && w.Personal == null
         && BlockOf(w) == Block.Work && Level(w) < 3;
 
     /// <summary>The highest level any need of the colonist has reached: 0 none, 1 peckish, 2 wants, 3 urgent,
@@ -103,6 +103,12 @@ public sealed partial class Work
             Continue(w, 0);                                // (heading on, if still on the way)
             return false;
         }
+        // The notice of leaving command goes once the need that ended it is below the limit again (step 29a).
+        if (w.LeftCommand is string left && w.Needs[left].Level < content.CommandLimit)
+            w.LeftCommand = null;
+        // Under command (step 29a): they do as ordered, unless a need has reached the command limit.
+        if (w.CommandSince != null && Commanded(w))
+            return false;
         if (w.Stopped)
         {
             EndOuting(w, interrupted: true);                // an order ends free time (step 25a)
@@ -166,6 +172,9 @@ public sealed partial class Work
             if (before < 4 && LevelOf(rule, need.Level) == 4)
                 Urge(w);
         }
+        // Under command, a need at the command limit ends it on the next tick (step 29a), not at their usual think.
+        if (w.CommandSince != null && AtCommandLimit(w) != null)
+            Urge(w);
         if (w.Asleep)
         {
             var fatigue = w.Needs[content.Fatigue.Name];
@@ -182,6 +191,7 @@ public sealed partial class Work
     void Collapse(Worker w, string need)
     {
         w.Collapsed = need;
+        EndCommand(w);                                     // nobody stays under command collapsed (step 29a)
         Note("collapsed", w.Name);                         // something to talk about (step 25b)
         EndOuting(w, interrupted: true);
         w.Heading = null;                                  // they fall where they are
@@ -415,6 +425,8 @@ public sealed partial class Work
         var w = workers[id.Value];
         if (w.Collapsed != null)
             return "collapsed (" + w.Collapsed + ")";
+        if (w.CommandSince != null)
+            return w.CommandTo != null ? "under command, on the way" : "under command";
         if (w.Stopped)
             return "stopped";
         if (w.Asleep)

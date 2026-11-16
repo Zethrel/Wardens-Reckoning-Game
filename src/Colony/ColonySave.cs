@@ -69,7 +69,9 @@ public static class ColonySave
     // forestry skill and the "fell" kind of work.
     // 24: schedule templates the player made (step 26e): "schedules" in "work", each { id, name, hours: 24 block
     // names }; a colonist's "schedule" may name one of them.
-    public const int Version = 24;
+    // 25: command (step 29a, library Review 46): each colonist's "command" (null, or { since: a tick, to: [x, y] or
+    // null }) and "left_command" (the need that ended it, or null).
+    public const int Version = 25;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -116,6 +118,12 @@ public static class ColonySave
             {
                 ["id"] = w.Id.Value, ["name"] = w.Name, ["x"] = w.X, ["y"] = w.Y, ["arms"] = w.Arms.Value,
                 ["job"] = w.Job is TaskId j ? j.Value : null, ["stopped"] = w.Stopped, ["legs"] = w.Legs,
+                ["command"] = w.CommandSince is not long since ? null : new JsonObject
+                {
+                    ["since"] = since,
+                    ["to"] = w.CommandTo is not var (cx, cy) ? null : new JsonArray(cx, cy),
+                },
+                ["left_command"] = w.LeftCommand,
                 ["needs"] = new JsonObject(w.Needs.Select(n => KeyValuePair.Create(n.Key,
                     (JsonNode?)new JsonArray(n.Value.Level, n.Value.MinutesAtLimit)))),
                 ["schedule"] = w.Schedule, ["asleep"] = w.Asleep, ["on_bedroll"] = w.OnBedroll, ["collapsed"] = w.Collapsed,
@@ -598,6 +606,35 @@ public static class ColonySave
                 Stopped = Flag("stopped"), Schedule = schedule, Asleep = Flag("asleep"), OnBedroll = Flag("on_bedroll"),
                 Collapsed = collapsed, Lacking = o["lacking"] is null ? null : Text(o, "lacking", at),
             };
+            // Command (step 29a): since a tick not after now; sent to a place, or standing. Not with a stop, and not
+            // collapsed (nobody stays under command collapsed).
+            if (o["command"] is JsonObject co)
+            {
+                long commandSince = Number(co["since"], at + ".command.since");
+                if (commandSince > colony.Now.Tick)
+                    throw new ColonySaveException(at + ".command.since is after now");
+                if (worker.Stopped || worker.Collapsed != null)
+                    throw new ColonySaveException(at + ".command: a colonist under command is neither stopped nor collapsed");
+                worker.CommandSince = commandSince;
+                if (co["to"] is JsonArray to)
+                {
+                    if (to.Count != 2 || to[0] is not JsonValue tx || !tx.TryGetValue(out double cx) || to[1] is not JsonValue ty || !ty.TryGetValue(out double cy)
+                        || !double.IsFinite(cx) || !double.IsFinite(cy))
+                        throw new ColonySaveException(at + ".command.to is not [x, y]");
+                    worker.CommandTo = (cx, cy);
+                }
+                else if (co["to"] is not null)
+                    throw new ColonySaveException(at + ".command.to is not [x, y] or null");
+            }
+            else if (o["command"] is not null)
+                throw new ColonySaveException(at + ".command is not { since, to } or null");
+            if (o["left_command"] is not null)
+            {
+                string left = Text(o, "left_command", at);
+                if (left != content.Hunger.Name && left != content.Thirst.Name && left != content.Fatigue.Name)
+                    throw new ColonySaveException(at + ".left_command is not hunger, thirst or fatigue");
+                worker.LeftCommand = left;
+            }
             double legs = Real(o, "legs", at);
             if (!(legs > 0 && legs <= 1))
                 throw new ColonySaveException(at + ".legs is " + legs + ", which should be above 0 and at most 1");

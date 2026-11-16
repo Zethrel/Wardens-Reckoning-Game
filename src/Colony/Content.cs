@@ -336,6 +336,9 @@ public sealed class Content
     public double GroundPerHour { get; private init; }
     /// <summary>Litres the spring has each morning (a stand-in for rivers and wells).</summary>
     public int SpringPerDay { get; private init; }
+    /// <summary>The command limit (step 29a, library Review 46): hunger, thirst or fatigue at this level or above
+    /// (0 to 100; 85: 15 % left) ends command and refuses directed work. needs.json "command_limit".</summary>
+    public double CommandLimit { get; private init; }
     public IReadOnlyDictionary<string, Schedule> Schedules { get; private init; } = new Dictionary<string, Schedule>();
     public string DefaultSchedule { get; private init; } = "";
     /// <summary>The construction pieces, by id (step 15a).</summary>
@@ -509,7 +512,8 @@ public sealed class Content
         WaterRules? waterRules = null;
         double bedroll = 0, ground = 0;
         int spring = 0;
-        if (Open("needs.json", "needs", "eat", "drink", "wash", "sleep", "spring_litres_per_day", "water") is JsonObject n)
+        double commandLimit = 0;
+        if (Open("needs.json", "needs", "eat", "drink", "wash", "sleep", "spring_litres_per_day", "water", "command_limit") is JsonObject n)
         {
             if (n["needs"] is JsonObject table)
             {
@@ -616,6 +620,13 @@ public sealed class Content
             else if (n.ContainsKey("sleep"))
                 problems.Add("needs.json.sleep: should be an object { ... }");
             spring = check.Int(n, "needs.json", "spring_litres_per_day", 0) ?? 0;
+            // The command limit (step 29a, library Review 46): above 0 and at most 100.
+            if (check.Positive(n, "needs.json", "command_limit") is double limit)
+            {
+                if (limit > 100)
+                    problems.Add("needs.json.command_limit: should be at most 100");
+                commandLimit = limit;
+            }
         }
 
         // Schedules.
@@ -1384,7 +1395,7 @@ public sealed class Content
             throw new ContentException(problems);
         return new Content(goods, workshops, recipes, carry, walk, pickup, drop)
         {
-            Needs = needs, Eat = eat!, Drink = drink!, Wash = wash!, Water = waterRules!, Sanitation = sanitation!, UpsetStomach = stomach!, BedrollPerHour = bedroll, GroundPerHour = ground, SpringPerDay = spring,
+            Needs = needs, Eat = eat!, Drink = drink!, Wash = wash!, Water = waterRules!, Sanitation = sanitation!, UpsetStomach = stomach!, BedrollPerHour = bedroll, GroundPerHour = ground, SpringPerDay = spring, CommandLimit = commandLimit,
             Schedules = schedules, DefaultSchedule = defaultSchedule!, Pieces = pieces, Trees = trees, TestGround = testGround!,
             Templates = templates, Founding = founding!, Surfaces = surfaces,
             ThinkFrom = think!.Value.Item1, ThinkTo = think.Value.Item2,

@@ -77,7 +77,7 @@ public sealed partial class Work
     /// <summary>Whether a colonist is free to be asked to talk (step 25b): in their free time, nothing urgent, not
     /// busy, and not on their way anywhere (at a stop of an outing is fine: they may leave it to talk).</summary>
     bool FreeToTalk(Worker p) =>
-        (FreeBlock(p) || PastWait(p)) && p.Job == null && !p.Stopped && !p.Asleep && p.Collapsed == null && p.Personal == null && Level(p) < 3
+        (FreeBlock(p) || PastWait(p)) && p.Job == null && !Held(p) && !p.Asleep && p.Collapsed == null && p.Personal == null && Level(p) < 3
         && (p.Outing == null || p.Outing.Talk == null && p.Outing.Left != null);
 
     /// <summary>

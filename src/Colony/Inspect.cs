@@ -70,6 +70,22 @@ public static class Inspect
         lying ? new Box(x - 0.75, y - 0.75, 1.5, 1) : new Box(x - 0.5, y - 1.5, 1, 1.5);
 
     /// <summary>
+    /// The colonists whose feet are inside the box from (x0, y0) to (x1, y1), in tiles, either corner first (step 29a:
+    /// a box dragged to select them), in the order of their numbers. `drawnAt` gives where each is drawn (default:
+    /// where the simulation has them).
+    /// </summary>
+    public static List<ColonistId> WorkersIn(Colony colony, double x0, double y0, double x1, double y1,
+                                             Func<Worker, (double X, double Y)>? drawnAt = null)
+    {
+        drawnAt ??= w => (w.X, w.Y);
+        var (left, right) = (Math.Min(x0, x1), Math.Max(x0, x1));
+        var (top, bottom) = (Math.Min(y0, y1), Math.Max(y0, y1));
+        return (colony.Work?.Workers ?? Array.Empty<Worker>())
+            .Where(w => drawnAt(w) is var (x, y) && x >= left && x <= right && y >= top && y <= bottom)
+            .OrderBy(w => w.Id.Value).Select(w => w.Id).ToList();
+    }
+
+    /// <summary>
     /// The colonist under tile-space point (x, y) when colonists are drawn as figures (step A4). `drawnAt` gives where
     /// each colonist is drawn (between two ticks it can differ from where the simulation has them), and `order`
     /// lists them in drawing order, last on top; both default to the simulation's positions and list.
@@ -245,6 +261,8 @@ public static class Inspect
                 alerts.Add(new Alert("unwell:" + w.Id.Value, 2, w.Name + " is unwell: " + illness.Name.ToLowerInvariant(), w.Id));
             if (w.Lacking != null)
                 alerts.Add(new Alert("lacking:" + w.Id.Value, 2, w.Name + ": " + w.Lacking, w.Id));
+            if (w.LeftCommand is string left)
+                alerts.Add(new Alert("left command:" + w.Id.Value, 2, w.Name + " left command: too " + Work.NeedWord(left), w.Id));
         }
         var stores = colony.Stocks.Inventories.Where(i => i.Holder == Holder.Store).ToList();
         if (work.Workers.Count > 0 && content.Eat.Good != "" && stores.Sum(i => colony.Stocks.Free(i.Id, content.Eat.Good)) == 0)
@@ -288,6 +306,7 @@ public static class Inspect
     public static string Status(Work work, Worker w) =>
         w.Collapsed != null ? "Collapsed"
         : w.Asleep ? "Asleep"
+        : w.CommandSince is long since ? "Under command (since " + new Moment(since).Clock + ")"
         : w.Personal != null ? "Seeing to a need"
         : w.Stopped ? "Stopped by order"
         : w.Job != null ? "Working"

@@ -71,6 +71,13 @@ public partial class ColonyView : Node2D
     /// <summary>The colonist picked in the inspector, ringed (or null).</summary>
     public ColonistId? SelectedWorker { get; set; }
 
+    /// <summary>The colonists selected for command (step 29a): one clicked, or those whose feet a dragged box took
+    /// in; each marked with four corner brackets.</summary>
+    public IReadOnlyCollection<ColonistId> Chosen { get; set; } = Array.Empty<ColonistId>();
+
+    /// <summary>The box being dragged to select colonists (step 29a), in tiles, or null.</summary>
+    public Rect2? DragBox { get; set; }
+
     /// <summary>Under the mouse (step 26d, UI plan UI-04): the colonist, or else the tile, lightly marked; null for
     /// nothing (the mouse is off the map, or a build tool is in hand).</summary>
     public ColonistId? HoverWorker { get; set; }
@@ -196,6 +203,15 @@ public partial class ColonyView : Node2D
     /// <summary>Called when the mouse moves over the map.</summary>
     public event Action<Vector2>? Moved;
 
+    /// <summary>Called on a right click on the map (step 29a), with the point in tiles: the right button pressed and
+    /// let go without dragging the map (a drag of the right button moves the camera, MapCamera).</summary>
+    public event Action<Vector2>? RightClicked;
+
+    // Where the right button went down, in screen pixels, or null.
+    Vector2? rightDown;
+    // How far (screen pixels) the mouse may move between press and release for it to count as a click.
+    const float ClickSlack = 6;
+
     public override void _UnhandledInput(InputEvent @event)
     {
         if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
@@ -203,8 +219,29 @@ public partial class ColonyView : Node2D
             (button.Pressed ? Pressed : Released)?.Invoke(GetGlobalMousePosition());
             GetViewport().SetInputAsHandled();
         }
+        else if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right } right)
+        {
+            // Not marked handled: the camera also sees the right button (it drags the map with it).
+            if (right.Pressed)
+                rightDown = right.Position;
+            else if (rightDown is Vector2 down && down.DistanceTo(right.Position) <= ClickSlack)
+            {
+                rightDown = null;
+                RightClicked?.Invoke(GetGlobalMousePosition());
+            }
+            else
+                rightDown = null;
+        }
         else if (@event is InputEventMouseMotion)
             Moved?.Invoke(GetGlobalMousePosition());
+    }
+
+    /// <summary>The colonists whose drawn feet are inside `box` (tiles), in the order of their numbers (step 29a).</summary>
+    public List<ColonistId> WorkersIn(Rect2 box)
+    {
+        var c = colony();
+        return Inspect.WorkersIn(c, box.Position.X, box.Position.Y, box.End.X, box.End.Y,
+                                 w => { var at = DrawnAt(w); return (at.X, at.Y); });
     }
 
     /// <summary>
@@ -448,17 +485,22 @@ public partial class ColonyView : Node2D
         // The colonists' rings and names, over the leaves: a ring when picked (brass with a dark edge, step 26d) or
         // under the mouse (faint), and the name above, on the lowest line not taken by a name of a colonist standing
         // within a name's width, so names side by side (or of colonists on one spot) do not overlap.
+        // A colonist under command takes two lines: their name, and the pennant above it (step 29a).
         var drawn = new List<(Vector2 At, int Level)>();
+        var lines = new List<(Vector2 At, int Line)>();
         foreach (var w in work.Workers)
         {
             var at = DrawnAt(w);
-            // The lowest line no name nearby is on already.
-            var taken = drawn.Where(d => Math.Abs(d.At.X - at.X) * pixels < 70 && Math.Abs(d.At.Y - at.Y) * pixels < 20)
-                             .Select(d => d.Level).ToHashSet();
+            int span = w.CommandSince != null ? 2 : 1;
+            // The lowest line (or two) no name nearby is on already.
+            var taken = lines.Where(d => Math.Abs(d.At.X - at.X) * pixels < 70 && Math.Abs(d.At.Y - at.Y) * pixels < 20)
+                             .Select(d => d.Line).ToHashSet();
             int level = 0;
-            while (taken.Contains(level))
+            while (Enumerable.Range(level, span).Any(taken.Contains))
                 level++;
             drawn.Add((at, level));
+            for (int l = level; l < level + span; l++)
+                lines.Add((at, l));
             var middle = at;
             // As a figure, the ring lies flat round the feet and the name goes above the head.
             if (asFigures)
@@ -474,7 +516,20 @@ public partial class ColonyView : Node2D
                 DrawArc(ringAt, ring * 1.5f, 0, Mathf.Tau, 24, new Color(1, 1, 1, 0.6f), radius * 0.15f);
             if (asFigures)
                 DrawSetTransform(Vector2.Zero, 0, Vector2.One);
-            DrawName(font, w.Name, middle - new Vector2(0, NameHeight(asFigures, w.Collapsed != null, radius) + level * 19f / pixels), pixels);
+            var nameAt = middle - new Vector2(0, NameHeight(asFigures, w.Collapsed != null, radius) + level * 19f / pixels);
+            DrawName(font, w.Name, nameAt, pixels, w.CommandSince != null);
+            if (w.CommandSince != null)
+                DrawPennant(nameAt - new Vector2(0, 22f / pixels), pixels, 1);    // over the head, above the name
+            // Selected for command (step 29a): four corner brackets round the figure (or the circle).
+            if (Chosen.Contains(w.Id))
+                DrawBrackets(asFigures ? Inspect.FigureBox(at.X, at.Y, w.Collapsed != null)
+                                       : new Box(at.X - radius, at.Y - radius, 2 * radius, 2 * radius), pixels);
+        }
+        // The box being dragged to select colonists (step 29a): see-through, with an edge.
+        if (DragBox is Rect2 drag)
+        {
+            DrawRect(drag, new Color(0.75f, 0.9f, 0.95f, 0.18f));
+            DrawRect(drag, new Color(0.85f, 0.95f, 1f, 0.9f), false, 2f / pixels);
         }
         // Talk (step 25b): over whoever's turn it is in a talk, a bubble with what it is about, above their name.
         foreach (var talk in work.Talks)
@@ -482,7 +537,7 @@ public partial class ColonyView : Node2D
             {
                 var at = DrawnAt(who);
                 int level = drawn.FirstOrDefault(d => d.At == at).Level;
-                DrawBubble(font, words, at - new Vector2(0, NameHeight(Figures, who.Collapsed != null, radius) + (level + 1) * 19f / pixels + 6f / pixels), pixels);
+                DrawBubble(font, words, at - new Vector2(0, NameHeight(Figures, who.Collapsed != null, radius) + (level + (who.CommandSince != null ? 2 : 1)) * 19f / pixels + 6f / pixels), pixels);
             }
     }
 
@@ -720,15 +775,60 @@ public partial class ColonyView : Node2D
         DrawSetTransform(Vector2.Zero, 0, Vector2.One);
     }
 
-    // A colonist's name over their head, on a pale strip so it reads on any ground.
-    void DrawName(Font font, string text, Vector2 above, float pixels)
+    // A colonist's name over their head, on a pale strip so it reads on any ground. Under command (step 29a, library
+    // Review 46: abundantly clear), on a brass plate with an ink edge and the pennant at its left.
+    void DrawName(Font font, string text, Vector2 above, float pixels, bool commanded = false)
     {
         int size = 13;
         float scale = 1f / pixels;
         DrawSetTransform(above, 0, new Vector2(scale, scale));
         var width = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
-        DrawRect(new Rect2(-width / 2 - 3, -size - 2, width + 6, size + 6), new Color(Paper, 0.85f));
-        DrawString(font, new Vector2(-width / 2, 0), text, HorizontalAlignment.Left, -1, size, Ink);
+        if (!commanded)
+        {
+            DrawRect(new Rect2(-width / 2 - 3, -size - 2, width + 6, size + 6), new Color(Paper, 0.85f));
+            DrawString(font, new Vector2(-width / 2, 0), text, HorizontalAlignment.Left, -1, size, Ink);
+        }
+        else
+        {
+            // The plate is wider by the pennant's room (12 pixels), kept in the middle: the pennant, then the name.
+            float left = -(width + 18) / 2;
+            var plate = new Rect2(left, -size - 2, width + 18, size + 6);
+            DrawRect(plate, Ledger.Brass);
+            DrawRect(plate, Ink, false, 1.5f);
+            PennantShape(new Vector2(left + 3, -size + 1), 0.75f);
+            DrawString(font, new Vector2(left + 15, 0), text, HorizontalAlignment.Left, -1, size, Ink);
+        }
         DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+    }
+
+    // The command pennant (step 29a): a small brass flag on a dark pole, the same size on screen at any zoom, its foot
+    // at `foot` (map units); `size` 1 is 16 screen pixels tall.
+    void DrawPennant(Vector2 foot, float pixels, float size)
+    {
+        DrawSetTransform(foot, 0, new Vector2(1f / pixels, 1f / pixels));
+        PennantShape(new Vector2(-3, -16 * size), size);
+        DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+    }
+
+    // The pennant's shape, in screen pixels from its top left: a pole and a swallow-tailed brass flag, edged in ink.
+    void PennantShape(Vector2 top, float size)
+    {
+        float k = size;
+        DrawRect(new Rect2(top.X, top.Y, 2 * k, 16 * k), Ink);
+        var flag = new[] { top + new Vector2(2 * k, 0), top + new Vector2(12 * k, 0), top + new Vector2(9 * k, 3.5f * k),
+                           top + new Vector2(12 * k, 7 * k), top + new Vector2(2 * k, 7 * k) };
+        DrawColoredPolygon(flag, Ledger.Brass);
+        DrawPolyline(flag.Append(flag[0]).ToArray(), Ink, 1.2f * k);
+    }
+
+    // Four corner brackets round a box (step 29a: selected for command), pale with a dark edge so they show on any
+    // ground; their arms a quarter of the box's shorter side.
+    void DrawBrackets(Box box, float pixels)
+    {
+        float x0 = (float)box.X, y0 = (float)box.Y, x1 = (float)(box.X + box.Width), y1 = (float)(box.Y + box.Height);
+        float arm = (float)Math.Min(box.Width, box.Height) / 4, w = 3f / pixels;
+        foreach (var (colour, width) in new[] { (Ink, w * 2), (new Color(0.85f, 0.95f, 1f), w) })
+            foreach (var (cx, cy, dx, dy) in new[] { (x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1) })
+                DrawPolyline(new[] { new Vector2(cx + dx * arm, cy), new Vector2(cx, cy), new Vector2(cx, cy + dy * arm) }, colour, width);
     }
 }

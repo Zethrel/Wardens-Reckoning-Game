@@ -11,6 +11,7 @@
   "wash": { "good": "water", "litres": 9, "eases": 100, "minutes": 15 },
   "sleep": { "bedroll_per_hour": 15, "ground_per_hour": 10 },
   "spring_litres_per_day": 200,
+  "command_limit": 85,
   "water": {
     "load_litres": 20,
     "plenty_litres": 1000,

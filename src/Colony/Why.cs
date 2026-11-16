@@ -89,6 +89,8 @@ public sealed partial class Work
     {
         if (w.Collapsed != null)
             return ("has collapsed (" + w.Collapsed + ")", "See that there is " + (w.Collapsed == "fatigue" ? "time to sleep" : "food and water") + " in the stores.", "collapsed " + w.Collapsed);
+        if (w.CommandSince != null)
+            return ("is under your command", "Release " + w.Name + ".", "command");
         if (w.Stopped)
             return ("is stopped", "Resume " + w.Name + ".", "stopped");
         if (w.Job is TaskId t)
@@ -162,6 +164,9 @@ public sealed partial class Work
             return new Explanation("Seeing to their " + rule.Name + ": " + Inspect.Word(rule, w.Needs[rule.Name].Level) + ".", "",
                                    trace + "; personal " + personal.Kind + ", level " + w.Needs[rule.Name].Level.ToString("0.0", CultureInfo.InvariantCulture));
         }
+        if (w.CommandSince is long commanded)
+            return new Explanation("Under your command since " + new Moment(commanded).Clock + (w.CommandTo != null ? ", on the way where you sent them." : "."),
+                                   "Release them to let them go back to their schedule.", trace + "; command since " + commanded);
         if (w.Stopped)
             return new Explanation("Stopped by your order.", "Resume them to let them work again.", trace + "; stopped");
         if (w.Job is TaskId t && jobs.TryGetValue(t.Value, out var held))

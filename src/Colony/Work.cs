@@ -60,6 +60,13 @@ public sealed class Worker(ColonistId id, string name, double x, double y, Inven
     public TaskId? Job { get; internal set; }
     /// <summary>Stopped by the player (interrupted): they do nothing until resumed.</summary>
     public bool Stopped { get; internal set; }
+    /// <summary>Under command (step 29a, library Review 46): the tick they were taken under command, or null.
+    /// Command.cs says what that means.</summary>
+    public long? CommandSince { get; internal set; }
+    /// <summary>Where they were sent under command (the middle of a tile), or null: they stand where they are.</summary>
+    public (double X, double Y)? CommandTo { get; internal set; }
+    /// <summary>The need that ended their command (step 29a), or null: shown to the player until it is seen to.</summary>
+    public string? LeftCommand { get; internal set; }
     /// <summary>Every how many ticks they decide (step 21c): drawn once, when they come, from colony.json
     /// think_real_seconds (2 to 7 real seconds: 48 to 168 ticks). Some are quick, some slow.</summary>
     public int ThinkEvery { get; internal set; } = 1;
@@ -596,13 +603,13 @@ public sealed partial class Work
         {
             if (worker.Personal != null)
                 Continue(worker, elapsed);
-            else if (worker.Outing != null && !worker.Stopped)
+            else if (worker.Outing != null && !Held(worker))
                 Spend(worker, elapsed);                 // free time (step 25a)
-            else if (!worker.Stopped && worker.Job is TaskId t)
+            else if (!Held(worker) && worker.Job is TaskId t)
                 Act(worker, jobs[t.Value], elapsed);
         }
         // Then, at a think, what to do now: their needs first; a job they keep goes on from where it is.
-        if (decides && Live(worker) && !worker.Stopped && worker.Job is TaskId kept)
+        if (decides && Live(worker) && !Held(worker) && worker.Job is TaskId kept)
             Act(worker, jobs[kept.Value], 0);
     }
 
@@ -630,7 +637,7 @@ public sealed partial class Work
                 w.ActionDue = now + Math.Max(1, stay);  // the stay at a stop ends on its tick (step 25a)
             return;
         }
-        if (w.Stopped || w.Job is not TaskId t || !jobs.TryGetValue(t.Value, out var job))
+        if (Held(w) || w.Job is not TaskId t || !jobs.TryGetValue(t.Value, out var job))
             return;
         w.ActionDue = job.Step switch
         {
