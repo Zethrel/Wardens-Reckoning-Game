@@ -42,8 +42,17 @@ public partial class AssetPreview
                 wardrobe.Add("style_i_" + build + "/" + garment, name + garment, "style_i_" + build);
             }
             // The skin and the heads, once in each skin, shifted by position.
-            SkinShades? shades = Godot.FileAccess.FileExists(at + "skin_shades.json")
-                ? SkinShades.Read(Godot.FileAccess.GetFileAsString(at + "skin_shades.json")) : null;
+            // A broken file is reported in the panel's "Missing" line; the skin is then left out, not drawn wrong.
+            SkinShades? shades = null;
+            try
+            {
+                if (Godot.FileAccess.FileExists(at + "skin_shades.json"))
+                    shades = SkinShades.Read(Godot.FileAccess.GetFileAsString(at + "skin_shades.json"));
+            }
+            catch (Exception error) when (error is FormatException or System.Text.Json.JsonException or InvalidOperationException)
+            {
+                missing.Add(name + "skin_shades.json (" + error.Message + ")");
+            }
             foreach (var (layer, part) in new[] { ("exposed_skin", "exposed_skin"), ("head_copper", "head"), ("head_ash", "head") })
             {
                 skinned.Add(name + layer);

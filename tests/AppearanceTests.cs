@@ -169,4 +169,79 @@ public class AppearanceTests
             Assert.All(all, p => Assert.True(p.X is >= 0 and < 32 && p.Y is >= 0 and < 48));
         }
     }
+
+    // ---- After the first relay review (Codex, 16-11-2026): edges of Shift, and strict reading -----------------------
+
+    [Fact]
+    public void Shifting_finds_pixels_on_later_rows()
+    {
+        var from = Appearance.Reference;
+        // Two rows of two: only (1, 1), the last pixel, is listed.
+        var picture = Row((Outline, 255), (Outline, 255), (Outline, 255), (from.Mid, 255));
+        var positions = new Dictionary<Shade, IReadOnlyList<(int X, int Y)>> { [Shade.Mid] = new[] { (1, 1) } };
+        var result = Appearance.Shift(picture, 2, positions, from, Appearance.Test);
+        Assert.Equal(Row((Outline, 255), (Outline, 255), (Outline, 255), (Appearance.Test.Mid, 255)), result);
+    }
+
+    [Fact]
+    public void Shifting_clamps_at_0_and_at_255()
+    {
+        // The source shade is (100, 100, 100), the target (150, 50, 100): a pixel at (230, 30, 7) would go to (280, -20, 7).
+        var from = new SkinPalette("from", new(100, 100, 100), new(100, 100, 100), new(100, 100, 100));
+        var to = new SkinPalette("to", new(150, 50, 100), new(150, 50, 100), new(150, 50, 100));
+        var picture = Row((new Rgb(230, 30, 7), 255));
+        var positions = new Dictionary<Shade, IReadOnlyList<(int X, int Y)>> { [Shade.Light] = new[] { (0, 0) } };
+        Assert.Equal(Row((new Rgb(255, 0, 7), 255)), Appearance.Shift(picture, 1, positions, from, to));
+    }
+
+    [Fact]
+    public void Shifting_leaves_the_original_alone_and_refuses_a_wrong_width()
+    {
+        var picture = Row((Appearance.Reference.Light, 255), (Appearance.Reference.Light, 255));
+        var copy = (byte[])picture.Clone();
+        var positions = new Dictionary<Shade, IReadOnlyList<(int X, int Y)>> { [Shade.Light] = new[] { (0, 0) } };
+        Appearance.Shift(picture, 2, positions, Appearance.Reference, Appearance.Test);
+        Assert.Equal(copy, picture);
+        Assert.Throws<ArgumentException>(() => Appearance.Shift(picture, 3, positions, Appearance.Reference, Appearance.Test));
+        Assert.Throws<ArgumentException>(() => Appearance.Shift(picture, 0, positions, Appearance.Reference, Appearance.Test));
+    }
+
+    // A small skin_shades.json: `palette` as the source palette's JSON, `head` as the head's shades.
+    static string ShadesFile(string head, string palette = "{\"dark\":\"a96443\",\"mid\":\"d88d5c\",\"light\":\"f1b47d\"}") =>
+        "{\"source_skin_palette\":" + palette + ",\"skin_shade_positions\":{\"head\":" + head + "}}";
+
+    const string GoodHead = "{\"dark\":[[1,2]],\"mid\":[[3,4]],\"light\":[]}";
+
+    [Fact]
+    public void A_well_formed_file_is_read_whatever_the_case_of_its_shade_names()
+    {
+        var shades = SkinShades.Read(ShadesFile("{\"Dark\":[[1,2]],\"MID\":[[3,4]],\"light\":[]}"));
+        Assert.Equal(new[] { (1, 2) }, shades.Pictures["head"][Shade.Dark]);
+        Assert.Equal(new[] { (3, 4) }, shades.Pictures["head"][Shade.Mid]);
+        Assert.Empty(shades.Pictures["head"][Shade.Light]);
+        Assert.NotNull(SkinShades.Read(ShadesFile(GoodHead)));
+    }
+
+    [Theory]
+    [InlineData("{\"3\":[[1,2]],\"mid\":[],\"light\":[]}")]                        // a number for a shade
+    [InlineData("{\"dark\":[[1,2]],\"Dark\":[],\"mid\":[],\"light\":[]}")]          // a shade named twice
+    [InlineData("{\"dark\":[[1,2]],\"mid\":[]}")]                                     // a shade missing
+    [InlineData("{\"dark\":[[13,13,99]],\"mid\":[],\"light\":[]}")]                 // three numbers
+    [InlineData("{\"dark\":[[13]],\"mid\":[],\"light\":[]}")]                       // one number
+    [InlineData("{\"dark\":[[1.5,2]],\"mid\":[],\"light\":[]}")]                    // not a whole number
+    [InlineData("{\"dark\":[\"1,2\"],\"mid\":[],\"light\":[]}")]                    // not a list
+    public void A_malformed_shade_list_is_refused(string head)
+    {
+        Assert.Throws<FormatException>(() => SkinShades.Read(ShadesFile(head)));
+    }
+
+    [Theory]
+    [InlineData("{\"dark\":\"a96443ff\",\"mid\":\"d88d5c\",\"light\":\"f1b47d\"}")]  // eight digits
+    [InlineData("{\"dark\":\"a9644\",\"mid\":\"d88d5c\",\"light\":\"f1b47d\"}")]     // five digits
+    [InlineData("{\"dark\":\"a9644g\",\"mid\":\"d88d5c\",\"light\":\"f1b47d\"}")]    // not hex
+    [InlineData("{\"dark\":\"a96443\",\"mid\":\"d88d5c\"}")]                           // a shade missing
+    public void A_malformed_palette_is_refused(string palette)
+    {
+        Assert.Throws<FormatException>(() => SkinShades.Read(ShadesFile(GoodHead, palette)));
+    }
 }

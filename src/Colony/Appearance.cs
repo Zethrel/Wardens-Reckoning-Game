@@ -30,31 +30,64 @@ public enum Shade { Dark, Mid, Light }
 public sealed record SkinShades(SkinPalette Source, IReadOnlyDictionary<string, IReadOnlyDictionary<Shade, IReadOnlyList<(int X, int Y)>>> Pictures)
 {
     /// <summary>
-    /// Reads a `skin_shades.json` (its text): `source_skin_palette` (the three shades the art was drawn in, as hex
-    /// like "a96443") and `skin_shade_positions`: for each picture, for each shade, a list of [x, y].
+    /// Reads a `skin_shades.json` (its text): `source_skin_palette` (the three shades the art was drawn in, as six hex
+    /// digits like "a96443") and `skin_shade_positions`: for each picture, for each of the three shades, a list of
+    /// [x, y].
+    ///
+    /// It is strict, so a mistake in the file stops the preview with a message instead of quietly colouring the wrong
+    /// pixels: each shade must be named exactly once (dark, mid or light, in any case), each colour must be exactly six
+    /// hex digits, and each position exactly two whole numbers. Anything else throws a <see cref="FormatException"/>
+    /// naming the picture and shade.
     /// </summary>
     public static SkinShades Read(string json)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
-        var source = root.GetProperty("source_skin_palette");
+        var source = Required(root, "source_skin_palette", "the file");
         var palette = new SkinPalette("source", Hex(source, "light"), Hex(source, "mid"), Hex(source, "dark"));
         var pictures = new Dictionary<string, IReadOnlyDictionary<Shade, IReadOnlyList<(int X, int Y)>>>();
-        foreach (var picture in root.GetProperty("skin_shade_positions").EnumerateObject())
+        foreach (var picture in Required(root, "skin_shade_positions", "the file").EnumerateObject())
         {
             var shades = new Dictionary<Shade, IReadOnlyList<(int X, int Y)>>();
-            foreach (var shade in picture.Value.EnumerateObject())
-                shades[Enum.Parse<Shade>(shade.Name, ignoreCase: true)] =
-                    shade.Value.EnumerateArray().Select(p => (p[0].GetInt32(), p[1].GetInt32())).ToList();
+            foreach (var entry in picture.Value.EnumerateObject())
+            {
+                string where = picture.Name + ", " + entry.Name;
+                // Only the three names: Enum.Parse would also take "3" or "Dark, Mid".
+                Shade shade = entry.Name.ToLowerInvariant() switch
+                {
+                    "dark" => Shade.Dark,
+                    "mid" => Shade.Mid,
+                    "light" => Shade.Light,
+                    _ => throw new FormatException(where + ": a shade must be dark, mid or light."),
+                };
+                if (shades.ContainsKey(shade))
+                    throw new FormatException(where + ": the shade is named twice.");
+                var positions = new List<(int X, int Y)>();
+                foreach (var p in entry.Value.EnumerateArray())
+                {
+                    if (p.ValueKind != JsonValueKind.Array || p.GetArrayLength() != 2
+                        || !p[0].TryGetInt32(out int x) || !p[1].TryGetInt32(out int y))
+                        throw new FormatException(where + ": each position must be [x, y], two whole numbers.");
+                    positions.Add((x, y));
+                }
+                shades[shade] = positions;
+            }
+            if (shades.Count != 3)
+                throw new FormatException(picture.Name + ": all three shades (dark, mid, light) must be listed.");
             pictures[picture.Name] = shades;
         }
         return new SkinShades(palette, pictures);
     }
 
-    // "a96443" as a colour: two hex digits each for red, green and blue.
+    static JsonElement Required(JsonElement element, string name, string where) =>
+        element.TryGetProperty(name, out var value) ? value : throw new FormatException(where + ": \"" + name + "\" is missing.");
+
+    // "a96443" as a colour: two hex digits each for red, green and blue, and nothing more.
     static Rgb Hex(JsonElement palette, string shade)
     {
-        string hex = palette.GetProperty(shade).GetString()!;
+        string hex = Required(palette, shade, "source_skin_palette").GetString() ?? "";
+        if (hex.Length != 6 || !hex.All(Uri.IsHexDigit))
+            throw new FormatException("source_skin_palette, " + shade + ": \"" + hex + "\" is not six hex digits.");
         return new Rgb(Convert.ToByte(hex[..2], 16), Convert.ToByte(hex[2..4], 16), Convert.ToByte(hex[4..6], 16));
     }
 }
