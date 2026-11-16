@@ -241,6 +241,50 @@ head; dressed, it gets trousers, tunic and boots in between. So the question
 the review left open, whether the two builds can be told apart once dressed,
 can now be judged on grass, dark ground and snow at any zoom.
 
+## Step A3k: skin colours and garments that fit
+
+Two new pieces, both in `src/Colony/Appearance.cs`, plain .NET with no Godot,
+so `dotnet test` checks them (`tests/AppearanceTests.cs`).
+
+**Recolouring skin.** A picture is a long row of bytes, four to a pixel: red,
+green, blue and alpha (how solid it is). `Appearance.Recolour` walks it four
+bytes at a time:
+
+```csharp
+for (int i = 0; i < rgba.Length; i += 4)
+{
+    if (rgba[i + 3] == 0 || mask[i] < 128)
+        continue;
+```
+
+Python's `for i in range(0, len(rgba), 4):`. `continue` skips a see-through
+pixel, or one where the mask is black. Then `Array.IndexOf` looks the colour up
+among the three source shades (Python's `list.index`, but giving -1 instead of
+raising an error); a match takes the same shade of the new palette. Anything
+else, the outline and the eyes too, stays exactly as it was.
+
+The Godot side (`ReadPixels` in `AssetPreview.Clothing.cs`) only fetches the
+bytes from the imported picture and makes a texture of the result, once for
+each skin when the preview starts. S switches which one is drawn.
+
+**Garments and builds.** A `Wardrobe` knows each garment's picture and the
+builds that picture has been checked on. `Resolve` answers one of three things,
+written as small records that all count as a `Fit`:
+
+```csharp
+switch (wardrobe.Resolve(build, slot, garment))
+{
+    case Fit.Picture picture: Layer(picture.Name); break;
+    case Fit.Missing fit: missingFits.Add(fit.ToString()); warned = true; break;
+}
+```
+
+A `switch` on types is like Python's `match` with class patterns. An empty slot
+(`Fit.Empty`) matches neither case, so nothing is drawn and nothing is said. A
+missing fit draws nothing either, never another build's picture, but a red box
+goes round the figure and the panel names the build, slot and garment. The
+"fit check" at the wood's right end shows both.
+
 ## Exercise
 
 1. In `AssetPreview.Resources.cs`, change `BoardHalf` from 10 to 12. What
@@ -257,5 +301,10 @@ can now be judged on grass, dark ground and snow at any zoom.
 6. Remove `"female"`'s whole line from `Dressed`. What happens to the patch's
    width, and to the wood? (Hint: `ClothWide` is worked out from
    `Dressed.Length`.)
+7. In `Appearance.cs`, change the test palette's `Mid` to `new(0, 0, 255)`.
+   Press C, then S. Which pixels turn blue, and which don't? Run
+   `dotnet test`: which test notices?
+8. In `LoadClothing`, add `"male"` to the dwarf's builds. What happens at the
+   fit check, and why is that not the same as the tunic fitting?
 
 Put each change back afterwards.

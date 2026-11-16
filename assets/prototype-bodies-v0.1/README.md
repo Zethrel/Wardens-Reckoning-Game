@@ -18,8 +18,12 @@ and 16, shoulders on row 19, waist 28, crotch 33, neck rows 16–18.
 | `male_head.png` | the bald head | 654fc02fce6ef248… |
 | `female_body.png` | the body from the neck down, bare feet | 939e82bd794a3148… |
 | `female_head.png` | the bald head (the same picture as the male's) | 654fc02fce6ef248… |
+| `skin_mask_male.png` | black and white: white on every skin pixel of body and head together | ba6e22a27b241b84… |
+| `skin_mask_female.png` | the same for the female | f0934523f801cf4b… |
 
-Drawn in the order body, trousers, tunic, boots, head. The package's skin
-masks are left out until skin colours are tried.
+Drawn in the order body, trousers, tunic, boots, head. The skin masks (step
+A3k) cover body and head together; the preview applies each to the body and to
+the head where that picture is solid, and changes only the three skin shades
+there (S switches to a darker test skin). The clothes are never recoloured.
 
 **Status:** a test for the maintainer to judge. Nothing here is adopted.

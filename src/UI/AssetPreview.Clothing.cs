@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Zethrel. All rights reserved. See LICENSE.
 using Godot;
+using WardensReckoning.Colony;
 
 namespace WardensReckoning.UI;
 
@@ -24,19 +25,29 @@ namespace WardensReckoning.UI;
 ///
 /// The rows are grass, dark ground and snow, and last a small wood where the figures stand among trees in different
 /// outfits. Nothing here is adopted: this is for the maintainer to judge.
+///
+/// Step A3k: each garment's picture is looked up for the figure's build in a <see cref="Wardrobe"/>, which knows the
+/// builds each picture has been checked on (Human v5's clothes: Human v5 and both base bodies). A garment worn on a
+/// build it hasn't been checked on is not drawn; a red mark stands in its place and the panel names the build, slot
+/// and garment. At the wood's right end, a check: the female in the dwarf's tunic (a missing fit) and the male with
+/// no tunic at all (an empty slot: no warning). S switches the base bodies' skin between their own and a darker test
+/// skin, recoloured when the pictures are loaded (<see cref="Appearance.Recolour"/>), through the trial's skin masks;
+/// the clothes are never recoloured.
 /// </summary>
 public partial class AssetPreview
 {
-    // The figures: (name on screen, body layer, head layer, the folder whose clothes it wears).
-    static readonly (string Name, string Body, string Head, string Clothes)[] Dressed =
+    // The figures: (name on screen, build, body layer, head layer, the folder whose clothes it wears). The base bodies'
+    // layers are named without their skin: Skinned adds it.
+    static readonly (string Name, string Build, string Body, string Head, string Clothes)[] Dressed =
     {
-        ("human v5", "clothing/human_v5/neutral", "clothing/human_v5/head", "human_v5"),
-        ("male", "bodies/male_body", "bodies/male_head", "human_v5"),
-        ("female", "bodies/female_body", "bodies/female_head", "human_v5"),
-        ("dwarf v5", "clothing/dwarf_v5/neutral", "clothing/dwarf_v5/head", "dwarf_v5"),
-        ("halfling v7", "clothing/halfling_v7/neutral", "clothing/halfling_v7/head", "halfling_v7"),
+        ("human v5", "human_v5", "clothing/human_v5/neutral", "clothing/human_v5/head", "human_v5"),
+        ("male", "male", "bodies/male_body", "bodies/male_head", "human_v5"),
+        ("female", "female", "bodies/female_body", "bodies/female_head", "human_v5"),
+        ("dwarf v5", "dwarf_v5", "clothing/dwarf_v5/neutral", "clothing/dwarf_v5/head", "dwarf_v5"),
+        ("halfling v7", "halfling_v7", "clothing/halfling_v7/neutral", "clothing/halfling_v7/head", "halfling_v7"),
     };
-    // How each outfit is put together: (name, trousers layer, tunic layer); none for the bare body.
+    // How each outfit is put together: (name, trousers, tunic), each a garment of the figure's clothes folder; none for
+    // the bare body.
     static readonly (string Name, string? Lower, string? Upper)[] Outfits =
     {
         ("bare", null, null),
@@ -55,15 +66,61 @@ public partial class AssetPreview
 
     bool clothing;                                               // C: the camera is on the clothing patch
     Vector2? clothingCamera;
+    readonly Wardrobe wardrobe = new();
+    static readonly SkinPalette[] Skins = { Appearance.Reference, Appearance.Test };
+    int skin;                                                    // S: which of Skins the base bodies wear
+    readonly SortedSet<string> missingFits = new();             // the missing fits drawn this frame, for the panel
 
     void LoadClothing()
     {
         foreach (var who in new[] { "human_v5", "dwarf_v5", "halfling_v7" })
             foreach (var layer in ClothingLayers)
                 LoadAs("clothing/" + who + "/" + layer, "res://assets/prototype-clothing-v0.1/" + who + "/" + layer + ".png");
-        foreach (var name in new[] { "male_body", "male_head", "female_body", "female_head" })
-            LoadAs("bodies/" + name, "res://assets/prototype-bodies-v0.1/" + name + ".png");
+        // Each people's clothes, checked on its own build; Human v5's also on the two base bodies (Base Body Trial 01's
+        // review: no gaps in all four outfits).
+        foreach (var (who, builds) in new[] { ("human_v5", new[] { "human_v5", "male", "female" }),
+                                              ("dwarf_v5", new[] { "dwarf_v5" }), ("halfling_v7", new[] { "halfling_v7" }) })
+            foreach (var garment in new[] { "runtime_reference_lower", "reference_upper", "alternate_upper", "alternate_lower", "boots" })
+                wardrobe.Add(who + "/" + garment, "clothing/" + who + "/" + garment, builds);
+        // The base bodies, once in each skin.
+        foreach (var build in new[] { "male", "female" })
+        {
+            const string folder = "res://assets/prototype-bodies-v0.1/";
+            var mask = ReadPixels(folder + "skin_mask_" + build + ".png");
+            foreach (var part in new[] { "_body", "_head" })
+            {
+                var picture = ReadPixels(folder + build + part + ".png");
+                for (int i = 0; i < Skins.Length; i++)
+                {
+                    string name = Skinned("bodies/" + build + part, i);
+                    if (picture is var (width, height, bytes) && mask is var (_, _, maskBytes) && maskBytes.Length == bytes.Length)
+                    {
+                        var recoloured = Appearance.Recolour(bytes, maskBytes, Appearance.Reference, Skins[i]);
+                        pictures[name] = ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rgba8, recoloured));
+                    }
+                    else
+                    {
+                        pictures[name] = null;
+                        missing.Add(name);
+                    }
+                }
+            }
+        }
     }
+
+    // An imported picture's pixels as RGBA bytes, with its width and height; or null if it can't be read.
+    static (int Width, int Height, byte[] Bytes)? ReadPixels(string path)
+    {
+        if (!ResourceLoader.Exists(path) || GD.Load<Texture2D>(path)?.GetImage() is not Image image)
+            return null;
+        if (image.IsCompressed())
+            image.Decompress();
+        image.Convert(Image.Format.Rgba8);
+        return (image.GetWidth(), image.GetHeight(), image.GetData());
+    }
+
+    // A base body's layer in skin `i`: "bodies/male_body" becomes "bodies/male_body@1". Other layers are as they are.
+    static string Skinned(string layer, int i) => layer.StartsWith("bodies/") ? layer + "@" + i : layer;
 
     // C: to the clothing patch and back.
     void ToggleClothing()
@@ -79,27 +136,50 @@ public partial class AssetPreview
     }
 
     string ClothingLine() => "Clothing (C): " + string.Join(", ", Dressed.Select(d => d.Name))
-                             + " · bare, own outfit, green tunic, blue-grey trousers, both · grass, dark ground, snow, wood";
+                             + " · bare, own outfit, green tunic, blue-grey trousers, both · grass, dark ground, snow, wood"
+                             + " · base bodies' skin: " + Skins[skin].Name + " (S)"
+                             + (missingFits.Count > 0 ? "\nMissing fit, not drawn (red mark): " + string.Join("; ", missingFits) : "");
 
-    // One figure in one outfit, standing on `feet`: the layers drawn in order, each 1 × 1.5 tiles.
-    void DrawDressed(int who, (string Name, string? Lower, string? Upper) outfit, Vector2 feet)
+    // One figure in one outfit, standing on `feet`: the layers drawn in order, each 1 × 1.5 tiles. The bare body
+    // wears nothing, not even boots.
+    void DrawDressed(int who, (string Name, string? Lower, string? Upper) outfit, Vector2 feet) =>
+        DrawDressed(who, outfit.Lower == null ? null : Dressed[who].Clothes + "/" + outfit.Lower,
+                    outfit.Upper == null ? null : Dressed[who].Clothes + "/" + outfit.Upper,
+                    outfit.Lower == null ? null : Dressed[who].Clothes + "/boots", feet);
+
+    // One figure wearing the given garments (null: that slot left empty), each looked up for its build.
+    void DrawDressed(int who, string? lower, string? upper, string? boots, Vector2 feet)
     {
-        var (_, body, head, clothes) = Dressed[who];
+        var (_, build, body, head, _) = Dressed[who];
         var rect = new Rect2(feet.X - 0.5f, feet.Y - 1.5f, 1, 1.5f);
-        // The bare body wears nothing, not even boots.
-        var layers = outfit.Lower == null
-            ? new[] { body, head }
-            : new[] { body, "clothing/" + clothes + "/" + outfit.Lower, "clothing/" + clothes + "/" + outfit.Upper,
-                      "clothing/" + clothes + "/boots", head };
-        foreach (var layer in layers)
-            if (Picture(layer) is Texture2D texture)
+        bool warned = false;
+        void Layer(string name)
+        {
+            if (Picture(Skinned(name, skin)) is Texture2D texture)
                 DrawTextureRect(texture, rect, false);
+        }
+        Layer(body);
+        foreach (var (slot, garment) in new[] { (GarmentSlot.Lower, lower), (GarmentSlot.Upper, upper), (GarmentSlot.Feet, boots) })
+            switch (wardrobe.Resolve(build, slot, garment))
+            {
+                case Fit.Picture picture:
+                    Layer(picture.Name);
+                    break;
+                case Fit.Missing fit:
+                    missingFits.Add(fit.ToString());
+                    warned = true;
+                    break;
+            }
+        Layer(head);
+        if (warned)
+            DrawRect(rect, new Color(0.9f, 0.1f, 0.1f), false, 2 / camera!.Zoom.X);
         if (anchors)
             Cross(feet);
     }
 
     void DrawClothing()
     {
+        missingFits.Clear();
         var font = ThemeDB.FallbackFont;
         // The ground: grass, a band of dark ground, a band of snow, then grass for the wood.
         for (int y = 0; y < ClothHigh; y++)
@@ -151,7 +231,16 @@ public partial class AssetPreview
             var (who, outfit) = (s.Who, Outfits[s.Outfit]);
             standing.Add((feet.Y, () => DrawDressed(who, outfit, feet)));
         }
+        // The check at the wood's right end: the female in the dwarf's tunic, which has not been checked on her build (a
+        // missing fit: a red mark, and a line in the panel), and the male with his tunic slot left empty (no warning).
+        var check = new Vector2(ClothLeft + 56.5f, top + 4);
+        standing.Add((check.Y, () => DrawDressed(2, "human_v5/runtime_reference_lower", "dwarf_v5/reference_upper", "human_v5/boots", check)));
+        var empty = check + new Vector2(2, 0);
+        standing.Add((empty.Y, () => DrawDressed(1, "human_v5/runtime_reference_lower", null, "human_v5/boots", empty)));
         foreach (var (_, draw) in standing.OrderBy(s => s.Feet))
             draw();
+        DrawSetTransform(new Vector2(ClothLeft + 55, top + 4.35f), 0, new Vector2(1 / 32f, 1 / 32f));
+        DrawString(font, Vector2.Zero, "fit check (see the panel)", HorizontalAlignment.Left, -1, 10, Colors.White);
+        DrawSetTransform(Vector2.Zero);
     }
 }

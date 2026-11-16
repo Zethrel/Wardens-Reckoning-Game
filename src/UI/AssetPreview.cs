@@ -132,7 +132,7 @@ public partial class AssetPreview : Node2D
                      + "\n" + CanopyLine() + "\n" + ResourceLine() + "\n" + ClothingLine()
                      + (missing.Count > 0 ? "\nMissing, drawn as shapes: " + string.Join(", ", missing) : "") + "\n"
                      + "1–4 zoom 16/32/40/64 · wheel ×1.15 · right drag or arrows move · F filter · P snap · A anchors · G grid · [ ] speed · Space walker"
-                     + " · T trees · W test wood · K resources · J their size · C clothing";
+                     + " · T trees · W test wood · K resources · J their size · C clothing · S skin";
         QueueRedraw();
     }
 
@@ -178,6 +178,7 @@ public partial class AssetPreview : Node2D
                     case Key.K: ToggleBoard(); break;
                     case Key.J: fine = !fine; break;
                     case Key.C: ToggleClothing(); break;
+                    case Key.S: skin = (skin + 1) % Skins.Length; break;
                     default: return;
                 }
                 break;
