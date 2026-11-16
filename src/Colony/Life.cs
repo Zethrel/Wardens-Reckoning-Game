@@ -46,17 +46,18 @@ public sealed partial class Work
         return moved;
     }
 
-    /// <summary>Changes a colonist's schedule template.</summary>
+    /// <summary>Changes a colonist's schedule template (the content's or the colony's, Schedules.cs). They think
+    /// again on the next tick.</summary>
     public void SetSchedule(ColonistId id, string schedule)
     {
-        if (!content.Schedules.ContainsKey(schedule))
-            throw new ArgumentException("no schedule \"" + schedule + "\" in the content", nameof(schedule));
+        if (ScheduleOf(schedule) == null)
+            throw new ArgumentException("no schedule \"" + schedule + "\"", nameof(schedule));
         workers[id.Value].Schedule = schedule;
         Urge(workers[id.Value]);
     }
 
     /// <summary>The block a colonist's schedule gives this hour.</summary>
-    public Block BlockOf(Worker worker) => content.Schedules[worker.Schedule].Hours[colony.Now.Hour];
+    public Block BlockOf(Worker worker) => ScheduleOf(worker.Schedule)!.Hours[colony.Now.Hour];
 
     /// <summary>Whether a colonist can take a job now: not stopped, collapsed, asleep or busy with their own needs;
     /// in a Work hour; and with no urgent need.</summary>

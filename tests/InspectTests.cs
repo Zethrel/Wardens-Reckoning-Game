@@ -32,7 +32,7 @@ public class InspectTests
         Assert.Equal("(" + x + ", " + y + "), on grass", Text(shown, "Where"));
         Assert.Equal("0 of 100, fine", Text(shown, "Hunger"));
         Assert.Equal("nothing", Text(shown, "Carrying"));
-        Assert.StartsWith("standard_day, now ", Text(shown, "Schedule"));
+        Assert.StartsWith("Standard Day, now ", Text(shown, "Schedule"));
         ada.Needs["thirst"].Level = 70;
         Assert.Equal("70 of 100, urgent", Text(Inspect.Worker(colony, ada.Id), "Thirst"));
     }

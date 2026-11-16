@@ -169,6 +169,8 @@ public partial class ColonyScreen : Node
         row.AddChild(clock);
         Bar(row, "Build", "Build walls, floors, the house, stockpiles, gathering places (B)", ToggleBuildPanel);
         Bar(row, "Waiting", "What waits, and why (J)", ShowWaiting);
+        Bar(row, "Schedules", "Each colonist's schedule, and the templates (Alt+S)", () => ToggleManage(Manage.Schedules));
+        Bar(row, "Work", "Which kinds of work each colonist may do (Alt+W)", () => ToggleManage(Manage.Work));
         // Seeing through the trees (step 27b, B10): every crown faded while it is on; kept in the settings.
         var trees = Bar(row, "Trees", "See through the trees: every crown faded while this is on (or hold V for a moment)", () => { });
         trees.ToggleMode = true;
@@ -215,6 +217,7 @@ public partial class ColonyScreen : Node
         session.Frame(delta);
         view!.Due = session.Speed == Speed.Paused ? 1 : session.Pacer.Due;
         FitBuildPanel();
+        FollowManage();                      // the management panels (step 26e, ColonyScreen.Manage.cs)
         clock!.Text = Colony.Now.WithSeconds;
         // Anything the session has to tell (a failed autosave, a warning about a loaded save) is shown on the bar.
         if (session.Reports.Count > reportsShown)
@@ -555,6 +558,15 @@ public partial class ColonyScreen : Node
         }
         switch (key.Keycode)
         {
+            case Key.S when key.AltPressed:
+                ToggleManage(Manage.Schedules);
+                break;
+            case Key.W when key.AltPressed:
+                ToggleManage(Manage.Work);
+                break;
+            case Key.Escape when managing != Manage.None:
+                CloseManage();
+                break;
             case Key.Escape when buildPanel != null:
                 CloseBuildPanel();
                 break;

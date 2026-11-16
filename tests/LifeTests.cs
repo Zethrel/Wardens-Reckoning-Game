@@ -404,6 +404,90 @@ public class LifeTests
         Assert.Equal("standard_day", camp.People[0].Schedule);
     }
 
+    // ---- Step 26e: schedule templates the player makes ------------------------------------------------------------
+
+    static Block[] Day(Block all) => Enumerable.Repeat(all, Calendar.HoursPerDay).ToArray();
+
+    [Fact]
+    public void Standard_Day_can_be_copied_but_not_changed_or_deleted()
+    {
+        var camp = new Camp();
+        Assert.True(camp.Work.Protected("standard_day"));
+        Assert.Throws<ArgumentException>(() => camp.Work.EditSchedule("standard_day", "Standard Day", Day(Block.Work)));
+        Assert.Throws<ArgumentException>(() => camp.Work.RemoveSchedule("standard_day"));
+        var copy = camp.Work.AddSchedule("Late Shift", camp.Work.ScheduleOf("standard_day")!.Hours);
+        Assert.Equal("colony_1", copy.Id);
+        Assert.Equal(new[] { "standard_day", "colony_1" }, camp.Work.Schedules.Select(t => t.Id));
+        Assert.False(camp.Work.Protected("colony_1"));
+    }
+
+    [Fact]
+    public void A_templates_name_must_be_given_short_and_new_and_it_has_24_hours()
+    {
+        var camp = new Camp();
+        Assert.Throws<ArgumentException>(() => camp.Work.AddSchedule("  ", Day(Block.Work)));
+        Assert.Throws<ArgumentException>(() => camp.Work.AddSchedule(new string('x', Work.ScheduleNameLength + 1), Day(Block.Work)));
+        Assert.Throws<ArgumentException>(() => camp.Work.AddSchedule("standard day", Day(Block.Work)));     // taken, in any case
+        Assert.Throws<ArgumentException>(() => camp.Work.AddSchedule("Short", new[] { Block.Work }));
+        var night = camp.Work.AddSchedule("  Night  ", Day(Block.Sleep));
+        Assert.Equal("Night", night.Name);
+        camp.Work.EditSchedule(night.Id, "Night", Day(Block.Work));                                       // its own name is fine
+        Assert.Throws<ArgumentException>(() => camp.Work.EditSchedule(night.Id, "Standard Day", Day(Block.Work)));
+    }
+
+    [Fact]
+    public void A_template_in_use_cant_be_deleted_and_its_number_is_reused_once_free()
+    {
+        var camp = new Camp(people: 2);
+        var a = camp.Work.AddSchedule("A", Day(Block.Work));
+        var b = camp.Work.AddSchedule("B", Day(Block.Work));
+        camp.Work.SetSchedule(camp.People[0].Id, a.Id);
+        Assert.Equal(1, camp.Work.UsersOf(a.Id));
+        var refused = Assert.Throws<ArgumentException>(() => camp.Work.RemoveSchedule(a.Id));
+        Assert.Contains("in use by 1 colonist", refused.Message);
+        camp.Work.SetSchedule(camp.People[0].Id, "standard_day");
+        camp.Work.RemoveSchedule(a.Id);
+        Assert.Equal("colony_1", camp.Work.AddSchedule("C", Day(Block.Work)).Id);
+        Assert.Equal("colony_2", b.Id);
+    }
+
+    [Fact]
+    public void Editing_a_template_changes_the_hour_at_once_for_whoever_follows_it()
+    {
+        var camp = new Camp(start: new Moment(Calendar.TickOf(301, 1, 1, 10, 0)));        // a Work hour
+        var ada = camp.People[0];
+        var mine = camp.Work.AddSchedule("Mine", camp.Work.ScheduleOf("standard_day")!.Hours);
+        camp.Work.SetSchedule(ada.Id, mine.Id);
+        Assert.Equal(Block.Work, camp.Work.BlockOf(ada));
+        camp.Work.EditSchedule(mine.Id, "Mine", Day(Block.Recreation));
+        Assert.Equal(Block.Recreation, camp.Work.BlockOf(ada));
+        Assert.True(ada.NextThink <= camp.Colony.Now.Tick + 1);                                     // thinks again next tick
+    }
+
+    [Fact]
+    public void The_colonys_templates_are_saved_and_loaded_and_a_bad_one_is_refused()
+    {
+        var camp = new Camp(people: 2);
+        var late = camp.Work.AddSchedule("Late Shift", Day(Block.Flexible));
+        camp.Work.SetSchedule(camp.People[1].Id, late.Id);
+        var loaded = ColonySave.Read(ColonySave.Text(camp.Colony), Real);
+        Assert.Equal(ColonySave.Text(camp.Colony), ColonySave.Text(loaded));
+        Assert.Equal("Late Shift", loaded.Work!.ScheduleOf(late.Id)!.Name);
+        Assert.Equal(late.Id, loaded.Work.Workers.Single(w => w.Name == "Bram").Schedule);
+
+        void Refused(Action<JsonObject> change)
+        {
+            var save = ColonySave.Write(camp.Colony);
+            change(save);
+            Assert.Throws<ColonySaveException>(() => ColonySave.Read(save.ToJsonString(), Real));
+        }
+        Refused(s => s["work"]!["schedules"]![0]!["hours"]!.AsArray().RemoveAt(0));                    // 23 hours
+        Refused(s => s["work"]!["schedules"]![0]!["hours"]![3] = "nap");                               // no such block
+        Refused(s => s["work"]!["schedules"]![0]!["name"] = "standard day");                           // name taken
+        Refused(s => s["work"]!["schedules"]![0]!["id"] = "standard_day");                             // not the colony's
+        Refused(s => s["work"]!["schedules"] = new JsonArray());                                       // Bram's is gone
+    }
+
     [Fact]
     public void A_save_in_the_middle_of_a_meal_goes_on_the_same()
     {
@@ -435,7 +519,7 @@ public class LifeTests
             return new object[] { save.ToJsonString(), reason };
         }
         JsonObject Ada(JsonObject s) => s["work"]!["workers"]![0]!.AsObject();
-        yield return Case(s => Ada(s)["schedule"] = "night_shift", "schedule \"night_shift\" is not in the content");
+        yield return Case(s => Ada(s)["schedule"] = "night_shift", "schedule \"night_shift\" is not a schedule");
         yield return Case(s => Ada(s)["needs"]!["hunger"] = new JsonArray(150, 0), "needs.hunger is not a level");
         yield return Case(s => Ada(s)["collapsed"] = "boredom", "collapsed is not a need");
         yield return Case(s => Ada(s)["asleep"] = "yes", "asleep is not true or false");

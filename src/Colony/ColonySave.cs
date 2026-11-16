@@ -67,7 +67,9 @@ public static class ColonySave
     // 22: gathering places (step 25d): "gatherings" in "work", each { id, name, area: [x, y, width, height] }.
     // 23: felling (step 28a, library Review 44): a project's "felling" (its "piece" is then the kind of tree); the
     // forestry skill and the "fell" kind of work.
-    public const int Version = 23;
+    // 24: schedule templates the player made (step 26e): "schedules" in "work", each { id, name, hours: 24 block
+    // names }; a colonist's "schedule" may name one of them.
+    public const int Version = 24;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -158,6 +160,11 @@ public static class ColonySave
                 w.Litres, w.Frozen, w.FouledUntil, w.Sign, w.SignSeen) : null).ToArray()),
             ["cold"] = work.Cold,
             ["reconsider"] = work.Reconsider,
+            ["schedules"] = new JsonArray(work.OwnSchedules.Select(t => (JsonNode?)new JsonObject
+            {
+                ["id"] = t.Id, ["name"] = t.Name,
+                ["hours"] = new JsonArray(t.Hours.Select(h => (JsonNode?)h.ToString().ToLowerInvariant()).ToArray()),
+            }).ToArray()),
             ["gatherings"] = new JsonArray(work.Gatherings.Select(g => (JsonNode?)new JsonObject
             {
                 ["id"] = g.Id.Value, ["name"] = g.Name, ["area"] = new JsonArray(g.Area.X, g.Area.Y, g.Area.Width, g.Area.Height),
@@ -416,6 +423,26 @@ public static class ColonySave
         }
         JsonObject Item(JsonNode? n, string at) => n as JsonObject ?? throw new ColonySaveException(at + " is not a table");
 
+        // The colony's own schedule templates (step 26e), first: the colonists below may follow them.
+        var scheduleNames = colony.Work!.Schedules.Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var (node, i) in (work["schedules"] as JsonArray ?? throw new ColonySaveException("work.schedules is not a list")).Select((n, i) => (n, i)))
+        {
+            string at = "work.schedules[" + i + "]";
+            var o = Item(node, at);
+            string id = Text(o, "id", at), name = Text(o, "name", at);
+            if (!id.StartsWith("colony_", StringComparison.Ordinal) || colony.Work.ScheduleOf(id) != null)
+                throw new ColonySaveException(at + ".id \"" + id + "\" is not a new colony schedule");
+            if (name.Trim().Length == 0 || name.Length > Work.ScheduleNameLength || !scheduleNames.Add(name))
+                throw new ColonySaveException(at + ".name \"" + name + "\" is empty, too long or taken");
+            var hours = o["hours"] as JsonArray ?? throw new ColonySaveException(at + ".hours is not a list");
+            if (hours.Count != Calendar.HoursPerDay)
+                throw new ColonySaveException(at + ".hours has " + hours.Count + " hours, not " + Calendar.HoursPerDay);
+            var blocks = hours.Select((h, k) => h is JsonValue hv && hv.TryGetValue(out string? b)
+                                                && Enum.TryParse<Block>(b, true, out var block) && b == block.ToString().ToLowerInvariant()
+                ? block : throw new ColonySaveException(at + ".hours[" + k + "] is not a block")).ToArray();
+            colony.Work.PutSchedule(new Schedule(id, name, blocks));
+        }
+
         var sites = new HashSet<long>();
         foreach (var (node, i) in (work["sites"] as JsonArray ?? throw new ColonySaveException("work.sites is not a list")).Select((n, i) => (n, i)))
         {
@@ -560,8 +587,8 @@ public static class ColonySave
                 throw new ColonySaveException(at + ".arms is not a carrier's inventory");
             bool Flag(string key) => o[key] is JsonValue fv && fv.TryGetValue(out bool f) ? f : throw new ColonySaveException(at + "." + key + " is not true or false");
             string schedule = Text(o, "schedule", at);
-            if (!content.Schedules.ContainsKey(schedule))
-                throw new ColonySaveException(at + ".schedule \"" + schedule + "\" is not in the content");
+            if (colony.Work!.ScheduleOf(schedule) == null)
+                throw new ColonySaveException(at + ".schedule \"" + schedule + "\" is not a schedule");
             string? collapsed = o["collapsed"] is null ? null : Text(o, "collapsed", at);
             if (collapsed != null && !content.Needs.ContainsKey(collapsed))
                 throw new ColonySaveException(at + ".collapsed is not a need");

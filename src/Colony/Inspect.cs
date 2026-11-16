@@ -148,7 +148,7 @@ public static class Inspect
         if (enjoys.Length > 0 || dislikes.Length > 0)
             lines.Add(new Line("Interests", string.Join("; ", new[] { enjoys.Length > 0 ? "enjoys " + enjoys : "", dislikes.Length > 0 ? "dislikes " + dislikes : "" }
                                                                   .Where(x => x.Length > 0))));
-        lines.Add(new Line("Schedule", w.Schedule + ", now " + work.BlockOf(w).ToString().ToLowerInvariant()));
+        lines.Add(new Line("Schedule", (work.ScheduleOf(w.Schedule)?.Name ?? w.Schedule) + ", now " + work.BlockOf(w).ToString().ToLowerInvariant()));
         // Skills (step 23a): the rank and the pace it gives, in words; the number only in the developer's trace
         // (design library: the player reads ranks, not raw numbers).
         // Aptitude (step 23b) only once seen in practice; the developer's trace has the numbers.

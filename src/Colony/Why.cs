@@ -118,7 +118,7 @@ public sealed partial class Work
     /// <summary>When the colonist's next Work hour begins, as "08:00".</summary>
     string NextWorkHour(Worker w)
     {
-        var hours = content.Schedules[w.Schedule].Hours;
+        var hours = ScheduleOf(w.Schedule)!.Hours;
         for (int ahead = 1; ahead <= Calendar.HoursPerDay; ahead++)
         {
             int hour = (colony.Now.Hour + ahead) % Calendar.HoursPerDay;

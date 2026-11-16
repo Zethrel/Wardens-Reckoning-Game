@@ -99,10 +99,14 @@ public partial class MapCamera : Camera2D
         // moving between buttons that have the focus. W, A, S and D always move it.
         var move = ArrowsMove && GetTree().Root.GuiGetFocusOwner() is not BaseButton
             ? Input.GetVector("ui_left", "ui_right", "ui_up", "ui_down") : Vector2.Zero;
-        if (Input.IsKeyPressed(Key.A)) move.X -= 1;
-        if (Input.IsKeyPressed(Key.D)) move.X += 1;
-        if (Input.IsKeyPressed(Key.W)) move.Y -= 1;
-        if (Input.IsKeyPressed(Key.S)) move.Y += 1;
+        // Not with Alt held: Alt+S and Alt+W open the colony's panels (step 26e).
+        if (!Input.IsKeyPressed(Key.Alt))
+        {
+            if (Input.IsKeyPressed(Key.A)) move.X -= 1;
+            if (Input.IsKeyPressed(Key.D)) move.X += 1;
+            if (Input.IsKeyPressed(Key.W)) move.Y -= 1;
+            if (Input.IsKeyPressed(Key.S)) move.Y += 1;
+        }
         if (move != Vector2.Zero)
         {
             touched = true;
