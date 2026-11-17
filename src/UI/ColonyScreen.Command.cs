@@ -211,21 +211,19 @@ public partial class ColonyScreen
     }
 
     // The left button went down on the map with no build tool: a click now (picks as before), perhaps the start of a
-    // box. With Shift, a colonist under the mouse is added to the selection, or taken out of it.
+    // box. With Shift held it is never a click (a click on a tile would select nobody, and the box is to add to the
+    // selection): what it does is decided when the button comes up (EndSelecting).
     bool StartSelecting(Vector2 point)
     {
         dragFrom = point;
         dragFromScreen = GetViewport().GetMousePosition();
         dragging = false;
-        if (Input.IsKeyPressed(Key.Shift) && view!.WorkerUnder(point.X, point.Y) is Worker w)
-        {
-            if (!chosen.Remove(w.Id))
-                chosen.Add(w.Id);
-            ShowCommandBar();
-            return true;                                  // handled: the inspector stays as it is
-        }
-        return false;
+        shiftPress = Input.IsKeyPressed(Key.Shift);
+        return shiftPress;                                // true: handled, no click
     }
+
+    // Whether the left press that began this was made with Shift held.
+    bool shiftPress;
 
     // The mouse moved with the left button down: past a few pixels, a box.
     void DragSelecting(Vector2 point)
@@ -243,10 +241,17 @@ public partial class ColonyScreen
     // one); a click has already picked.
     void EndSelecting()
     {
+        // Shift and a click, no box: the colonist under the mouse is added to the selection, or taken out of it.
+        if (!dragging && shiftPress && dragFrom is Vector2 at && view!.WorkerUnder(at.X, at.Y) is Worker w)
+        {
+            if (!chosen.Remove(w.Id))
+                chosen.Add(w.Id);
+            ShowCommandBar();
+        }
         if (dragging && view!.DragBox is Rect2 box)
         {
             var inside = view.WorkersIn(box);
-            if (Input.IsKeyPressed(Key.Shift))
+            if (shiftPress)
                 Choose(chosen.Concat(inside));
             else
                 Choose(inside);
@@ -258,6 +263,7 @@ public partial class ColonyScreen
         }
         dragFrom = null;
         dragging = false;
+        shiftPress = false;
         view!.DragBox = null;
     }
 }
