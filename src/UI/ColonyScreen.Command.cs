@@ -202,8 +202,11 @@ public partial class ColonyScreen
     /// <summary>Selects exactly these colonists (or nobody).</summary>
     void Choose(IEnumerable<ColonistId> ids)
     {
+        // Made into a list first: `ids` may be built from `chosen` itself (Shift and a box add to it), and that would be
+        // read only after the Clear below, when it is already empty.
+        var picked = ids.Distinct().ToList();
         chosen.Clear();
-        chosen.AddRange(ids.Distinct());
+        chosen.AddRange(picked);
         ShowCommandBar();
     }
 

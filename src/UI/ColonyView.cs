@@ -232,8 +232,14 @@ public partial class ColonyView : Node2D
             else
                 rightDown = null;
         }
-        else if (@event is InputEventMouseMotion)
+        else if (@event is InputEventMouseMotion motion)
+        {
+            // Once the right button has moved further than the slack, it is a drag of the camera, not a click, even
+            // if it comes back to where it began.
+            if (rightDown is Vector2 from && from.DistanceTo(motion.Position) > ClickSlack)
+                rightDown = null;
             Moved?.Invoke(GetGlobalMousePosition());
+        }
     }
 
     /// <summary>The colonists whose drawn feet are inside `box` (tiles), in the order of their numbers (step 29a).</summary>

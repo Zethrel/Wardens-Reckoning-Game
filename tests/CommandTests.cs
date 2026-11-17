@@ -134,6 +134,33 @@ public class CommandTests
     }
 
     [Fact]
+    public void One_left_without_a_tile_keeps_theirs_and_nobody_is_sent_onto_it()
+    {
+        var (colony, work, people) = Camp(3);
+        // A pocket of two tiles, (10, 30) and (11, 30), walled all round.
+        var ground = colony.Ground!;
+        for (int x = 9; x <= 12; x++)
+            for (int y = 29; y <= 31; y++)
+                if (y != 30 || x == 9 || x == 12)
+                    ground.AddPiece("wall", true, x, y);
+        var (ada, bram, cael) = (people[0], people[1], people[2]);
+        foreach (var (w, at) in new[] { (ada, 10.3), (bram, 10.7), (cael, 11.5) })
+        {
+            work.TakeCommand(w.Id);
+            (w.X, w.Y) = (at, 30.5);                                       // Ada and Bram share (10, 30)
+        }
+        // Three for two tiles: whoever gets none stays, and keeps their tile. Here that leaves no room for anyone:
+        // Cael keeps (11, 30), then Bram (10, 30)... so nobody moves.
+        Assert.Equal("No room there.", work.Send(people.Select(p => p.Id), 10, 30));
+        Assert.All(people, p => Assert.Null(p.CommandTo));
+        // Two of them, Cael's tile kept: Ada takes nothing from Cael.
+        var said = work.Send(new[] { ada.Id, cael.Id }, 11, 30);
+        var tiles = people.Select(p => Ground.TileOf(p.CommandTo?.X ?? p.X, p.CommandTo?.Y ?? p.Y)).ToList();
+        Assert.True(people.Where(p => p.CommandTo != null).All(p => tiles.Count(t => t == Ground.TileOf(p.CommandTo!.Value.X, p.CommandTo.Value.Y)) == 1),
+                    "a tile given to someone is nobody else's: " + said + " " + string.Join(" ", tiles));
+    }
+
+    [Fact]
     public void A_need_at_the_command_limit_ends_command_with_a_notice_and_they_see_to_it()
     {
         Assert.Equal(85, Real.CommandLimit);

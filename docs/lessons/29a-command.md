@@ -99,6 +99,12 @@ walk to from the one clicked count, so nobody ends up inside a ring of walls
 next to it. If nobody can reach it, the answer is "Can't reach that." and
 nobody moves.
 
+Someone who gets no tile stays as they are, and their tile must not be given
+to anyone else. But who gets no tile is only known after the tiles are handed
+out. So `Send` hands them out, keeps the tiles of those left over, and hands
+them out again, until the same colonists are left over twice in a row. Each
+round can only leave more colonists over, never fewer, so it always ends.
+
 ### Saving
 
 The save file's version went from 24 to 25. Each colonist has

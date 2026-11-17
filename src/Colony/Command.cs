@@ -105,8 +105,9 @@ public sealed partial class Work
     /// clicked count (or, if it can't be walked on, as the nearest tile that can): never inside a ring of walls next to
     /// it, nor across water.
     ///
-    /// Returns null if everyone was sent; otherwise the player's words for who was not. If nobody can reach it, nobody
-    /// moves ("Can't reach that.").
+    /// Someone who gets no tile (all near ones taken or out of reach) stays as they were, and keeps their tile: nobody
+    /// else is sent onto it. Returns null if everyone was sent; otherwise the player's words for who was not. If nobody
+    /// is sent, nobody moves: "Can't reach that." if none of them can reach the tile clicked, else "No room there.".
     /// </summary>
     public string? Send(IEnumerable<ColonistId> ids, int x, int y)
     {
@@ -115,12 +116,7 @@ public sealed partial class Work
         if (going.Count == 0)
             return null;
         // Tiles taken by others under command: where they are sent, or where they stand.
-        var taken = new HashSet<(int, int)>();
-        foreach (var other in UnderCommand.Where(o => !going.Contains(o)))
-        {
-            var (ox, oy) = other.CommandTo ?? (other.X, other.Y);
-            taken.Add(Ground.TileOf(ox, oy));
-        }
+        var taken = new HashSet<(int, int)>(UnderCommand.Where(o => !going.Contains(o)).Select(TileOfPlace));
         var tiles = SpreadOrder(x, y).ToList();
         if (tiles.Count == 0)
             return "Can't reach that.";
@@ -128,34 +124,62 @@ public sealed partial class Work
         var anchor = tiles[0];
         if (Ground is Ground g)
             tiles = tiles.Where(t => g.CanReach(anchor.X, anchor.Y, t.X, t.Y)).ToList();
-        var left = new List<string>();
-        var sent = new List<(Worker W, (int X, int Y) Tile)>();
-        foreach (var w in going)
+        // Those who get no tile stay as they are (standing, or still on their way where they were sent before), so
+        // their tile must not be given to anyone else. Who they are is only known after handing out the tiles: so
+        // hand them out, keep the tiles of those left over, and hand out again, until nobody new is left over (each
+        // round can only leave more over, so this ends within as many rounds as there are colonists).
+        var refused = new HashSet<Worker>();
+        List<(Worker W, (int X, int Y) Tile)> sent;
+        while (true)
         {
-            (int X, int Y)? pick = null;
-            foreach (var tile in tiles)
-                if (!taken.Contains(tile) && Reaches(w, tile))
-                {
-                    pick = tile;
-                    break;
-                }
-            if (pick is not (int, int) chosen)
+            var reserved = new HashSet<(int, int)>(taken);
+            foreach (var w in refused)
+                reserved.Add(TileOfPlace(w));
+            sent = new();
+            var leftOver = new HashSet<Worker>();
+            foreach (var w in going)
             {
-                left.Add(w.Name);
-                continue;
+                if (refused.Contains(w))
+                {
+                    leftOver.Add(w);
+                    continue;
+                }
+                (int X, int Y)? pick = null;
+                foreach (var tile in tiles)
+                    if (!reserved.Contains(tile) && Reaches(w, tile))
+                    {
+                        pick = tile;
+                        break;
+                    }
+                if (pick is not (int, int) chosen)
+                {
+                    leftOver.Add(w);
+                    continue;
+                }
+                reserved.Add(chosen);
+                sent.Add((w, chosen));
             }
-            taken.Add(chosen);
-            sent.Add((w, chosen));
+            if (leftOver.SetEquals(refused))
+                break;
+            refused = leftOver;
         }
+        var left = going.Where(refused.Contains).Select(w => w.Name).ToList();
         if (sent.Count == 0)
-            return "Can't reach that.";
+            return going.Any(w => tiles.Count > 0 && Reaches(w, tiles[0])) ? "No room there." : "Can't reach that.";
         foreach (var (w, (tx, ty)) in sent)
         {
             w.CommandTo = Ground is null ? ((double)tx, (double)ty) : Ground.Centre(tx, ty);
             w.Lacking = null;
             Urge(w);
         }
-        return left.Count == 0 ? null : string.Join(", ", left) + (left.Count == 1 ? " can't" : " cannot") + " get there.";
+        return left.Count == 0 ? null : string.Join(", ", left) + (left.Count == 1 ? " has" : " have") + " no room there.";
+    }
+
+    // The tile a colonist under command holds: where they were sent, or where they stand.
+    static (int X, int Y) TileOfPlace(Worker w)
+    {
+        var (px, py) = w.CommandTo ?? (w.X, w.Y);
+        return Ground.TileOf(px, py);
     }
 
     // The tiles round (x, y), nearest first: the tile itself, then ring after ring (each ring row by row), up to
