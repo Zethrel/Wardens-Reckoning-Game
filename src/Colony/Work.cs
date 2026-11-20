@@ -67,6 +67,9 @@ public sealed class Worker(ColonistId id, string name, double x, double y, Inven
     public (double X, double Y)? CommandTo { get; internal set; }
     /// <summary>The need that ended their command (step 29a), or null: shown to the player until it is seen to.</summary>
     public string? LeftCommand { get; internal set; }
+    /// <summary>Their job was given by the player (step 29b, directed work): they get on with it before anything
+    /// else, until it is done or a need reaches the command limit. Command.cs.</summary>
+    public bool Directed { get; internal set; }
     /// <summary>Every how many ticks they decide (step 21c): drawn once, when they come, from colony.json
     /// think_real_seconds (2 to 7 real seconds: 48 to 168 ticks). Some are quick, some slow.</summary>
     public int ThinkEvery { get; internal set; } = 1;
@@ -444,6 +447,7 @@ public sealed partial class Work
         if (job.Worker is ColonistId w)
         {
             workers[w.Value].Job = null;
+            workers[w.Value].Directed = false;
             workers[w.Value].ActionDue = null;            // the deadline went with the job (Review 41)
             Urge(workers[w.Value]);                         // and they think again at once
         }
@@ -461,6 +465,7 @@ public sealed partial class Work
     void Reopen(Job job, Worker worker)
     {
         worker.Job = null;
+        worker.Directed = false;
         worker.ActionDue = null;                          // the step's deadline goes with it (Review 41)
         job.Worker = null;
         job.Step = Step.Open;
@@ -840,6 +845,7 @@ public sealed partial class Work
     void Finish(Worker worker, Job job)
     {
         worker.Job = null;
+        worker.Directed = false;                          // a job given by the player is done (step 29b)
         worker.WorkedAt = (worker.X, worker.Y);           // their work area, if they are left between jobs (step 25c)
         jobs.Remove(job.Id.Value);
         stirred.Add(job.From.Value);                      // where it took from and brought to ask again, before

@@ -258,6 +258,114 @@ public class CommandTests
         Assert.Empty(Inspect.WorkersIn(colony, 20, 21, 23, 22));            // below their feet: nobody
     }
 
+    // ---- Directed work (step 29b) ----------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_colonist_sent_to_a_building_takes_it_from_whoever_had_it_and_does_it_first()
+    {
+        var (colony, work, people) = Camp(2);
+        var (ada, bram) = (people[0], people[1]);
+        var road = work.Plan("road", 24, 20).Project!;
+        RunUntil(colony, () => work.JobsAt(24, 20).Any(j => j.Worker != null));
+        var job = work.JobsAt(24, 20)[0];
+        var holder = job.Worker == ada.Id ? ada : bram;
+        var sent = holder == ada ? bram : ada;
+        sent.Needs[Real.Hunger.Name].Level = 70;                          // urgent, but under the limit
+        Assert.Null(work.Direct(sent.Id, 24, 20));
+        Assert.Equal(sent.Id, job.Worker);
+        Assert.True(sent.Directed);
+        Assert.Null(holder.Job);                                          // the other chooses again
+        Assert.EndsWith(", as you ordered", work.Doing(sent.Id));
+        // Until it is done, the job stays theirs, and no meal comes first.
+        RunUntil(colony, () =>
+        {
+            if (work.Project(road.Id) == null)
+                return true;
+            Assert.Equal(sent.Id, job.Worker);
+            Assert.Null(sent.Personal);
+            return false;
+        });
+        Assert.False(sent.Directed);                                      // done: they choose as usual
+        colony.Run(10);
+        Assert.Equal(PersonalKind.Eat, sent.Personal?.Kind);              // now the hunger
+    }
+
+    [Fact]
+    public void Under_command_a_colonist_sent_to_work_does_it_and_stands_where_they_finished()
+    {
+        var (colony, work, people) = Camp(1);
+        var ada = people[0];
+        work.TakeCommand(ada.Id);
+        var road = work.Plan("road", 24, 20).Project!;
+        colony.Run(5);
+        Assert.Null(ada.Job);                                             // under command: not taken by themselves
+        Assert.Null(work.Direct(ada.Id, 24, 20));
+        Assert.EndsWith(", as you ordered (under command)", work.Doing(ada.Id));
+        RunUntil(colony, () => work.Project(road.Id) == null);
+        var where = (ada.X, ada.Y);
+        colony.RunMinutes(10);
+        Assert.NotNull(ada.CommandSince);                                 // still under command
+        Assert.Equal(where, (ada.X, ada.Y));                              // standing where they finished
+        Assert.Null(ada.Job);
+    }
+
+    [Fact]
+    public void Directed_work_is_refused_with_the_reason()
+    {
+        var (colony, work, people) = Camp(3);
+        var (ada, bram, cael) = (people[0], people[1], people[2]);
+        Assert.Equal("Nothing to do there yet.", work.Direct(ada.Id, 30, 30));
+        work.Plan("road", 24, 20);
+        work.Permit(ada.Id, Work.BuildWork, false);
+        Assert.Equal("Ada may not do this work (the Work panel).", work.Direct(ada.Id, 24, 20));
+        bram.Needs[Real.Fatigue.Name].Level = 86;
+        Assert.Equal("Bram is too tired to take orders.", work.Direct(bram.Id, 24, 20));
+        work.Stop(cael.Id);
+        Assert.Equal("Cael is stopped.", work.Direct(cael.Id, 24, 20));
+        work.Resume(cael.Id);
+        // A ring of walls round the road: nobody can reach it.
+        var ground = colony.Ground!;
+        foreach (var (x, y) in new[] { (23, 19), (24, 19), (25, 19), (23, 20), (25, 20), (23, 21), (24, 21), (25, 21) })
+            ground.AddPiece("wall", true, x, y);
+        Assert.Equal("Cael can't reach it.", work.Direct(cael.Id, 24, 20));
+        Assert.False(cael.Directed);
+    }
+
+    [Fact]
+    public void At_the_command_limit_directed_work_is_put_down_and_command_ends_with_a_notice()
+    {
+        var (colony, work, people) = Camp(1);
+        var ada = people[0];
+        work.TakeCommand(ada.Id);
+        work.Plan("road", 30, 20);                                        // a long one: ten metres away
+        Assert.Null(work.Direct(ada.Id, 30, 20));
+        ada.Needs[Real.Hunger.Name].Level = 84.95;
+        colony.RunMinutes(2);
+        Assert.False(ada.Directed);
+        Assert.Null(ada.CommandSince);
+        Assert.Equal("hunger", ada.LeftCommand);
+        Assert.Equal(PersonalKind.Eat, ada.Personal?.Kind);
+    }
+
+    [Fact]
+    public void Directed_work_is_saved_and_a_save_sending_someone_without_a_job_is_refused()
+    {
+        var (colony, work, people) = Camp(2);
+        work.Plan("road", 24, 20);
+        colony.Run(3);
+        Assert.Null(work.Direct(people[1].Id, 24, 20));
+        colony.Run(3);
+        var text = ColonySave.Text(colony);
+        var loaded = ColonySave.Read(text, Real);
+        Assert.Equal(text, ColonySave.Text(loaded));
+        Assert.True(loaded.Work!.Worker(people[1].Id).Directed);
+        var save = ColonySave.Write(colony);
+        var other = save["work"]!["workers"]![0]!.AsObject();
+        other["job"] = null;
+        other["directed"] = true;
+        Assert.Throws<ColonySaveException>(() => ColonySave.Read(save.ToJsonString(), Real));
+    }
+
     [Fact]
     public void The_command_limit_is_read_from_the_content()
     {

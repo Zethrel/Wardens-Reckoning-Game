@@ -106,6 +106,9 @@ public sealed partial class Work
         // The notice of leaving command goes once the need that ended it is below the limit again (step 29a).
         if (w.LeftCommand is string left && w.Needs[left].Level < content.CommandLimit)
             w.LeftCommand = null;
+        // A job given by the player (step 29b): they get on with it, unless a need has reached the command limit.
+        if (w.Directed && GetsOnWithDirected(w))
+            return true;
         // Under command (step 29a): they do as ordered, unless a need has reached the command limit.
         if (w.CommandSince != null && Commanded(w))
             return false;
@@ -425,6 +428,8 @@ public sealed partial class Work
         var w = workers[id.Value];
         if (w.Collapsed != null)
             return "collapsed (" + w.Collapsed + ")";
+        if (w.Directed && w.Job is TaskId given)
+            return jobs[given.Value].Purpose + ", as you ordered" + (w.CommandSince != null ? " (under command)" : "");
         if (w.CommandSince != null)
             return w.CommandTo != null ? "under command, on the way" : "under command";
         if (w.Stopped)

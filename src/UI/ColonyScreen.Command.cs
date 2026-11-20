@@ -16,6 +16,9 @@ namespace WardensReckoning.UI;
 ///   button says Release and releases them (the maintainer, C5: the same button).
 /// - **Moving.** A right click on a tile sends the selected colonists under command there (Work.Send); a right click
 ///   with nobody selected under command does nothing. What could not be done is said on the bar.
+/// - **Directed work** (step 29b). With one colonist selected, a right click on work (a building under way, a tree
+///   marked for felling, a workshop's order) sends them to do it next (Work.Direct), under command or not; refused,
+///   with the reason on the bar, if they may not, can't reach it, or are too hungry, thirsty or tired.
 /// - **The counter** (beside it, whenever anyone is under command): "Under command: N" and Release all.
 /// - **Abundantly clear** (D2, C4): a brass pennant over the head and a brass name plate (ColonyView), the pennant on
 ///   the colonist's button in the bar, and "Under command (since 08:14)" in the inspector.
@@ -182,17 +185,27 @@ public partial class ColonyScreen
         ShowInspection();
     }
 
-    // A right click on the map: the selected colonists under command go there.
+    // A right click on the map. With one colonist selected, on work (a building under way, a tree marked for
+    // felling, a workshop's order): they are sent to do it next (step 29b), under command or not. Otherwise the
+    // selected colonists under command go there (step 29a); a right click with nobody selected under command does
+    // nothing (C2).
     void OnRightClick(Vector2 point)
     {
         if (tool != null)
             return;
         var work = Colony.Work!;
-        var ids = chosen.Where(id => work.Workers.Any(w => w.Id == id && w.CommandSince != null)).ToList();
-        if (ids.Count == 0)
-            return;                                      // nobody selected is under command: nothing (C2)
         var (x, y) = ((int)Math.Floor(point.X), (int)Math.Floor(point.Y));
         if (!Colony.Ground!.Inside(x, y))
+            return;
+        if (chosen.Count == 1 && work.JobsAt(x, y).Count > 0)
+        {
+            var w = work.Worker(chosen[0]);
+            said!.Text = work.Direct(w.Id, x, y) ?? w.Name + " is on it.";
+            ShowInspection();
+            return;
+        }
+        var ids = chosen.Where(id => work.Workers.Any(w => w.Id == id && w.CommandSince != null)).ToList();
+        if (ids.Count == 0)
             return;
         said!.Text = work.Send(ids, x, y) ?? (ids.Count == 1 ? "On the way." : ids.Count + " on the way.");
     }

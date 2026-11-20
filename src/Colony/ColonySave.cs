@@ -71,7 +71,8 @@ public static class ColonySave
     // names }; a colonist's "schedule" may name one of them.
     // 25: command (step 29a, library Review 46): each colonist's "command" (null, or { since: a tick, to: [x, y] or
     // null }) and "left_command" (the need that ended it, or null).
-    public const int Version = 25;
+    // 26: directed work (step 29b): each colonist's "directed" (true if their job was given by the player).
+    public const int Version = 26;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -117,7 +118,7 @@ public static class ColonySave
             ["workers"] = new JsonArray(work.Workers.Select(w => (JsonNode?)new JsonObject
             {
                 ["id"] = w.Id.Value, ["name"] = w.Name, ["x"] = w.X, ["y"] = w.Y, ["arms"] = w.Arms.Value,
-                ["job"] = w.Job is TaskId j ? j.Value : null, ["stopped"] = w.Stopped, ["legs"] = w.Legs,
+                ["job"] = w.Job is TaskId j ? j.Value : null, ["stopped"] = w.Stopped, ["directed"] = w.Directed, ["legs"] = w.Legs,
                 ["command"] = w.CommandSince is not long since ? null : new JsonObject
                 {
                     ["since"] = since,
@@ -797,6 +798,10 @@ public static class ColonySave
                     throw new ColonySaveException(at + " is doing job " + job + ", which is not theirs");
                 worker.Job = new TaskId(job);
             }
+            // Directed work (step 29b): only with a job, and not while stopped (a stopped colonist can't be sent).
+            worker.Directed = Flag("directed");
+            if (worker.Directed && (worker.Job == null || worker.Stopped))
+                throw new ColonySaveException(at + ".directed: a colonist sent to a job has one, and is not stopped");
             colony.Work!.Put(worker);
         }
         var bedIds = new HashSet<long>();

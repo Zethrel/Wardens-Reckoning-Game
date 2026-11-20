@@ -23,7 +23,7 @@ public sealed partial class Work
 
     /// <summary>Held by an order: stopped, or under command. Such a colonist takes no job, keeps no free time and
     /// does nothing for themselves.</summary>
-    static bool Held(Worker w) => w.Stopped || w.CommandSince != null;
+    static bool Held(Worker w) => w.Stopped || w.CommandSince != null && !w.Directed;
 
     /// <summary>The need of a colonist that has reached the command limit, or null: hunger, thirst or fatigue at
     /// the limit or above (hygiene never ends command).</summary>
@@ -228,6 +228,118 @@ public sealed partial class Work
             else if (Walk(w, tx, ty))
                 w.CommandTo = null;                        // there: they stand
         }
+        return true;
+    }
+
+    // ---- Directed work (step 29b) ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The jobs on tile (x, y) a colonist could be sent to (step 29b): the building of a project covering it (a
+    /// building under way, or a tree marked for felling) and the work of a workshop standing on it (an order being
+    /// made); those nobody is carrying goods for, oldest first. Hauls and boiling are not given this way.
+    /// </summary>
+    public List<Job> JobsAt(int x, int y) =>
+        jobs.Values.Where(j => !InHand(j) && j.Kind switch
+        {
+            JobKind.Build => Covers(projects[j.Site!.Value.Value], x, y),
+            JobKind.Craft => Ground.TileOf(sites[j.Site!.Value.Value].X, sites[j.Site!.Value.Value].Y) == (x, y),
+            _ => false,
+        }).OrderBy(j => j.Id.Value).ToList();
+
+    /// <summary>
+    /// Sends a colonist to do the work on tile (x, y) next (step 29b, library Review 46 C7): ahead of the job
+    /// allocation, at any hour of their schedule. Returns null if they were sent, or why not, in the player's words.
+    ///
+    /// Refused if there is no work there yet (a building still waiting for its materials, a workshop without an
+    /// order or without its inputs), if they may not do that kind of work (the Work panel), cannot reach it, are
+    /// collapsed or stopped, carry goods for another job, or have a need at the command limit; a paused building is
+    /// refused too. Otherwise what they were doing is put down as when taken under command (its progress kept), and
+    /// the job is theirs, taken from whoever had it (who chooses again). They do it before anything else, needs
+    /// below the command limit included; then they choose as usual. Under command they stay under command, and
+    /// stand where they finished.
+    /// </summary>
+    public string? Direct(ColonistId id, int x, int y)
+    {
+        var w = workers[id.Value];
+        var here = JobsAt(x, y);
+        if (here.Count == 0)
+            return "Nothing to do there yet.";
+        if (w.Collapsed != null)
+            return w.Name + " has collapsed.";
+        if (w.Stopped)
+            return w.Name + " is stopped.";
+        if (AtCommandLimit(w) is string need)
+            return w.Name + " is too " + NeedWord(need) + " to take orders.";
+        if (w.Job is TaskId mine && jobs[mine.Value] is var holding && InHand(holding))
+            return w.Name + " is carrying goods for another job.";
+        var allowed = here.Where(j => !w.Forbidden.Contains(KindOf(j))).ToList();
+        if (allowed.Count == 0)
+            return w.Name + " may not do this work (the Work panel).";
+        var open = allowed.Where(j => !(j.Kind == JobKind.Build && projects[j.Site!.Value.Value].Paused)).ToList();
+        if (open.Count == 0)
+            return "That building is paused.";
+        // Their own job first, if it is here; else one nobody has, else one someone else has.
+        var job = open.FirstOrDefault(j => j.Id == w.Job) ?? open.FirstOrDefault(j => j.Worker == null) ?? open[0];
+        var (sx, sy) = Spot(job);
+        if (double.IsPositiveInfinity(Far(w.X, w.Y, sx, sy)))
+            return w.Name + " can't reach it.";
+        // What they were doing stops (as when taken under command); their own job here they simply keep.
+        EndOuting(w, interrupted: true);
+        if (w.Personal is Personal p)
+        {
+            if (p.Claim is ReservationId claim)
+                Stocks.Release(claim);
+            w.Personal = null;
+        }
+        w.Asleep = false;
+        w.OnBedroll = false;
+        w.Lacking = null;
+        w.BetweenSince = null;
+        w.CommandTo = null;                                // under command: no walking off elsewhere
+        if (w.Job != job.Id)
+        {
+            if (w.Job is TaskId old)
+                Reopen(jobs[old.Value], w);
+            if (job.Worker is ColonistId other && other != w.Id)
+            {
+                var them = workers[other.Value];
+                Reopen(job, them);
+                Urge(them);
+            }
+            w.Job = job.Id;
+            job.Worker = w.Id;
+            job.Step = Step.Going;
+        }
+        w.Directed = true;
+        w.Heading = null;
+        w.ActionDue = null;
+        Urge(w);
+        return null;
+    }
+
+    /// <summary>
+    /// A think with a job given by the player (from `Live`): true if they get on with it (nothing for themselves, no
+    /// free time); false once a need has reached the command limit: the job is then an ordinary one again (put down,
+    /// or a delivery finished, by the usual rules), they leave command too, and see to the need.
+    /// </summary>
+    bool GetsOnWithDirected(Worker w)
+    {
+        if (w.Job is null)
+        {
+            w.Directed = false;
+            return false;
+        }
+        if (AtCommandLimit(w) is string need)
+        {
+            w.Directed = false;
+            if (w.CommandSince != null)
+            {
+                EndCommand(w);
+                w.LeftCommand = need;
+            }
+            return false;
+        }
+        EndOuting(w, interrupted: true);
         return true;
     }
 
