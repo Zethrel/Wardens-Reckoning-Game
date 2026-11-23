@@ -40,6 +40,14 @@ remainder, as in Python, and `a ? b : c` is Python's `b if a else c`.
 The bob counts distance, not time. A figure walking slowly bobs slowly, and
 one standing still doesn't bob at all.
 
+Whether a figure is walking at all, and which way it faces, comes from the
+simulation: the colonist's `Heading`, where they are going. The first version
+guessed both from how far the figure moved since the last frame. The review
+desk pointed out that this depends on the screen: on a fast monitor the
+frames come so quickly that a slow walker barely moves between two of them,
+and would flicker between walking and standing. Asking the simulation gives
+the same answer at any frame rate.
+
 ## Drawing: `ColonyView.DrawColonistBody`
 
 The view remembers, for each figure, where it drew it last frame, how far it
@@ -59,6 +67,11 @@ DrawSetTransform(at + new Vector2(sway, -lift), 0, new Vector2(left ? -1 : 1, 1)
 A transform moves everything drawn after it. The scale of `-1` across
 mirrors the figure round its feet. Up is negative y on screen, hence
 `-lift`.
+
+The view forgets all of this when another colony is loaded (`motionOf`),
+because the new colonists may have the same numbers. A move of more than a
+tile between two frames (`Motion.Jump`) counts as a jump, not a walk. Paused,
+nothing is added, so each figure holds its pose.
 
 The rock keeps time with `Moving`, the real seconds the game has been running
 (the screen adds each frame's time only when the game isn't paused). That's

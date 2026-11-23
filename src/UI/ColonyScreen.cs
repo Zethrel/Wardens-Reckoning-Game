@@ -220,6 +220,7 @@ public partial class ColonyScreen : Node
     {
         session.Frame(delta);
         view!.Due = session.Speed == Speed.Paused ? 1 : session.Pacer.Due;
+        view.Paused = session.Speed == Speed.Paused;     // step A5: paused, figures hold their pose
         if (session.Speed != Speed.Paused)
             view.Moving += delta;            // step A5: the working rock keeps time only while the game runs
         FitBuildPanel();

@@ -17,12 +17,12 @@ public class MotionTests
     }
 
     [Fact]
-    public void A_figure_faces_the_way_it_walks_and_keeps_it_standing()
+    public void A_figure_faces_the_way_it_heads_and_keeps_it_walking_straight_up_or_down()
     {
         Assert.True(Motion.FacesLeft(-0.1, false));
         Assert.False(Motion.FacesLeft(0.1, true));
-        Assert.True(Motion.FacesLeft(0.0005, true));                      // a drift: still facing left
-        Assert.False(Motion.FacesLeft(-0.0005, false));
+        Assert.True(Motion.FacesLeft(0.03, true));                        // straight down: still facing left
+        Assert.False(Motion.FacesLeft(-0.03, false));
     }
 
     [Fact]

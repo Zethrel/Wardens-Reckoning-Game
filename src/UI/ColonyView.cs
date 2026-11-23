@@ -621,8 +621,13 @@ public partial class ColonyView : Node2D
     // lying on its side across their tile and greyed. Zoomed out (or without the figures), a circle with an outline,
     // grey while collapsed, at least 5 screen pixels across so they show. Drawn by depth among the trees (step 27b);
     // their rings and names come later, on top.
-    // Each figure's motion so far (step A5): where it was drawn last frame, how far it has walked, which way it faces.
+    // Each figure's motion so far (step A5): where it was drawn last frame, how far it has walked, which way it faces;
+    // for the colony it was worked out for (a loaded colony starts afresh: its colonists may have the same numbers).
     readonly Dictionary<long, (Vector2 Last, double Travelled, bool Left)> motion = new();
+    Colony.Colony? motionOf;
+
+    /// <summary>Whether the game is paused (step A5): paused, figures hold their pose.</summary>
+    public bool Paused { get; set; }
 
     void DrawColonistBody(Worker w, Vector2 at, float radius, bool asFigure)
     {
@@ -631,13 +636,23 @@ public partial class ColonyView : Node2D
             string build = Appearance.StarterBuild(w.Id);
             if (w.Collapsed == null)
             {
-                // Motion in code (step A5, Motion.cs): a bob walking, mirrored walking left, a rock working.
+                // Motion in code (step A5, Motion.cs): a bob walking, mirrored walking left, a rock working. Whether
+                // they walk, and which way, comes from the simulation (where they are heading), so it doesn't depend
+                // on how often the screen is drawn; the bob counts the distance drawn, so it keeps time with the feet.
+                if (motionOf != colony())
+                {
+                    motion.Clear();
+                    motionOf = colony();
+                }
                 var (last, travelled, left) = motion.TryGetValue(w.Id.Value, out var m) ? m : (at, 0.0, false);
-                var moved = at - last;
-                travelled += moved.Length();
-                left = Motion.FacesLeft(moved.X, left);
+                float step = (at - last).Length();
+                // Paused, the pose holds; a jump (seen again after a while, or put somewhere) is no walk.
+                if (!Paused && step <= Motion.Jump)
+                    travelled += step;
+                bool walking = w.Heading != null;
+                if (w.Heading is var (hx, _, _))
+                    left = Motion.FacesLeft(hx - w.X, left);
                 motion[w.Id.Value] = (at, travelled, left);
-                bool walking = moved.Length() > Motion.Still;
                 var work = colony().Work!;
                 bool working = !walking && (w.Job is TaskId t && work.JobOf(t)?.Step == Step.Working
                                             || w.Personal is { Left: not null, Kind: not PersonalKind.Sleep });

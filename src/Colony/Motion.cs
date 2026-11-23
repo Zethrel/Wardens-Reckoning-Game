@@ -6,11 +6,11 @@ namespace WardensReckoning.Colony;
 /// nothing in the simulation reads it, and it is worked out from what the screen already knows, so it can't change
 /// how a colony plays out.
 ///
-/// - **Walking**, a figure bobs: lifted one art pixel on every other quarter of each step, two steps a tile. Steps
-///   are counted by the distance the figure has moved on screen, so the bob keeps time with the feet, and stops when
-///   they stop.
-/// - **Facing**: the art faces the viewer; a figure walking left is drawn mirrored, and keeps the way it last walked
-///   when it stops.
+/// - **Walking** (the simulation has them heading somewhere), a figure bobs: lifted one art pixel on every other
+///   quarter of each step, two steps a tile. Steps are counted by the distance the figure has moved on screen, so the
+///   bob keeps time with the feet.
+/// - **Facing**: the art faces the viewer; a figure heading left is drawn mirrored, and keeps the way it last went
+///   when it stops or walks straight up or down.
 /// - **Working** (a job's work, or eating, drinking, washing), a figure rocks: one art pixel to one side, then the
 ///   other, a little faster than once a second.
 ///
@@ -25,8 +25,12 @@ public static class Motion
     public const double StepsPerTile = 2;
     /// <summary>Rocks a second while working (left and back to the right is one).</summary>
     public const double RocksPerSecond = 1.25;
-    /// <summary>Moves shorter than this (tiles) are not walking: no turn round for a pixel's drift.</summary>
-    public const double Still = 0.002;
+    /// <summary>A target closer than this across (tiles) turns nobody round: walking straight up or down, a figure
+    /// keeps the way it faced.</summary>
+    public const double Still = 0.05;
+    /// <summary>A move longer than this between two frames (tiles) is a jump, not a walk: a figure seen again after a
+    /// while, or a colony loaded. It adds nothing to the bob.</summary>
+    public const double Jump = 1;
 
     /// <summary>How far a figure that has walked `travelled` tiles is lifted (tiles): 0 or one art pixel.</summary>
     public static double Bob(double travelled)
@@ -36,8 +40,8 @@ public static class Motion
         return quarter % 2 == 1 ? Pixel : 0;
     }
 
-    /// <summary>Whether a figure that moved `dx` tiles across faces left: walking left, it does; walking right, it
-    /// doesn't; hardly moving, it keeps `wasLeft`.</summary>
+    /// <summary>Whether a figure heading `dx` tiles across (its target's x less its own) faces left: heading left, it
+    /// does; heading right, it doesn't; (almost) straight up or down, it keeps `wasLeft`.</summary>
     public static bool FacesLeft(double dx, bool wasLeft) =>
         dx < -Still ? true : dx > Still ? false : wasLeft;
 
