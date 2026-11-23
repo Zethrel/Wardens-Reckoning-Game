@@ -220,6 +220,8 @@ public partial class ColonyScreen : Node
     {
         session.Frame(delta);
         view!.Due = session.Speed == Speed.Paused ? 1 : session.Pacer.Due;
+        if (session.Speed != Speed.Paused)
+            view.Moving += delta;            // step A5: the working rock keeps time only while the game runs
         FitBuildPanel();
         FollowManage();                      // the management panels (step 26e, ColonyScreen.Manage.cs)
         ShowCommandBar();                    // the selection, the command counter, the bar's pennants (step 29a)

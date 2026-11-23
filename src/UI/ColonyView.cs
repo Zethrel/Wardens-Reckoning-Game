@@ -95,6 +95,10 @@ public partial class ColonyView : Node2D
     /// between where they stood and where they are.</summary>
     public double Due { get; set; } = 1;
 
+    /// <summary>Real seconds the game has been running, not paused (step A5): the working figures' rock keeps time
+    /// with it, so paused, they stand still.</summary>
+    public double Moving { get; set; }
+
     /// <summary>Notes where everyone stands, just before a tick (the session calls it).</summary>
     public void Remember()
     {
@@ -617,13 +621,32 @@ public partial class ColonyView : Node2D
     // lying on its side across their tile and greyed. Zoomed out (or without the figures), a circle with an outline,
     // grey while collapsed, at least 5 screen pixels across so they show. Drawn by depth among the trees (step 27b);
     // their rings and names come later, on top.
+    // Each figure's motion so far (step A5): where it was drawn last frame, how far it has walked, which way it faces.
+    readonly Dictionary<long, (Vector2 Last, double Travelled, bool Left)> motion = new();
+
     void DrawColonistBody(Worker w, Vector2 at, float radius, bool asFigure)
     {
         if (asFigure && figures != null)
         {
             string build = Appearance.StarterBuild(w.Id);
             if (w.Collapsed == null)
-                figures.Draw(this, build, StyleIArt.Starter, new Rect2(at.X - 0.5f, at.Y - 1.5f, 1, 1.5f));
+            {
+                // Motion in code (step A5, Motion.cs): a bob walking, mirrored walking left, a rock working.
+                var (last, travelled, left) = motion.TryGetValue(w.Id.Value, out var m) ? m : (at, 0.0, false);
+                var moved = at - last;
+                travelled += moved.Length();
+                left = Motion.FacesLeft(moved.X, left);
+                motion[w.Id.Value] = (at, travelled, left);
+                bool walking = moved.Length() > Motion.Still;
+                var work = colony().Work!;
+                bool working = !walking && (w.Job is TaskId t && work.JobOf(t)?.Step == Step.Working
+                                            || w.Personal is { Left: not null, Kind: not PersonalKind.Sleep });
+                float lift = walking ? (float)Motion.Bob(travelled) : 0;
+                float sway = working ? (float)Motion.Rock(Moving) : 0;
+                DrawSetTransform(at + new Vector2(sway, -lift), 0, new Vector2(left ? -1 : 1, 1));
+                figures.Draw(this, build, StyleIArt.Starter, new Rect2(-0.5f, -1.5f, 1, 1.5f));
+                DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+            }
             else
             {
                 // Turned a quarter to lie head to the left, its middle a quarter tile above the feet.
