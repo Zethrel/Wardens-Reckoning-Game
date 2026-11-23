@@ -516,6 +516,7 @@ public static class ColonySave
         var claimsNow = new HashSet<long>(stocks.Reservations.Select(r => r.Id.Value));
         var jobIds = new HashSet<long>();
         var jobWorkers = new Dictionary<long, long>();
+        var jobKinds = new Dictionary<long, JobKind>();      // for the check of "directed" (step 29b)
         foreach (var (node, i) in (work["jobs"] as JsonArray ?? throw new ColonySaveException("work.jobs is not a list")).Select((n, i) => (n, i)))
         {
             string at = "work.jobs[" + i + "]";
@@ -549,6 +550,7 @@ public static class ColonySave
                 throw new ColonySaveException(at + " is " + step + (worker == null ? " with no worker" : " but has a worker"));
             if (worker is ColonistId w)
                 jobWorkers[id] = w.Value;
+            jobKinds[id] = kind;
             int amount = (int)Id(o, "amount", at), left = (int)Id(o, "left", at);
             string good = Text(o, "good", at);
             if (kind is JobKind.Haul or JobKind.Boil && (!content.Goods.ContainsKey(good) || amount < 1))
@@ -798,10 +800,11 @@ public static class ColonySave
                     throw new ColonySaveException(at + " is doing job " + job + ", which is not theirs");
                 worker.Job = new TaskId(job);
             }
-            // Directed work (step 29b): only with a job, and not while stopped (a stopped colonist can't be sent).
+            // Directed work (step 29b): only with a job of a kind that can be given (building or a workshop's work), and
+            // not while stopped (a stopped colonist can't be sent).
             worker.Directed = Flag("directed");
-            if (worker.Directed && (worker.Job == null || worker.Stopped))
-                throw new ColonySaveException(at + ".directed: a colonist sent to a job has one, and is not stopped");
+            if (worker.Directed && (worker.Job is not TaskId given || worker.Stopped || !Work.Directable(jobKinds[given.Value])))
+                throw new ColonySaveException(at + ".directed: a colonist sent to a job has one they can be sent to, and is not stopped");
             colony.Work!.Put(worker);
         }
         var bedIds = new HashSet<long>();

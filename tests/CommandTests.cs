@@ -364,6 +364,13 @@ public class CommandTests
         other["job"] = null;
         other["directed"] = true;
         Assert.Throws<ColonySaveException>(() => ColonySave.Read(save.ToJsonString(), Real));
+        // A haul given by the player: the game never does that, so a save saying so is refused.
+        var hauling = ColonySave.Write(colony);
+        var haul = hauling["work"]!["jobs"]!.AsArray().Select(j => j!.AsObject()).First(j => (string)j["kind"]! == "Build");
+        haul["kind"] = "Haul";
+        haul["good"] = "timber";
+        haul["amount"] = 1;
+        Assert.Throws<ColonySaveException>(() => ColonySave.Read(hauling.ToJsonString(), Real));
     }
 
     [Fact]

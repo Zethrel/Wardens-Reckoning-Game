@@ -236,10 +236,11 @@ public sealed partial class Work
     /// <summary>
     /// The jobs on tile (x, y) a colonist could be sent to (step 29b): the building of a project covering it (a
     /// building under way, or a tree marked for felling) and the work of a workshop standing on it (an order being
-    /// made); those nobody is carrying goods for, oldest first. Hauls and boiling are not given this way.
+    /// made), oldest first; with `carried` false (the default), only those nobody is carrying goods for. Hauls and
+    /// boiling are not given this way (`Directable`).
     /// </summary>
-    public List<Job> JobsAt(int x, int y) =>
-        jobs.Values.Where(j => !InHand(j) && j.Kind switch
+    public List<Job> JobsAt(int x, int y, bool carried = false) =>
+        jobs.Values.Where(j => (carried || !InHand(j)) && j.Kind switch
         {
             JobKind.Build => Covers(projects[j.Site!.Value.Value], x, y),
             JobKind.Craft => Ground.TileOf(sites[j.Site!.Value.Value].X, sites[j.Site!.Value.Value].Y) == (x, y),
@@ -262,8 +263,10 @@ public sealed partial class Work
     {
         var w = workers[id.Value];
         var here = JobsAt(x, y);
+        // (Building and workshop jobs carry no goods today, only hauls and boiling do, so the second answer can't
+        // come yet: it is there so a job kind that carries goods later is refused with its reason, not moved to.)
         if (here.Count == 0)
-            return "Nothing to do there yet.";
+            return JobsAt(x, y, carried: true).Count > 0 ? "Someone is already carrying goods for that." : "Nothing to do there yet.";
         if (w.Collapsed != null)
             return w.Name + " has collapsed.";
         if (w.Stopped)
@@ -342,6 +345,10 @@ public sealed partial class Work
         EndOuting(w, interrupted: true);
         return true;
     }
+
+    /// <summary>The kinds of job the player can send someone to (step 29b): building (felling too) and a workshop's
+    /// work.</summary>
+    public static bool Directable(JobKind kind) => kind is JobKind.Build or JobKind.Craft;
 
     /// <summary>"hunger" → "hungry", for the player's words.</summary>
     public static string NeedWord(string need) => need switch

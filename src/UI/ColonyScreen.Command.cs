@@ -197,7 +197,8 @@ public partial class ColonyScreen
         var (x, y) = ((int)Math.Floor(point.X), (int)Math.Floor(point.Y));
         if (!Colony.Ground!.Inside(x, y))
             return;
-        if (chosen.Count == 1 && work.JobsAt(x, y).Count > 0)
+        // Work there at all, also work someone is carrying goods for: Direct says why it can't be given.
+        if (chosen.Count == 1 && work.JobsAt(x, y, carried: true).Count > 0)
         {
             var w = work.Worker(chosen[0]);
             said!.Text = work.Direct(w.Id, x, y) ?? w.Name + " is on it.";
