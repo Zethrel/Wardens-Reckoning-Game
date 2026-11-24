@@ -19,13 +19,15 @@ namespace WardensReckoning.UI;
 ///   Click a cell to switch it; "All colonists" switches a whole column, "All work" a whole row (anything not all
 ///   allowed becomes allowed; all allowed becomes forbidden). Changes apply at once, no confirmation (the maintainer).
 ///
+/// - **Squads** (Alt+Q, step 29c): ColonyScreen.Squads.cs.
+///
 /// One panel at a time, over the map's top left; the colony keeps running. Esc closes it. Every change goes through
 /// the colony's own commands (Work.SetSchedule, AddSchedule, EditSchedule, RemoveSchedule, Permit), which check it
 /// and take effect at the next tick; this file only shows and asks.
 /// </summary>
 public partial class ColonyScreen
 {
-    enum Manage { None, Schedules, Work }
+    enum Manage { None, Schedules, Work, Squads }
 
     Manage managing;
     PanelContainer? managePanel;
@@ -106,6 +108,8 @@ public partial class ColonyScreen
         panel.AddChild(column);
         if (managing == Manage.Schedules)
             BuildSchedules(column);
+        else if (managing == Manage.Squads)
+            BuildSquads(column);                       // step 29c, ColonyScreen.Squads.cs
         else
             BuildWork(column);
         hudLayer!.AddChild(panel);

@@ -72,7 +72,8 @@ public static class ColonySave
     // 25: command (step 29a, library Review 46): each colonist's "command" (null, or { since: a tick, to: [x, y] or
     // null }) and "left_command" (the need that ended it, or null).
     // 26: directed work (step 29b): each colonist's "directed" (true if their job was given by the player).
-    public const int Version = 26;
+    // 27: squads (step 29c): "squads" in "work", each { number, name, members: colonist numbers }.
+    public const int Version = 27;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -173,6 +174,11 @@ public static class ColonySave
             {
                 ["id"] = t.Id, ["name"] = t.Name,
                 ["hours"] = new JsonArray(t.Hours.Select(h => (JsonNode?)h.ToString().ToLowerInvariant()).ToArray()),
+            }).ToArray()),
+            ["squads"] = new JsonArray(work.Squads.Select(q => (JsonNode?)new JsonObject
+            {
+                ["number"] = q.Number, ["name"] = q.Name,
+                ["members"] = new JsonArray(q.Members.Select(m => (JsonNode?)m.Value).ToArray()),
             }).ToArray()),
             ["gatherings"] = new JsonArray(work.Gatherings.Select(g => (JsonNode?)new JsonObject
             {
@@ -806,6 +812,36 @@ public static class ColonySave
             if (worker.Directed && (worker.Job is not TaskId given || worker.Stopped || !Work.Directable(jobKinds[given.Value])))
                 throw new ColonySaveException(at + ".directed: a colonist sent to a job has one they can be sent to, and is not stopped");
             colony.Work!.Put(worker);
+        }
+        // Squads (step 29c), after the colonists: a number from 1 given once, a name as the game allows it (not empty,
+        // not too long, not another squad's in any case), and members who are colonists, each in one squad at most.
+        var inSquad = new HashSet<long>();
+        foreach (var (node, i) in (work["squads"] as JsonArray ?? throw new ColonySaveException("work.squads is not a list")).Select((n, i) => (n, i)))
+        {
+            string at = "work.squads[" + i + "]";
+            var o = Item(node, at);
+            long number = Id(o, "number", at);
+            if (number < 1 || number > int.MaxValue || colony.Work!.SquadOf((int)number) != null)
+                throw new ColonySaveException(at + ".number " + number + " is too big or given twice");
+            string name = Text(o, "name", at);
+            try
+            {
+                if (colony.Work.CheckSquadName(name, null) != name)
+                    throw new ArgumentException("spaces round it");
+            }
+            catch (ArgumentException e)
+            {
+                throw new ColonySaveException(at + ".name \"" + name + "\": " + e.Message);
+            }
+            var squad = new Squad((int)number, name);
+            foreach (var (m, k) in (o["members"] as JsonArray ?? throw new ColonySaveException(at + ".members is not a list")).Select((m, k) => (m, k)))
+            {
+                long member = m is JsonValue mv && mv.TryGetValue(out long v) ? v : throw new ColonySaveException(at + ".members[" + k + "] is not a number");
+                if (!workerIds.Contains(member) || !inSquad.Add(member))
+                    throw new ColonySaveException(at + ".members[" + k + "] " + member + " is no colonist, or already in a squad");
+                squad.members.Add(member);
+            }
+            colony.Work.PutSquad(squad);
         }
         var bedIds = new HashSet<long>();
         foreach (var (node, i) in (work["bedrolls"] as JsonArray ?? throw new ColonySaveException("work.bedrolls is not a list")).Select((n, i) => (n, i)))

@@ -175,6 +175,7 @@ public partial class ColonyScreen : Node
         Bar(row, "Waiting", "What waits, and why (J)", ShowWaiting);
         Bar(row, "Schedules", "Each colonist's schedule, and the templates (Alt+S)", () => ToggleManage(Manage.Schedules));
         Bar(row, "Work", "Which kinds of work each colonist may do (Alt+W)", () => ToggleManage(Manage.Work));
+        Bar(row, "Squads", "Group colonists, to command or select them together (Alt+Q)", () => ToggleManage(Manage.Squads));
         // Seeing through the trees (step 27b, B10): every crown faded while it is on; kept in the settings.
         var trees = Bar(row, "Trees", "See through the trees: every crown faded while this is on (or hold V for a moment)", () => { });
         trees.ToggleMode = true;
@@ -563,7 +564,7 @@ public partial class ColonyScreen : Node
         if (key.Echo)
             return;
         // The picked tile's commands by their keys (P, X, R).
-        if (view!.SelectedTile is var (tx, ty) && !listWaiting
+        if (!key.AltPressed && view!.SelectedTile is var (tx, ty) && !listWaiting
             && Inspect.Commands(Colony, tx, ty).FirstOrDefault(c => key.Keycode == (Key)c.Key) is Command command)
         {
             Do(command);
@@ -577,6 +578,9 @@ public partial class ColonyScreen : Node
                 break;
             case Key.W when key.AltPressed:
                 ToggleManage(Manage.Work);
+                break;
+            case Key.Q when key.AltPressed:
+                ToggleManage(Manage.Squads);
                 break;
             case Key.Escape when managing != Manage.None:
                 CloseManage();
