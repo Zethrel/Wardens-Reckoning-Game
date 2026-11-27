@@ -110,8 +110,9 @@ public partial class ColonyScreen
         };
         command.Pressed += () =>
         {
+            squadDeleteAsked = false;                  // another order: a Delete pressed once is forgotten
             var refused = work.CommandSquad(number2);
-            Status(refused.Count == 0 ? squad.Name + " is under command: right-click a tile to move them." : string.Join(" ", refused),
+            Status(refused.Count == 0 ? squad.Name + " is under command: Select them, then right-click a tile to move them." : string.Join(" ", refused),
                    refused.Count > 0);
             ShowCommandBar();
         };
@@ -123,6 +124,7 @@ public partial class ColonyScreen
         };
         release.Pressed += () =>
         {
+            squadDeleteAsked = false;
             work.ReleaseSquad(number2);
             Status(squad.Name + " released.");
             ShowCommandBar();
@@ -135,6 +137,7 @@ public partial class ColonyScreen
         };
         select.Pressed += () =>
         {
+            squadDeleteAsked = false;
             Choose(squad.Members);
             if (squad.Members.Count > 0)
                 PickWorker(squad.Members[0], true, keepChoice: true);
