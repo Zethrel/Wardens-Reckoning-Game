@@ -11,6 +11,7 @@ namespace WardensReckoning.Colony;
 ///   bob keeps time with the feet.
 /// - **Facing**: the art faces the viewer; a figure heading left is drawn mirrored, and keeps the way it last went
 ///   when it stops or walks straight up or down.
+/// - **Facing away** (step A6): heading more north than to a side, a figure shows its back, if it has one.
 /// - **Working** (a job's work, or eating, drinking, washing), a figure rocks: one art pixel to one side, then the
 ///   other, a little faster than once a second.
 ///
@@ -44,6 +45,18 @@ public static class Motion
     /// does; heading right, it doesn't; (almost) straight up or down, it keeps `wasLeft`.</summary>
     public static bool FacesLeft(double dx, bool wasLeft) =>
         dx < -Still ? true : dx > Still ? false : wasLeft;
+
+    /// <summary>
+    /// Whether a figure heading `dx` across and `dy` down (tiles, its target less its own place; up the screen is
+    /// north, a negative dy) shows its back (step A6): heading more north than to either side, it does; heading more
+    /// south, or more to a side, it doesn't (the side shows the front, mirrored); hardly moving, it keeps `wasAway`.
+    /// </summary>
+    public static bool FacesAway(double dx, double dy, bool wasAway)
+    {
+        if (Math.Abs(dx) < Still && Math.Abs(dy) < Still)
+            return wasAway;
+        return -dy > Math.Abs(dx);
+    }
 
     /// <summary>How far to the side a working figure is drawn (tiles) at `seconds` of real time: one art pixel left
     /// for half of each rock, one right for the other half.</summary>

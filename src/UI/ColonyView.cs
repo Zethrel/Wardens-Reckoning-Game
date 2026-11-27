@@ -623,7 +623,7 @@ public partial class ColonyView : Node2D
     // their rings and names come later, on top.
     // Each figure's motion so far (step A5): where it was drawn last frame, how far it has walked, which way it faces;
     // for the colony it was worked out for (a loaded colony starts afresh: its colonists may have the same numbers).
-    readonly Dictionary<long, (Vector2 Last, double Travelled, bool Left)> motion = new();
+    readonly Dictionary<long, (Vector2 Last, double Travelled, bool Left, bool Away)> motion = new();
     Colony.Colony? motionOf;
 
     /// <summary>Whether the game is paused (step A5): paused, figures hold their pose.</summary>
@@ -644,22 +644,25 @@ public partial class ColonyView : Node2D
                     motion.Clear();
                     motionOf = colony();
                 }
-                var (last, travelled, left) = motion.TryGetValue(w.Id.Value, out var m) ? m : (at, 0.0, false);
+                var (last, travelled, left, away) = motion.TryGetValue(w.Id.Value, out var m) ? m : (at, 0.0, false, false);
                 float step = (at - last).Length();
                 // Paused, the pose holds; a jump (seen again after a while, or put somewhere) is no walk.
                 if (!Paused && step <= Motion.Jump)
                     travelled += step;
                 bool walking = w.Heading != null;
-                if (w.Heading is var (hx, _, _))
+                if (w.Heading is var (hx, hy, _))
+                {
                     left = Motion.FacesLeft(hx - w.X, left);
-                motion[w.Id.Value] = (at, travelled, left);
+                    away = Motion.FacesAway(hx - w.X, hy - w.Y, away);     // step A6: the back, heading north
+                }
+                motion[w.Id.Value] = (at, travelled, left, away);
                 var work = colony().Work!;
                 bool working = !walking && (w.Job is TaskId t && work.JobOf(t)?.Step == Step.Working
                                             || w.Personal is { Left: not null, Kind: not PersonalKind.Sleep });
                 float lift = walking ? (float)Motion.Bob(travelled) : 0;
                 float sway = working ? (float)Motion.Rock(Moving) : 0;
                 DrawSetTransform(at + new Vector2(sway, -lift), 0, new Vector2(left ? -1 : 1, 1));
-                figures.Draw(this, build, StyleIArt.Starter, new Rect2(-0.5f, -1.5f, 1, 1.5f));
+                figures.Draw(this, build, StyleIArt.Starter, new Rect2(-0.5f, -1.5f, 1, 1.5f), back: away);
                 DrawSetTransform(Vector2.Zero, 0, Vector2.One);
             }
             else

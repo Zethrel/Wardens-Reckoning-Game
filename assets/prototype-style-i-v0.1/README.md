@@ -29,4 +29,14 @@ uses one test skin for everything.
 Only complete outfits are supported: a top, trousers and boots. A garment that
 uncovers more than these do needs skin drawn for the new opening.
 
+## The back view (step A6)
+
+`female/back_*.png` are the same five layers seen from behind, and `female/back_skin_shades.json` holds their skin
+positions (the head has none). They come from the Style I female back view trial, revision 3
+(`style_i_back_view_trial_rev3.zip`, sha256 75ea86f0…3621, in `clothes\style_i_back_view_trial\revision_3`,
+27 Nov 2026), copied as they came. The maintainer approved them for the game on 27 Nov 2026.
+
+They are drawn in the same order as the front. There is a back for the female's starter outfit only (wrap, rust
+trousers, boots, copper hair). A figure walking north in an outfit or build without a back keeps showing its front.
+
 **Status:** a trial, in the game but not adopted.

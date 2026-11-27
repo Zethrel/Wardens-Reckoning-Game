@@ -34,4 +34,16 @@ public class MotionTests
         Assert.Equal(-Motion.Pixel, Motion.Rock(3.1 * period));
         Assert.Equal(Motion.Pixel, Motion.Rock(-0.4 * period));           // the same either side of nought
     }
+
+    [Fact]
+    public void A_figure_heading_more_north_than_to_a_side_shows_its_back()
+    {
+        Assert.True(Motion.FacesAway(0, -3, false));                      // straight north
+        Assert.True(Motion.FacesAway(1, -2, false));                      // north, a little east
+        Assert.False(Motion.FacesAway(3, -2, true));                      // more east than north: the side (front)
+        Assert.False(Motion.FacesAway(0, 3, true));                       // south: the front
+        Assert.False(Motion.FacesAway(-2, 2, true));                      // a diagonal south-west: the front
+        Assert.True(Motion.FacesAway(0.01, -0.01, true));                 // hardly moving: as it was
+        Assert.False(Motion.FacesAway(0.01, -0.01, false));
+    }
 }

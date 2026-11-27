@@ -39,7 +39,8 @@ public sealed class StyleIArt
     /// <summary>What could not be loaded, for a "missing" line on screen.</summary>
     public List<string> Missing { get; } = new();
 
-    // "male/wrap_upper", and the skinned ones as "male/exposed_skin@0", "male/head_copper@1" and so on.
+    // "male/wrap_upper", and the skinned ones as "male/exposed_skin@0", "male/head_copper@1" and so on. The back view
+    // (step A6) is the same with "back_" in front of the layer: "female/back_wrap_upper", "female/back_exposed_skin@0".
     readonly Dictionary<string, Texture2D?> textures = new();
 
     /// <summary>Loads both builds; the skin and heads once in each of <paramref name="skins"/> (the first is used when
@@ -80,6 +81,37 @@ public sealed class StyleIArt
                     }
                 }
             }
+            LoadBack(build, at);
+        }
+    }
+
+    // The back view (step A6): optional, so a back not drawn yet is no "missing" line. A back whose skin positions
+    // can't be read is left out whole (drawn unrecoloured, it would show the wrong skin).
+    void LoadBack(string build, string at)
+    {
+        if (!Godot.FileAccess.FileExists(at + "back_skin_shades.json"))
+            return;
+        SkinShades shades;
+        try
+        {
+            shades = SkinShades.Read(Godot.FileAccess.GetFileAsString(at + "back_skin_shades.json"));
+        }
+        catch (Exception error) when (error is FormatException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            Missing.Add(build + "/back_skin_shades.json (" + error.Message + ")");
+            return;
+        }
+        foreach (var garment in Garments)
+            if (ResourceLoader.Exists(at + "back_" + garment + ".png"))
+                textures[build + "/back_" + garment] = GD.Load<Texture2D>(at + "back_" + garment + ".png");
+        foreach (var layer in new[] { "exposed_skin", "head_copper", "head_ash" })
+        {
+            if (ReadPixels(at + "back_" + layer + ".png") is not var (width, height, bytes)
+                || !shades.Pictures.TryGetValue("back_" + layer, out var positions))
+                continue;
+            for (int i = 0; i < Skins.Count; i++)
+                textures[build + "/back_" + layer + "@" + i] = ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false,
+                    Image.Format.Rgba8, Appearance.Shift(bytes, width, positions, shades.Source, Skins[i])));
         }
     }
 
@@ -108,20 +140,31 @@ public sealed class StyleIArt
     /// <summary>A build's skin ("exposed_skin") or head ("head_copper", "head_ash") in skin number `skin`, or null.</summary>
     public Texture2D? Skinned(string build, string layer, int skin) => textures.GetValueOrDefault(build + "/" + layer + "@" + skin);
 
-    /// <summary>The five pictures of a figure, in drawing order (any that are missing are null).</summary>
-    public Texture2D?[] Layers(string build, Outfit outfit, int skin = 0) => new[]
+    /// <summary>The five pictures of a figure, in drawing order (any that are missing are null); seen from behind if
+    /// `back` (step A6).</summary>
+    public Texture2D?[] Layers(string build, Outfit outfit, int skin = 0, bool back = false)
     {
-        Skinned(build, "exposed_skin", skin), Garment(build, outfit.Lower), Garment(build, outfit.Upper),
-        Garment(build, "boots"), Skinned(build, "head_" + outfit.Hair, skin),
-    };
+        string b = back ? "back_" : "";
+        return new[]
+        {
+            Skinned(build, b + "exposed_skin", skin), Garment(build, b + outfit.Lower), Garment(build, b + outfit.Upper),
+            Garment(build, b + "boots"), Skinned(build, b + "head_" + outfit.Hair, skin),
+        };
+    }
+
+    /// <summary>Whether a build has all five back pictures of an outfit (step A6).</summary>
+    public bool HasBack(string build, Outfit outfit, int skin = 0) => Layers(build, outfit, skin, back: true).All(t => t != null);
 
     /// <summary>
     /// Draws a figure on `canvas` into `rect` (1 × 1.5 tiles, its bottom edge on the feet), the layers in order, each
-    /// tinted by `modulate` (white: as drawn).
+    /// tinted by `modulate` (white: as drawn). With `back`, seen from behind, if the build has that outfit's back
+    /// (step A6); otherwise from the front.
     /// </summary>
-    public void Draw(CanvasItem canvas, string build, Outfit outfit, Rect2 rect, int skin = 0, Color? modulate = null)
+    public void Draw(CanvasItem canvas, string build, Outfit outfit, Rect2 rect, int skin = 0, Color? modulate = null,
+                     bool back = false)
     {
-        foreach (var texture in Layers(build, outfit, skin))
+        back = back && HasBack(build, outfit, skin);
+        foreach (var texture in Layers(build, outfit, skin, back))
             if (texture != null)
                 canvas.DrawTextureRect(texture, rect, false, modulate ?? Colors.White);
     }
