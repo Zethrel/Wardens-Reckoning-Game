@@ -19,6 +19,14 @@ planning):
   timber rack as `<container>_base` (the empty container), `_with_<contents>`
   and `_front` (the front piece), drawn in that order at the same place.
 
+**The ground patch removed (28-11-2026):** 94 of the 254 pictures had a pale
+grey-blue ground patch under the goods, a shadow drawn for a white
+background, which showed on the colony's grass. The art desk made it
+transparent (`_Temporary_Files_need_review/Assets/pile_ground_patch/`,
+revision 1 with revision 2 over it; the code desk's reviews there). Only
+pixels were made transparent: nothing recoloured or moved, and every canvas
+keeps its size. Grain, flour and the grey goods are unchanged.
+
 The RC's pictures came with a white outline; these are its `clean` look, with
 the outline peeled off. TEST v0.3 (empty containers and contents apart) is left
 out: the RC's layers replaced it.
