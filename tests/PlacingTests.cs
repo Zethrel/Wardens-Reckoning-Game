@@ -119,7 +119,7 @@ public class PlacingTests
         var other = work.PlaceStockpile(new Area(2, 30, 3, 3)).Pile!;
         var tiles = pile.Tiles.Select(t => t.Id).ToList();
         work.RemoveStockpile(pile.Number);
-        Assert.Contains(" (being emptied)", Inspect.Tile(colony, pile.Tiles[0].Area!.X, pile.Tiles[0].Area!.Y).Lines.Single(l => l.Label == "Store").Text);
+        Assert.Contains(" (being emptied", Inspect.Tile(colony, pile.Tiles[0].Area!.X, pile.Tiles[0].Area!.Y).Lines.Single(l => l.Label == "Store").Text);
         Assert.True(Until(colony, () => colony.Stocks.Pile(pile.Number) == null, 3 * 24 * 60), "the stockpile was never removed");
         // Everything it held is in the other one (some may have been eaten or drunk on the way).
         Assert.InRange(other.Goods.Values.Sum(), held - 40, held);

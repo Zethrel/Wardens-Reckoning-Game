@@ -22,6 +22,8 @@ namespace WardensReckoning.Profile;
 /// - **save**: the arbitration colony after one day, saved, written and loaded twenty times.
 /// - **interrupted**: the hauling colony, with everyone carrying stopped every quarter hour and set going again
 ///   five minutes later, and a haul cancelled every hour, two days.
+/// - **stockpiles** (step 30a, library Review 45): the hauling colony with a stockpile of 10 × 10 tiles, each tile a
+///   store of its own, and the carts (with 600 timber and 400 lumber more) emptied into it, two days.
 ///
 /// A tick is a game second (step 21a): on most of them only the walking is done, and on the whole minutes
 /// everything else. A second table (step 24b, library Review 41) shows each scenario at ×5: how much of the speed is
@@ -62,7 +64,7 @@ public static class Program
             else
                 names.Add(args[i]);
         }
-        var all = new[] { "idle", "hauling", "arbitration", "save", "interrupted" };
+        var all = new[] { "idle", "hauling", "arbitration", "save", "interrupted", "stockpiles" };
         if (names.Count == 0)
             names.AddRange(all);
         if (names.FirstOrDefault(n => !all.Contains(n)) is string unknown)
@@ -179,6 +181,18 @@ public static class Program
         }
         if (name == "hauling")
             return (colony, null, 2);
+        if (name == "stockpiles")
+        {
+            Give(colony, carts, "timber", 600);
+            Give(colony, carts, "lumber", 400);
+            // The 10 × 10 block of open ground nearest the carts that is clear of them (the first row by row on a tie).
+            var spot = Enumerable.Range(-120, 241).SelectMany(dy => Enumerable.Range(-120, 241).Select(dx => (X: cx + dx, Y: cy + dy)))
+                .Where(p => Math.Max(Math.Abs(p.X + 5 - cx), Math.Abs(p.Y + 5 - cy)) >= 9 && work.CheckStockpile(new Area(p.X, p.Y, 10, 10)).Ok)
+                .OrderBy(p => Math.Abs(p.X + 5 - cx) + Math.Abs(p.Y + 5 - cy)).First();
+            work.PlaceStockpile(new Area(spot.X, spot.Y, 10, 10));
+            carts.Emptying = true;
+            return (colony, null, 2);
+        }
         // interrupted
         var stopped = new List<ColonistId>();
         void Interrupt(Colony.Colony c)
@@ -206,7 +220,7 @@ public static class Program
     }
 
     // Which scenarios are a colony's everyday, and which a stress test (Review 41's two thresholds for the slowest tick).
-    static string KindOf(string name) => name is "idle" or "hauling" ? "everyday" : "stress";
+    static string KindOf(string name) => name is "idle" or "hauling" or "stockpiles" ? "everyday" : "stress";
 
     /// <summary>
     /// How the timed ticks would keep up at `speed` (step 24b, library Review 41): the pacer asks for ticks frame by

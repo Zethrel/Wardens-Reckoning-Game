@@ -87,6 +87,20 @@ public class SanitationTests
         colony.Stocks.Make(colony.Ids.Next<OperationId>(), colony.Now.Tick, new[] { claim.Id }, inventory.Id, new Dictionary<string, int>());
     }
 
+    // A water barrel set up beside the carts, empty (step 30a: boiled water goes only to barrels and basins).
+    internal static Inventory Barrel(Colony.Colony colony)
+    {
+        var carts = colony.Stocks.Inventories.Single(i => i.Name == "The founders' carts");
+        var (cx, cy) = Ground.TileOf(carts.X, carts.Y);
+        var ground = colony.Ground!;
+        for (int r = 2; ; r++)
+            for (int y = cy - r; y <= cy + r; y++)
+                for (int x = cx - r; x <= cx + r; x++)
+                    if (ground.Open(x, y) && ground.PieceAt(x, y) == null
+                        && colony.Stocks.Inventories.All(i => Ground.TileOf(i.X, i.Y) != (x, y)))
+                        return colony.Work!.SetUp("water_barrel", x, y, "The boiled-water barrel")!;
+    }
+
     // A colony by a brook that fouled this morning, at nine (everyone awake, breakfast over): the colony, its carts
     // and the brook.
     static (Colony.Colony Colony, Inventory Carts, Inventory Brook) Fouled(Content content)
@@ -322,6 +336,7 @@ public class SanitationTests
     {
         var (colony, carts, brook) = Fouled(Tweaked());
         var work = colony.Work!;
+        Barrel(colony);
         work.SetMark(brook.Id, WaterMark.BoilFirst);
         int timber = Total(colony, "timber");
         int cleanBefore = Total(colony, "water");
@@ -361,6 +376,7 @@ public class SanitationTests
     {
         var (colony, carts, brook) = Fouled(Tweaked());
         var work = colony.Work!;
+        var barrel = Barrel(colony);
         Empty(colony, carts, "timber");
         work.SetMark(brook.Id, WaterMark.BoilFirst);
         colony.RunMinutes(1);
@@ -372,11 +388,11 @@ public class SanitationTests
         Assert.Equal(work.WhyNotBoiled(brook.Id), lines.Single(l => l.Label == "Boiling").Text);
         // Timber again, but every store that takes water marked: nowhere to put it.
         colony.Stocks.Arrive(colony.Ids.Next<OperationId>(), colony.Now.Tick, carts.Id, "timber", 5);
-        work.SetMark(carts.Id, WaterMark.DoNotDrink);
+        work.SetMark(barrel.Id, WaterMark.DoNotDrink);
         colony.RunMinutes(1);
         Assert.Equal("waiting for somewhere to put boiled water: no unmarked store with room takes water", work.WhyNotBoiled(brook.Id));
         // Unmarked: it boils, and the reason is gone.
-        work.SetMark(carts.Id, WaterMark.None);
+        work.SetMark(barrel.Id, WaterMark.None);
         colony.RunMinutes(1);
         Assert.Null(work.WhyNotBoiled(brook.Id));
         Assert.DoesNotContain(Inspect.Tile(colony, x, y).Lines, l => l.Label == "Boiling");
@@ -410,6 +426,7 @@ public class SanitationTests
     {
         var (colony, _, brook) = Fouled(Tweaked());
         var work = colony.Work!;
+        Barrel(colony);
         work.SetMark(brook.Id, WaterMark.BoilFirst);
         colony.RunMinutes(1);
         var job = work.Jobs.Single(j => j.Kind == JobKind.Boil);
@@ -565,6 +582,7 @@ public class SanitationTests
         {
             var (colony, carts, brook) = Fouled(Tweaked(illness: 1, onset: 0, ill: 48));
             var work = colony.Work!;
+            Barrel(colony);
             foreach (var w in work.Workers.Skip(1))
                 work.Stop(w.Id);
             var ada = work.Workers.First();
@@ -594,6 +612,7 @@ public class SanitationTests
     {
         var (colony, carts, brook) = Fouled(Tweaked(illness: 1));
         var work = colony.Work!;
+        Barrel(colony);
         work.SetMark(carts.Id, WaterMark.DoNotDrink);
         var ada = work.Workers.First();
         ada.Needs["thirst"].Level = 70;
@@ -625,6 +644,7 @@ public class SanitationTests
         {
             var (colony, _, brook) = Fouled(Tweaked(illness: 1));
             var work = colony.Work!;
+            Barrel(colony);
             work.SetMark(brook.Id, WaterMark.BoilFirst);
             work.Expose(work.Workers.First());
             colony.RunMinutes(1);                                       // a boiling job is made

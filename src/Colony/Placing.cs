@@ -134,13 +134,20 @@ public sealed partial class Work
     {
         foreach (var pile in Stocks.Piles.Where(p => p.Emptying).ToList())
             Clear(pile);
+        // And loads put down loose (step 30a fix), once carried on.
+        foreach (var loose in Stocks.Inventories.Where(i => i.Loose && Unused(i)).ToList())
+            Stocks.Close(loose.Id);
     }
+
+    // Empty, nothing claimed in it, and no job to or from it.
+    bool Unused(Inventory store) =>
+        store.Goods.Count == 0 && Stocks.Reservations.All(r => r.Inventory != store.Id)
+        && jobs.Values.All(j => j.From != store.Id && j.To != store.Id);
 
     void Clear(Stockpile pile)
     {
         foreach (var tile in pile.Tiles.ToList())
-            if (tile.Goods.Count == 0 && Stocks.Reservations.All(r => r.Inventory != tile.Id)
-                && jobs.Values.All(j => j.From != tile.Id && j.To != tile.Id))
+            if (Unused(tile))
                 Stocks.Close(tile.Id);
         if (pile.Tiles.Count == 0)
             Stocks.RemovePile(pile.Number);

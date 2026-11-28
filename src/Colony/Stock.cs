@@ -67,6 +67,10 @@ public sealed class Inventory(InventoryId id, string name, Holder holder, double
         }
     }
 
+    /// <summary>A load put down where it was (step 30a fix): carried goods whose haul was cancelled, with no store
+    /// that has room for all of them. It is emptied like the carts (Emptying), and gone once empty.</summary>
+    public bool Loose { get; set; }
+
     /// <summary>For a stockpile tile (step 30a): its tile, one by one, or null for a store at a point.</summary>
     public Area? Area { get; internal set; }
 

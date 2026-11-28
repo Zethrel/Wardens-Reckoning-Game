@@ -75,7 +75,8 @@ public static class ColonySave
     // 27: squads (step 29c): "squads" in "work", each { number, name, members: colonist numbers }.
     // 28: stockpiles that count (step 30a, library Review 45): "stockpiles", each { number, name, area, accepts,
     // emptying }; each of its tiles an inventory of its own, with "pile": the stockpile's number and its tile as
-    // "area"; a stockpile's own "accepts" and "emptying" are its tiles'.
+    // "area"; a stockpile's own "accepts" and "emptying" are its tiles'. An inventory's "loose": a load put down
+    // where it was (a store being emptied). A tile holds one good, no liquid, and no more than fits.
     public const int Version = 28;
 
     /// <summary>The colony as JSON.</summary>
@@ -112,6 +113,7 @@ public static class ColonySave
             ["accepts"] = new JsonArray((i.Pile == null ? i.Accepts : new SortedSet<string>()).Select(g => (JsonNode?)g).ToArray()),
             ["emptying"] = i.Pile == null && i.Emptying,
             ["pile"] = i.Pile?.Number,
+            ["loose"] = i.Loose,
             ["source_only"] = i.SourceOnly,
             ["capacity"] = i.Capacity,
             ["wash_place"] = i.WashPlace,
@@ -1186,6 +1188,10 @@ public static class ColonySave
             }
             // A stockpile's tile (step 30a): one tile of its stockpile, with no list or emptying of its own, named
             // after it; a tile of no stockpile is not one.
+            inventory.Loose = o["loose"] is JsonValue lv && lv.TryGetValue(out bool loose)
+                ? loose : throw new ColonySaveException(at + ".loose is not true or false");
+            if (inventory.Loose && (holder != Holder.Store || !inventory.Emptying || o["pile"] is not null))
+                throw new ColonySaveException(at + " is loose, so it is a store being emptied, and no stockpile's tile");
             if (o["pile"] is not null)
             {
                 long number = Number(o["pile"], at + ".pile");
@@ -1197,6 +1203,13 @@ public static class ColonySave
                     || inventory.Capacity != null || inventory.SourceOnly || inventory.WashPlace)
                     throw new ColonySaveException(at + " is not a tile of " + pile.Name + " (its own one tile, named after it, with nothing of its own)");
                 Stocks.JoinPile(inventory, pile);
+                // What a tile holds (step 30a): one good, not a liquid, no more than fits.
+                if (inventory.Goods.Count > 1)
+                    throw new ColonySaveException(at + " holds " + inventory.Goods.Count + " goods; a stockpile tile holds one");
+                if (content != null && inventory.Goods.FirstOrDefault() is { Key: not null } liquid && content.Goods[liquid.Key].Liquid)
+                    throw new ColonySaveException(at + " holds " + liquid.Key + "; a stockpile tile never holds a liquid");
+                if (content != null && inventory.Goods.FirstOrDefault() is { Key: not null } held && held.Value > content.TileHolds(held.Key))
+                    throw new ColonySaveException(at + " holds " + held.Value + " " + held.Key + "; a stockpile tile holds at most " + content.TileHolds(held.Key));
             }
             else if (inventory.Area != null)
                 throw new ColonySaveException(at + ".area: only a stockpile's tile has one");

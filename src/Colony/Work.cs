@@ -435,8 +435,10 @@ public sealed partial class Work
         if (job.Kind == JobKind.Haul && job.Step is Step.Carrying or Step.Unloading)
         {
             var worker = workers[job.Worker!.Value.Value];
-            job.To = NearestStore(job.Good, worker.X, worker.Y, except: job.To)?.Id
-                     ?? NearestStore(job.Good, worker.X, worker.Y)!.Id;
+            // Only where all of the load fits (step 30a fix: a stockpile tile has only so much room); with nowhere,
+            // they put it down where they stand, to be carried on later.
+            job.To = NearestStore(job.Good, worker.X, worker.Y, except: job.To, need: job.Amount)?.Id
+                     ?? PutDown(job.Good, worker.X, worker.Y).Id;
             job.Step = Step.Carrying;
             worker.ActionDue = null;                        // an unloading cut short: its deadline goes with it
             Urge(worker);                                   // they set off for the new store at once
@@ -988,9 +990,10 @@ public sealed partial class Work
     /// place to choose (step 30a): its tile for the good (StockpileTile), so the walks measured are one a
     /// stockpile, not one a tile.
     /// </summary>
-    Inventory? NearestStore(string good, double x, double y, InventoryId? except = null) =>
-        Nearest(Stocks.Inventories.Where(i => i.Pile == null && i.Takes(good) && i.Id != except && RoomIn(i, good) > 0)
-                      .Concat(Stocks.Piles.Select(p => StockpileTile(p, good, x, y, except)).OfType<Inventory>()), x, y);
+    /// `need`: the units it must have room for (a load already in someone's arms: all of it, step 30a fix).
+    Inventory? NearestStore(string good, double x, double y, InventoryId? except = null, int need = 1) =>
+        Nearest(Stocks.Inventories.Where(i => i.Pile == null && i.Takes(good) && i.Id != except && RoomIn(i, good) >= need)
+                      .Concat(Stocks.Piles.Select(p => StockpileTile(p, good, x, y, except, need)).OfType<Inventory>()), x, y);
 
     /// <summary>
     /// The tile of stockpile `pile` that `good` coming from (x, y) would go to, or null if none has room: one that
@@ -998,11 +1001,11 @@ public sealed partial class Work
     /// those, the nearest to (x, y) in a straight line (the tiles of a stockpile are all open ground, side by side),
     /// the first row by row on a tie.
     /// </summary>
-    Inventory? StockpileTile(Stockpile pile, string good, double x, double y, InventoryId? except = null)
+    Inventory? StockpileTile(Stockpile pile, string good, double x, double y, InventoryId? except = null, int need = 1)
     {
         if (pile.Emptying)
             return null;
-        var open = pile.Tiles.Where(t => t.Id != except && t.Takes(good) && RoomIn(t, good) > 0).ToList();
+        var open = pile.Tiles.Where(t => t.Id != except && t.Takes(good) && RoomIn(t, good) >= need).ToList();
         var started = open.Where(t => t.Count(good) > 0 || Coming(t.Id).Any()).ToList();
         return (started.Count > 0 ? started : open)
             .OrderBy(t => (t.X - x) * (t.X - x) + (t.Y - y) * (t.Y - y)).ThenBy(t => t.Id.Value).FirstOrDefault();
@@ -1027,6 +1030,39 @@ public sealed partial class Work
         while (Stocks.Pile(number) != null)
             number++;
         return Stocks.OpenPile(number, name, area);
+    }
+
+    /// <summary>A loose pile on the tile at (x, y), for a load put down there (step 30a fix): a store being emptied,
+    /// so its goods are carried on when there is room, and closed once empty (ClearStockpiles).</summary>
+    Inventory PutDown(string good, double x, double y)
+    {
+        var (cx, cy) = Ground.Centre(Ground.TileOf(x, y).X, Ground.TileOf(x, y).Y);
+        var loose = Stocks.Open("Loose " + content.Goods[good].Name.ToLowerInvariant(), Holder.Store, cx, cy);
+        loose.Loose = true;
+        loose.Emptying = true;
+        return loose;
+    }
+
+    /// <summary>
+    /// Why a store being emptied still holds goods (step 30a fix), for the player: a good no store has room for, or
+    /// that waits until nobody has other work; null if its goods are on their way out, or it is empty.
+    /// </summary>
+    public string? WhyStays(Inventory store)
+    {
+        if (!store.Emptying)
+            return null;
+        foreach (var (good, _) in store.Goods)
+        {
+            if (Stocks.Free(store.Id, good) == 0)
+                continue;
+            string name = content.Goods[good].Name.ToLowerInvariant();
+            if (NearestStore(good, store.X, store.Y) == null)
+                return content.Goods[good].Liquid ? "no water barrel with room for the " + name
+                                                  : "no store with room for " + name + ": lay a stockpile, or make room in one";
+            if (jobs.Values.Any(j => j.Step == Step.Open))
+                return "carried away when nobody has other work waiting";
+        }
+        return null;
     }
 
     /// <summary>

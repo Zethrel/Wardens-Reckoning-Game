@@ -155,25 +155,27 @@ public sealed partial class Work
     /// Units more of `good` that may be brought to an inventory, counting what is in it and what is on its way
     /// (carried, fetched or boiled for it), so two deliveries never overfill it:
     /// - a water barrel or a wash basin: its capacity in units, less all it holds and all that is coming;
-    /// - a stockpile tile (step 30a, library Review 45): none of a liquid; none if it holds, or has coming, another
-    ///   good (one good a tile); else as many whole units as fit in its litres, less those there and coming;
-    /// - any other store (the carts, a water source): no limit.
+    /// - no other store takes a liquid (step 30a, library Review 45: water is kept only in barrels and basins);
+    /// - a stockpile tile: none if it holds, or has coming, another good (one good a tile); else as many whole units
+    ///   as fit in its litres, less those there and coming;
+    /// - any other store (the carts): no limit.
     /// </summary>
     public int RoomIn(Inventory inventory, string good)
     {
         var coming = Coming(inventory.Id).ToList();
         if (inventory.Capacity is int capacity)
             return Math.Max(0, capacity - inventory.Goods.Values.Sum() - coming.Sum(j => j.Amount));
+        if (content.Goods[good].Liquid)
+            return 0;
         if (inventory.Pile == null)
             return int.MaxValue;
-        if (content.Goods[good].Liquid || inventory.Goods.Keys.Any(g => g != good) || coming.Any(j => j.Good != good))
+        if (inventory.Goods.Keys.Any(g => g != good) || coming.Any(j => j.Good != good))
             return 0;
         return Math.Max(0, TileHolds(good) - inventory.Count(good) - coming.Sum(j => j.Amount));
     }
 
-    /// <summary>Units of `good` one stockpile tile holds: as many whole units as fit in its litres (1,000 L: 66
-    /// timber, 250 lumber).</summary>
-    public int TileHolds(string good) => (int)Math.Floor(content.StockpileTileLitres / content.Goods[good].VolumeL + 1e-9);
+    /// <summary>Units of `good` one stockpile tile holds (content.TileHolds): 66 timber, 250 lumber.</summary>
+    public int TileHolds(string good) => content.TileHolds(good);
 
     /// <summary>Units of each good on their way to an inventory (carried, or boiled for it).</summary>
     public IReadOnlyDictionary<string, int> OnTheWay(InventoryId to) =>

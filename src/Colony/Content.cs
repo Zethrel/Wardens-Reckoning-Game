@@ -357,6 +357,11 @@ public sealed class Content
     /// <summary>What one open stockpile tile holds, in litres (step 30a, library Review 45: 1,000 L;
     /// construction.json "stockpiles"). A tile holds one good at a time: as many whole units as fit.</summary>
     public double StockpileTileLitres { get; private init; }
+
+    /// <summary>Units of `good` one stockpile tile holds: as many whole units as fit in its litres (1,000 L: 66
+    /// timber, 250 lumber); none of a liquid.</summary>
+    public int TileHolds(string good) =>
+        Goods[good].Liquid ? 0 : (int)Math.Floor(StockpileTileLitres / Goods[good].VolumeL + 1e-9);
     /// <summary>
     /// A fingerprint of all the content (step 16): the SHA-256 of every file's JSON in a fixed form (spacing and
     /// line endings do not count, so a file checked out with Windows line endings has the same fingerprint). A save

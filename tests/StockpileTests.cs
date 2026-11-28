@@ -122,4 +122,98 @@ public class StockpileTests
         var refused = Assert.Throws<ColonySaveException>(() => ColonySave.Opening(save.ToJsonString(), Real, acceptChanged: true));
         Assert.Contains("is not a tile of Yard", refused.Message);
     }
+
+    // ---- The review desk's findings (step 30a fix) --------------------------------------------------------------
+
+    static bool Until(ColonyState colony, Func<bool> done, int minutes)
+    {
+        for (int i = 0; i < minutes; i++)
+        {
+            if (done())
+                return true;
+            colony.RunMinutes(1);
+        }
+        return done();
+    }
+
+    [Fact]
+    public void A_cancelled_load_goes_only_where_all_of_it_fits_else_it_is_put_down_loose_and_carried_on_later()
+    {
+        var (colony, carts) = Founding.Found(7, Arrival, Real, 24, 24);
+        var work = colony.Work!;
+        var far = work.AddStockpile("Far", 40, 40, 1, 1);
+        var near = work.AddStockpile("Near", 20, 26, 1, 1);
+        near.Accepts.Add("lumber");                                     // at first only Far takes timber
+        foreach (var good in carts.Goods.Keys.Where(g => g != "timber").ToList())
+        {
+            var claim = colony.Stocks.Reserve(carts.Id, good, carts.Count(good), "test").Reservation!;
+            colony.Stocks.Make(colony.Ids.Next<OperationId>(), colony.Now.Tick, new[] { claim.Id }, carts.Id, new Dictionary<string, int>());
+        }
+        carts.Emptying = true;
+        Job? Carried() => work.Jobs.FirstOrDefault(j => j.Kind == JobKind.Haul && j.Step == Step.Carrying && far.Has(j.To));
+        Assert.True(Until(colony, () => Carried() != null, 6 * 60), "nobody ever carried timber to Far");
+        var job = Carried()!;
+        Assert.Equal(2, job.Amount);                                    // two logs: 20 kg of the 25 carried
+        // Near now takes timber, but has room for one log only.
+        near.Accepts.Clear();
+        Arrive(colony, near.Tiles[0], "timber", work.TileHolds("timber") - 1);
+        Assert.Equal(1, work.RoomIn(near.Tiles[0], "timber"));
+        work.Cancel(job.Id);
+        var loose = colony.Stocks[job.To];
+        Assert.True(loose.Loose && loose.Emptying);
+        Assert.Equal("Loose timber", loose.Name);
+        Assert.Equal(work.TileHolds("timber") - 1, near.Tiles[0].Count("timber"));
+        // Put down, then carried on to Far when there is room there, and the loose pile is gone.
+        Assert.True(Until(colony, () => colony.Stocks.Inventories.All(i => i.Id != loose.Id), 12 * 60), "the loose pile was never carried on");
+        Assert.Contains(loose.Id, colony.Stocks.Closed);
+        Assert.True(near.Tiles[0].Count("timber") <= work.TileHolds("timber"));
+        Assert.Equal(colony.Stocks.Accounted("timber"), colony.Stocks.Total("timber"));
+    }
+
+    [Fact]
+    public void Water_goes_only_to_barrels_and_basins_never_to_the_carts()
+    {
+        var (colony, carts) = Founding.Found(7, Arrival, Real, 24, 24);
+        var work = colony.Work!;
+        Assert.Equal(0, work.RoomIn(carts, "water"));
+        Assert.Equal(0, work.RoomIn(carts, "foul_water"));
+        Assert.Equal(int.MaxValue, work.RoomIn(carts, "timber"));
+        var barrel = TestContent.FoundersWater(colony);
+        Assert.Equal(40 - work.OnTheWay(barrel.Id).GetValueOrDefault("water"), work.RoomIn(barrel, "water"));   // 100 L, 60 in it
+    }
+
+    [Fact]
+    public void A_removed_stockpile_says_why_its_goods_stay()
+    {
+        var (colony, carts) = Founding.Found(7, Arrival, Real, 24, 24);
+        var work = colony.Work!;
+        carts.Emptying = true;                                          // the carts take nothing either
+        var pile = work.AddStockpile("Yard", 10, 24, 1, 1);
+        Arrive(colony, pile.Tiles[0], "timber", 10);
+        work.RemoveStockpile(pile.Number);
+        colony.RunMinutes(1);
+        Assert.Contains("(being emptied: no store with room for timber: lay a stockpile, or make room in one)",
+                        Inspect.Tile(colony, 10, 24).Lines.Single(l => l.Label == "Store").Text);
+        // Another stockpile, with room for the carts' goods too: carried there, and the first is gone.
+        var shed = work.AddStockpile("Shed", 14, 24, 3, 3);
+        Assert.True(Until(colony, () => colony.Stocks.Pile(pile.Number) == null, 24 * 60), "the removed stockpile stayed");
+        Assert.Equal(60, shed.Count("timber"));                         // its 10, and the carts' 50
+    }
+
+    [Fact]
+    public void A_save_refuses_a_tile_holding_two_goods_water_or_more_than_fits()
+    {
+        var (colony, _) = Founding.Found(7, Arrival, Real, 24, 24);
+        colony.Work!.AddStockpile("Yard", 10, 24, 1, 1);
+        string text = ColonySave.Text(colony);
+        string Refused(JsonObject goods)
+        {
+            var save = JsonNode.Parse(text)!.AsObject();
+            save["inventories"]!.AsArray().First(i => i!["pile"] != null)!["goods"] = goods;
+            return Assert.Throws<ColonySaveException>(() => ColonySave.Opening(save.ToJsonString(), Real, acceptChanged: true)).Message;
+        }
+        Assert.Contains("holds 2 goods; a stockpile tile holds one", Refused(new JsonObject { ["timber"] = 1, ["wheat"] = 1 }));
+        Assert.Contains("holds water; a stockpile tile never holds a liquid", Refused(new JsonObject { ["water"] = 5 }));
+        Assert.Contains("holds 67 timber; a stockpile tile holds at most 66", Refused(new JsonObject { ["timber"] = 67 }));
+    }
 }

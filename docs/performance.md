@@ -734,3 +734,23 @@ against 1.5 to 1.7 s before. Path-finding is still the largest cost (about
 6.5 s of the scenario's two days) but no longer blocks the intended
 experience; at ×60 a large plan can make a frame or a few late now and
 then.
+
+## Step 30a: stockpiles that count (cloud, 28 November 2026)
+
+The review desk asked whether one store per stockpile tile is too slow: every
+tile looks through all the jobs for what is on its way to it. The new
+`stockpiles` scenario measures it: the hauling colony with a 10 × 10
+stockpile, and the carts (with 600 timber and 400 lumber more) emptied into it,
+two days. Release build, the cloud's 2 logical processors:
+
+| Scenario | Code | Mean tick ms | Slowest tick ms | Sustained speed | Share of a core |
+|---|---|---|---|---|---|
+| hauling | before 30a (2cce62a) | 0.0290 | 43.3 | 100.0% | 0.35% |
+| hauling | 30a | 0.0253 | 50.7 | 100.0% | 0.30% |
+| stockpiles | 30a | 0.0178 | 17.0 | 100.0% | 0.21% |
+
+The 10 × 10 stockpile is within every threshold. **Hauling's slowest tick is
+over the everyday threshold (33 ms) in this cloud container, before 30a as
+after it**, so it is not caused by the stockpiles. Earlier measurements on
+other machines gave 8 to 18 ms. Whether it holds on the maintainer's PC is
+not measured yet.

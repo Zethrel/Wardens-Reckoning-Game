@@ -400,7 +400,10 @@ public partial class ColonyView : Node2D
             foreach (var tile in pile.Tiles.Where(t => t.Goods.Count > 0))
                 DrawPile(tile, new Vector2((float)tile.X, (float)tile.Y));
         }
-        foreach (var inventory in c.Stocks.Inventories.Where(i => i.Holder == Holder.Store && i.Capacity == null && i.Pile == null))
+        // A load put down loose (step 30a fix): a stand-in pile where it lies.
+        foreach (var loose in c.Stocks.Inventories.Where(i => i.Loose && i.Goods.Count > 0))
+            DrawPile(loose, new Vector2((float)loose.X, (float)loose.Y));
+        foreach (var inventory in c.Stocks.Inventories.Where(i => i.Holder == Holder.Store && i.Capacity == null && i.Pile == null && !i.Loose))
         {
             var middle = new Vector2((float)inventory.X, (float)inventory.Y);
             if (springs.Contains(inventory.Id))

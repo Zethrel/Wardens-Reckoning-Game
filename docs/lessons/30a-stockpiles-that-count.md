@@ -101,6 +101,28 @@ stockpile's number. A tile outside its block, or a stockpile missing tiles
 (only one being emptied may lose them), is refused. Older saves are refused,
 as always before release 1.0.
 
+## After the review
+
+The review desk found three ways the rules could still break. You chose the
+fixes on 28 November 2026:
+
+- **A cancelled load in someone's arms** used to go to the nearest store with
+  *any* room. Now it goes only where *all* of it fits (`NearestStore(...,
+  need: job.Amount)`). If nowhere fits, the colonist puts it down where they
+  stand (`PutDown`). That makes a store with `Loose` and `Emptying` set, drawn
+  as a small pile, which is carried on as soon as there is room somewhere and
+  closed once it is empty.
+- **Water** now goes only to barrels and basins. `RoomIn` returns 0 for a
+  liquid in any store without a `Capacity`, so the carts refuse it too.
+- **A save** is refused if a tile holds two goods, a liquid, or more than
+  fits (`Content.TileHolds`).
+
+The inspector also says why a removed stockpile still holds goods: "no store
+with room for timber", or "carried away when nobody has other work waiting".
+
+The profiler has a new scenario, `stockpiles`: a 10 × 10 stockpile with the
+carts emptied into it for two game days.
+
 ## Exercise
 
 1. In `content/construction.json`, change `"tile_litres"` from 1000 to 500.
@@ -109,5 +131,7 @@ as always before release 1.0.
 2. In `content/founding.json`, change the water in `"supplies"` from 60 to
    120. What does the game say when it starts? Then add a second
    `"water_barrel"` to `"pieces"`. Does it start now?
+3. In `Work.Cancel`, change `need: job.Amount` to `need: 1`. Which test fails,
+   and what would happen in the game?
 
 Run `dotnet test` after each change.

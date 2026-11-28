@@ -368,8 +368,9 @@ public static class Inspect
             bool spring = work?.Springs.Contains(inventory.Id) == true;
             string holds = inventory.Capacity is int capacity ? " (of " + capacity + ")"
                          : inventory.Pile != null && work != null ? TileFill(colony, work, inventory) : "";
+            string? stays = work?.WhyStays(inventory);
             lines.Add(new Line(spring ? "Water" : "Store", inventory.Name + ": " + Goods(colony, inventory.Goods, trace) + holds
-                                                         + (inventory.Emptying ? " (being emptied)" : "")));
+                                                         + (inventory.Emptying ? " (being emptied" + (stays != null ? ": " + stays : "") + ")" : "")));
             if (spring)
                 lines.Add(new Line("Source", Source(colony, work!, inventory.Id)));
             if (inventory.Mark != WaterMark.None)

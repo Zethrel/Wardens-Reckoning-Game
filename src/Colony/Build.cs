@@ -346,7 +346,7 @@ public sealed partial class Work
                     (project.Blocked, project.NextStep) = ("no store takes " + Lower(good) + (project.Felling ? "" : " back"), "Let a store take " + Lower(good) + ".");
                     continue;
                 }
-                NewHaul(project.Stock, store.Id, good, Math.Min(free, CarryUnits(good)),
+                NewHaul(project.Stock, store.Id, good, Math.Min(Math.Min(free, CarryUnits(good)), RoomIn(store, good)),
                         project.Felling ? "carry felled " + Lower(good) + " to a store" : "take " + Lower(good) + " back to a store");
             }
             if (Stocks[project.Stock].Goods.Count == 0 && !jobs.Values.Any(j => j.From == project.Stock || j.To == project.Stock))
