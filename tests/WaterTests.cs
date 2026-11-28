@@ -131,7 +131,7 @@ public class WaterTests
             {
                 int load = colony.Stocks[w.Arms].Count("water");
                 Assert.True(load <= 20, "a load of " + load);
-                Assert.Equal(Math.Max(0, 100 - barrel.Count("water") - load), work.RoomIn(barrel));
+                Assert.Equal(Math.Max(0, 100 - barrel.Count("water") - load), work.RoomIn(barrel, "water"));
                 sawLoad = true;
             }
         }
@@ -141,7 +141,7 @@ public class WaterTests
         var stream = colony.Stocks[work.Springs.Single()];
         Assert.True(stream.SourceOnly);
         // A full barrel and carts with water to empty: the water has nowhere to go, and stays in the carts.
-        colony.Stocks.Arrive(colony.Ids.Next<OperationId>(), colony.Now.Tick, barrel.Id, "water", work.RoomIn(barrel));
+        colony.Stocks.Arrive(colony.Ids.Next<OperationId>(), colony.Now.Tick, barrel.Id, "water", work.RoomIn(barrel, "water"));
         Assert.Equal(100, barrel.Count("water"));
         colony.Stocks.Arrive(colony.Ids.Next<OperationId>(), colony.Now.Tick, carts.Id, "water", 30);
         carts.Emptying = true;
@@ -237,10 +237,11 @@ public class WaterTests
         var ada = work.Workers.First();
         ada.Needs["thirst"].Level = 70;
         Assert.True(Until(colony, () => ada.Needs["thirst"].Level < 30, 60), "never drank");
-        Assert.True(carts.Count("water") < 60);
-        // With the carts' water gone, nobody drinks from the frozen brook (the water in it is ice).
-        var rest = colony.Stocks.Reserve(carts.Id, "water", colony.Stocks.Free(carts.Id, "water"), "test").Reservation!;
-        colony.Stocks.Make(colony.Ids.Next<OperationId>(), colony.Now.Tick, new[] { rest.Id }, carts.Id, new Dictionary<string, int>());
+        var barrel = TestContent.FoundersWater(colony);
+        Assert.True(barrel.Count("water") < 60);
+        // With the founders' water gone, nobody drinks from the frozen brook (the water in it is ice).
+        var rest = colony.Stocks.Reserve(barrel.Id, "water", colony.Stocks.Free(barrel.Id, "water"), "test").Reservation!;
+        colony.Stocks.Make(colony.Ids.Next<OperationId>(), colony.Now.Tick, new[] { rest.Id }, barrel.Id, new Dictionary<string, int>());
         ada.Needs["thirst"].Level = 70;
         int ice = colony.Stocks[brook].Count("water");
         colony.RunMinutes(60);
@@ -288,9 +289,12 @@ public class WaterTests
         Assert.True(work.SourceOf(lake).Frozen);
         // Under the ice the lake holds plenty, but nobody can draw it: with the carts' water gone, a thirsty
         // colonist finds none.
-        var carts = colony.Stocks.Inventories.Single(i => i.Name == "The founders' carts");
-        var rest = colony.Stocks.Reserve(carts.Id, "water", colony.Stocks.Free(carts.Id, "water"), "test").Reservation!;
-        colony.Stocks.Make(colony.Ids.Next<OperationId>(), colony.Now.Tick, new[] { rest.Id }, carts.Id, new Dictionary<string, int>());
+        var barrel = TestContent.FoundersWater(colony);
+        if (colony.Stocks.Free(barrel.Id, "water") > 0)
+        {
+            var rest = colony.Stocks.Reserve(barrel.Id, "water", colony.Stocks.Free(barrel.Id, "water"), "test").Reservation!;
+            colony.Stocks.Make(colony.Ids.Next<OperationId>(), colony.Now.Tick, new[] { rest.Id }, barrel.Id, new Dictionary<string, int>());
+        }
         var ada = work.Workers.First();
         work.Resume(ada.Id);
         work.CancelBuild(work.Projects.Single().Id);             // nobody cuts the hole today

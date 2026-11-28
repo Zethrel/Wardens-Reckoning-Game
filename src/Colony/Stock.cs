@@ -44,17 +44,36 @@ public sealed class Inventory(InventoryId id, string name, Holder holder, double
     readonly SortedDictionary<string, int> goods = new(StringComparer.Ordinal);
     readonly SortedDictionary<string, int> kept = new(StringComparer.Ordinal);
 
-    /// <summary>For a store: the goods it takes (empty: every good). Carriers and workshops ignore it.</summary>
-    public SortedSet<string> Accepts { get; } = new(StringComparer.Ordinal);
+    readonly SortedSet<string> accepts = new(StringComparer.Ordinal);
+
+    /// <summary>For a store: the goods it takes (empty: every good). Carriers and workshops ignore it. A stockpile
+    /// tile's are its stockpile's, shared by all its tiles.</summary>
+    public SortedSet<string> Accepts => Pile?.Accepts ?? accepts;
+
+    bool emptying;
 
     /// <summary>For a store: being emptied (step 15b), as the founders' carts are once there is somewhere better:
     /// its goods are carried to other stores that take them, when nobody has other work, and nothing is brought
-    /// here.</summary>
-    public bool Emptying { get; set; }
+    /// here. A stockpile tile is emptied with its whole stockpile.</summary>
+    public bool Emptying
+    {
+        get => Pile?.Emptying ?? emptying;
+        set
+        {
+            if (Pile != null)
+                Pile.Emptying = value;
+            else
+                emptying = value;
+        }
+    }
 
-    /// <summary>For a stockpile (step 15b): the tiles it covers, or null for a store at a point. Its goods are
-    /// counted at its middle (X, Y).</summary>
+    /// <summary>For a stockpile tile (step 30a): its tile, one by one, or null for a store at a point.</summary>
     public Area? Area { get; internal set; }
+
+    /// <summary>For a stockpile tile (step 30a, library Review 45 D5): the stockpile it is one tile of. Each tile is
+    /// a store of its own, with its own goods, room and claims; the stockpile only groups them, under one name and
+    /// one list of goods taken.</summary>
+    public Stockpile? Pile { get; internal set; }
 
     /// <summary>For a store that only gives (step 19a): a river, a brook, a lake, a well. Water is drawn from it, but
     /// nothing is ever carried to it (the founders' water is not poured into the brook).</summary>
@@ -105,6 +124,51 @@ public sealed class Inventory(InventoryId id, string name, Holder holder, double
         else
             goods[good] = now;
     }
+}
+
+/// <summary>
+/// A stockpile (step 15b; step 30a, library Review 45): a block of tiles the player marked for storing goods. Each
+/// tile is a store of its own (an `Inventory` with `Pile` set): it holds one good at a time, as many units as fit in
+/// its litres (construction.json "stockpiles"), and goods are carried to that tile. The stockpile itself holds
+/// nothing: it is the tiles' shared name, the goods they take (`Accepts`) and whether they are being emptied.
+/// Neighbouring tiles never share their goods.
+/// </summary>
+public sealed class Stockpile(int number, string name, Area area)
+{
+    /// <summary>Its number: 1, 2, 3... (the lowest free when it was made). Never changes.</summary>
+    public int Number { get; } = number;
+    public string Name { get; } = name;
+    /// <summary>The tiles it covers.</summary>
+    public Area Area { get; } = area;
+    /// <summary>The goods its tiles take (empty: every good but liquids).</summary>
+    public SortedSet<string> Accepts { get; } = new(StringComparer.Ordinal);
+    /// <summary>Being emptied, to be removed (step 15b): its goods are carried to other stores, and nothing is
+    /// brought here.</summary>
+    public bool Emptying { get; set; }
+
+    internal readonly List<Inventory> tiles = new();
+
+    /// <summary>Its tiles' stores, row by row from the top left (those not closed yet: a stockpile being removed
+    /// loses each tile as it is emptied).</summary>
+    public IReadOnlyList<Inventory> Tiles => tiles;
+
+    /// <summary>Its middle, in metres.</summary>
+    public double X => Area.X + Area.Width / 2.0;
+    public double Y => Area.Y + Area.Height / 2.0;
+
+    /// <summary>Units of each good on all its tiles (goods with none are left out).</summary>
+    public IReadOnlyDictionary<string, int> Goods =>
+        tiles.SelectMany(t => t.Goods).GroupBy(g => g.Key, StringComparer.Ordinal)
+             .ToDictionary(g => g.Key, g => g.Sum(p => p.Value), StringComparer.Ordinal);
+
+    /// <summary>Units of `good` on all its tiles.</summary>
+    public int Count(string good) => tiles.Sum(t => t.Count(good));
+
+    /// <summary>Whether inventory `id` is one of its tiles.</summary>
+    public bool Has(InventoryId id) => tiles.Any(t => t.Id == id);
+
+    /// <summary>The store of tile (x, y), or null if it is not one of its tiles.</summary>
+    public Inventory? TileAt(int x, int y) => tiles.FirstOrDefault(t => t.Area!.X == x && t.Area.Y == y);
 }
 
 /// <summary>A block of tiles: `Width` by `Height` from tile (X, Y).</summary>
@@ -162,6 +226,50 @@ public sealed class Stocks(IdCounters ids)
     readonly List<Entry> ledger = new();
 
     public IReadOnlyCollection<Inventory> Inventories => inventories.Values;
+
+    readonly SortedDictionary<int, Stockpile> piles = new();
+
+    /// <summary>The stockpiles (step 30a), by number.</summary>
+    public IReadOnlyCollection<Stockpile> Piles => piles.Values;
+
+    /// <summary>A stockpile by number, or null.</summary>
+    public Stockpile? Pile(int number) => piles.GetValueOrDefault(number);
+
+    /// <summary>
+    /// A new stockpile over `area`, numbered `number`: one empty store for each tile, row by row, each at its tile's
+    /// middle and named after the stockpile.
+    /// </summary>
+    public Stockpile OpenPile(int number, string name, Area area)
+    {
+        if (piles.ContainsKey(number))
+            throw new ArgumentException("there is already a stockpile " + number, nameof(number));
+        var pile = new Stockpile(number, name, area);
+        foreach (var (x, y) in area.Tiles)
+        {
+            var tile = Open(name, Holder.Store, x + 0.5, y + 0.5);
+            tile.Area = new Area(x, y, 1, 1);
+            tile.Pile = pile;
+            pile.tiles.Add(tile);
+        }
+        piles[number] = pile;
+        return pile;
+    }
+
+    /// <summary>Removes a stockpile whose tiles are all closed.</summary>
+    internal void RemovePile(int number)
+    {
+        if (piles.TryGetValue(number, out var pile) && pile.tiles.Count > 0)
+            throw new InvalidOperationException(pile.Name + " still has tiles");
+        piles.Remove(number);
+    }
+
+    // For loading a save: the stockpile, then each tile store put into it.
+    internal void PutPile(Stockpile pile) => piles[pile.Number] = pile;
+    internal static void JoinPile(Inventory tile, Stockpile pile)
+    {
+        tile.Pile = pile;
+        pile.tiles.Add(tile);
+    }
     public IReadOnlyCollection<Reservation> Reservations => reservations.Values;
     public IReadOnlyList<Entry> Ledger => ledger;
 
@@ -299,6 +407,7 @@ public sealed class Stocks(IdCounters ids)
     {
         if (this[id].Goods.Count > 0 || reservations.Values.Any(r => r.Inventory == id))
             throw new InvalidOperationException(this[id].Name + " still holds goods or claims");
+        this[id].Pile?.tiles.Remove(this[id]);           // a stockpile's tile: no longer one of its tiles
         inventories.Remove(id.Value);
         closed.Add(id.Value);
     }

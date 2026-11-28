@@ -25,8 +25,9 @@ public class FoundingTests(ITestOutputHelper output)
         Assert.Equal(3, work.Workers.Count);
         Assert.Equal(3, work.Workers.Select(w => w.Name).Distinct().Count());
         Assert.All(work.Workers, w => Assert.Contains(w.Name, Real.Founding.Names));
-        Assert.Equal((50, 20, 30, 50, 60), (carts.Count("timber"), carts.Count("lumber"), carts.Count("ration"), carts.Count("wheat"), carts.Count("water")));
-        Assert.Equal(5, colony.Stocks.Ledger.Count(e => e.Change == Change.Arrived && e.To == carts.Id));
+        Assert.Equal((50, 20, 30, 50, 0), (carts.Count("timber"), carts.Count("lumber"), carts.Count("ration"), carts.Count("wheat"), carts.Count("water")));
+        Assert.Equal(4, colony.Stocks.Ledger.Count(e => e.Change == Change.Arrived && e.To == carts.Id));
+        Assert.Equal(60, TestContent.FoundersWater(colony).Count("water"));             // the water comes in its barrel (step 30a)
         Assert.Equal(work.Workers.Select(w => w.Id).OrderBy(i => i.Value), work.Bedrolls.Select(b => b.Owner!.Value).OrderBy(i => i.Value));
         var tiles = work.Workers.Select(w => Ground.TileOf(w.X, w.Y)).Concat(work.Bedrolls.Select(b => Ground.TileOf(b.X, b.Y))).ToList();
         Assert.Equal(tiles.Count, tiles.Distinct().Count());                     // nobody on top of another
@@ -191,11 +192,11 @@ public class FoundingTests(ITestOutputHelper output)
         Assert.False(carts.Takes("timber"));                                     // nothing is brought to it now
         work.Order(work.AddSite("quern", 20.5, 30.5).Id, "grind_wheat", 1);      // other work: a grinding
         colony.Run(10);
-        Assert.DoesNotContain(work.Jobs, j => j.From == carts.Id && j.To == pile.Id);   // the grinding's haul comes first
+        Assert.DoesNotContain(work.Jobs, j => j.From == carts.Id && pile.Has(j.To));   // the grinding's haul comes first
         colony.RunMinutes(16 * 60, _ =>
         {
             // Never more than one load waits to be carried, so the rest stays free (to eat).
-            Assert.True(work.Jobs.Count(j => j.From == carts.Id && j.To == pile.Id && j.Step == Step.Open) <= 1);
+            Assert.True(work.Jobs.Count(j => j.From == carts.Id && pile.Has(j.To) && j.Step == Step.Open) <= 1);
             Assert.Equal(colony.Stocks.Accounted("ration"), colony.Stocks.Total("ration"));
         });
         Assert.Empty(colony.Stocks[carts.Id].Goods);
@@ -276,7 +277,8 @@ public class FoundingTests(ITestOutputHelper output)
         string text = ColonySave.Text(colony);
         var loaded = ColonySave.Read(text, Real);
         Assert.Equal(text, ColonySave.Text(loaded));
-        Assert.Equal(new Area(10, 24, 4, 4), loaded.Stocks[pile.Id].Area);
+        Assert.Equal(new Area(10, 24, 4, 4), loaded.Stocks.Pile(pile.Number)!.Area);
+        Assert.Equal(16, loaded.Stocks.Pile(pile.Number)!.Tiles.Count);
         Assert.True(loaded.Stocks[carts.Id].Emptying);
         colony.RunMinutes(300);
         loaded.RunMinutes(300);
@@ -294,11 +296,14 @@ public class FoundingTests(ITestOutputHelper output)
             change(save);
             return new object[] { save.ToJsonString(), reason };
         }
-        JsonObject Yard(JsonObject s) => s["inventories"]!.AsArray().First(i => i!["name"]!.ToString() == "Yard")!.AsObject();
-        yield return Case(s => Yard(s)["area"] = new JsonArray(46, 46, 4, 4), "the stockpile \"Yard\" lies off the ground");
-        yield return Case(s => Yard(s)["area"] = new JsonArray(10, 24, 0, 4), "is not a block of tiles of a store");
+        JsonObject Yard(JsonObject s) => s["stockpiles"]!.AsArray().First(i => i!["name"]!.ToString() == "Yard")!.AsObject();
+        JsonObject Tile(JsonObject s) => s["inventories"]!.AsArray().First(i => i!["name"]!.ToString() == "Yard")!.AsObject();
+        yield return Case(s => Yard(s)["area"] = new JsonArray(10, 24, 0, 4), "is not a block of tiles");
         yield return Case(s => Yard(s)["area"] = new JsonArray(10, 24), "is not [x, y, width, height]");
         yield return Case(s => Yard(s)["emptying"] = "no", "emptying is not true or false");
+        yield return Case(s => Tile(s)["area"] = new JsonArray(10, 24, 2, 1), "is not a tile of Yard");
+        yield return Case(s => Tile(s)["pile"] = 5, "is not a stockpile");
+        yield return Case(s => s["inventories"]!.AsArray().Remove(Tile(s)), "is missing tiles");
     }
 
     [Theory]

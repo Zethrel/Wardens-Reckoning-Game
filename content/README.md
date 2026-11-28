@@ -7,7 +7,10 @@ what is wrong, before anything runs.
 
 - `goods.json`: each good's `id` (lowercase letters, digits and `_`, used in
   saves: do not rename one a save uses), `name`, `mass_kg` and `volume_l` of
-  one unit. Goods are counted in whole units; a unit of wheat or flour is 1 kg.
+  one unit, and whether it is a `liquid` (step 30a, library Review 45: water
+  and fouled water). Goods are counted in whole units; a unit of wheat or
+  flour is 1 kg. A liquid is never kept on a stockpile: only in a water barrel
+  or a wash basin, or drawn from a source.
 - `recipes.json`: `workshops` (an `id` and a `name`) and `recipes`: the
   `workshop` that works it, `inputs` and `outputs` (good id to whole units),
   and `work_minutes`. A good may not be made, directly or through other
@@ -53,6 +56,10 @@ what is wrong, before anything runs.
 - `schedules.json`: schedule templates: 24 hours, each one of `sleep`,
   `work`, `meals`, `recreation`, `flexible`; and the `default` template.
 - `construction.json`:
+  - `stockpiles` (step 30a, library Review 45): `tile_litres`, what one
+    stockpile tile holds (1000: a pile a metre high on a one-metre tile). A
+    tile holds one good at a time, as many whole units as fit: 66 timber
+    (15 L each), 250 lumber, 769 wheat.
   - `surfaces`: what the ground may be (road, grass, rough ground, sand,
     snow, mud, fresh and salt water), each with its walking `speed` as a share
     of a road's (1 = 100%, grass 0.8). A speed of 0 cannot be walked or built
@@ -91,7 +98,9 @@ what is wrong, before anything runs.
   they are drawn from (by the colony's dice; at least as many names as
   founders), the `supplies` they bring (good id to whole units), the
   `workplaces` they set up beside the carts (workshops of `recipes.json`:
-  the sawhorse, step 28b), whether
+  the sawhorse, step 28b), the `pieces` they set up beside the carts
+  (pieces of `construction.json`: the water barrel, step 30a; the liquids
+  among the supplies arrive in them, and must fit), whether
   each brings a bedroll (`bedroll_each`), and for every skill the range
   `[from, to]` a founder's proficiency is drawn from (`skills`, step 23a);
   `interests` (step 23c): the chance, for each founder and each skill, that

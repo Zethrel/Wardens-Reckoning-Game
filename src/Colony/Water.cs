@@ -151,15 +151,36 @@ public sealed partial class Work
                 Fill(new InventoryId(id));
     }
 
-    /// <summary>Units more that may be brought to an inventory: its capacity, less what is in it and what is on
-    /// its way (fetched, or boiled for it); for one without a capacity, no limit.</summary>
-    public int RoomIn(Inventory inventory)
+    /// <summary>
+    /// Units more of `good` that may be brought to an inventory, counting what is in it and what is on its way
+    /// (carried, fetched or boiled for it), so two deliveries never overfill it:
+    /// - a water barrel or a wash basin: its capacity in units, less all it holds and all that is coming;
+    /// - a stockpile tile (step 30a, library Review 45): none of a liquid; none if it holds, or has coming, another
+    ///   good (one good a tile); else as many whole units as fit in its litres, less those there and coming;
+    /// - any other store (the carts, a water source): no limit.
+    /// </summary>
+    public int RoomIn(Inventory inventory, string good)
     {
-        if (inventory.Capacity is not int capacity)
+        var coming = Coming(inventory.Id).ToList();
+        if (inventory.Capacity is int capacity)
+            return Math.Max(0, capacity - inventory.Goods.Values.Sum() - coming.Sum(j => j.Amount));
+        if (inventory.Pile == null)
             return int.MaxValue;
-        int coming = jobs.Values.Where(j => j.Kind is JobKind.Haul or JobKind.Boil && j.To == inventory.Id).Sum(j => j.Amount);
-        return Math.Max(0, capacity - inventory.Goods.Values.Sum() - coming);
+        if (content.Goods[good].Liquid || inventory.Goods.Keys.Any(g => g != good) || coming.Any(j => j.Good != good))
+            return 0;
+        return Math.Max(0, TileHolds(good) - inventory.Count(good) - coming.Sum(j => j.Amount));
     }
+
+    /// <summary>Units of `good` one stockpile tile holds: as many whole units as fit in its litres (1,000 L: 66
+    /// timber, 250 lumber).</summary>
+    public int TileHolds(string good) => (int)Math.Floor(content.StockpileTileLitres / content.Goods[good].VolumeL + 1e-9);
+
+    /// <summary>Units of each good on their way to an inventory (carried, or boiled for it).</summary>
+    public IReadOnlyDictionary<string, int> OnTheWay(InventoryId to) =>
+        Coming(to).GroupBy(j => j.Good!).ToDictionary(g => g.Key, g => g.Sum(j => j.Amount), StringComparer.Ordinal);
+
+    /// <summary>The jobs bringing goods to an inventory: hauls, and water boiled for it.</summary>
+    IEnumerable<Job> Coming(InventoryId to) => jobs.Values.Where(j => j.Kind is JobKind.Haul or JobKind.Boil && j.To == to);
 
     // Barrels and basins: when one is a load short (or, if it holds less than a load, half empty), a colonist
     // fetches water for it from the nearest source that is not itself a barrel or basin, nor marked (step 19b: a
@@ -169,7 +190,7 @@ public sealed partial class Work
     {
         foreach (var container in Stocks.Inventories.Where(i => i.Capacity != null && i.Takes(content.Drink.Good)).ToList())
         {
-            int room = RoomIn(container);
+            int room = RoomIn(container, content.Drink.Good);
             if (room < Math.Min(content.Water.LoadLitres, container.Capacity!.Value / 2.0) || room == 0)
                 continue;
             if (jobs.Values.Any(j => j.Kind == JobKind.Haul && j.To == container.Id))
@@ -198,13 +219,14 @@ public sealed partial class Work
     }
 
     // A finished water barrel or wash basin: a store for water on its tile, holding its litres.
-    void AddContainer(PieceKind kind, int x, int y)
+    Inventory AddContainer(PieceKind kind, int x, int y, string? name = null)
     {
         var (cx, cy) = Ground.Centre(x, y);
-        var container = Stocks.Open(kind.Name, Holder.Store, cx, cy);
+        var container = Stocks.Open(name ?? kind.Name, Holder.Store, cx, cy);
         container.Accepts.UnionWith(content.Drinkable);
         container.Capacity = kind.HoldsLitres;
         container.WashPlace = kind.WashPlace;
+        return container;
     }
 
     /// <summary>The good a wash at a basin would use (enough of it free for a wash), or null.</summary>

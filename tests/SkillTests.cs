@@ -67,7 +67,7 @@ public class SkillTests
         ada.Skills["food_preparation"].Proficiency = 0;
         var quern = work.AddSite("quern", 24.5, 14.5);
         work.Order(quern.Id, "grind_wheat", 1);
-        var haul = Assert.Single(work.Jobs, j => j.Kind == JobKind.Haul);
+        var haul = Assert.Single(work.Jobs, j => j.Kind == JobKind.Haul && j.To == quern.Input);
         Assert.Null(work.SkillOf(haul));
         Assert.Equal(1, work.Pace(ada, haul));
     }

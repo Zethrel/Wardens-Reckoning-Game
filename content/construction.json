@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "stockpiles": { "tile_litres": 1000 },
   "surfaces": [
     { "id": "road", "name": "Road", "speed": 1.0 },
     { "id": "grass", "name": "Grass", "speed": 0.8 },

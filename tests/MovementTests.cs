@@ -306,7 +306,7 @@ public class MovementTests
         var west = work.AddStockpile("West pile", 2, 2, 2, 2);
         var east = work.AddStockpile("East pile", 43, 43, 2, 2);
         foreach (var pile in new[] { west, east })
-            colony.Stocks.Arrive(colony.Ids.Next<OperationId>(), colony.Now.Tick, pile.Id, "wheat", 10);
+            colony.Stocks.Arrive(colony.Ids.Next<OperationId>(), colony.Now.Tick, pile.Tiles[0].Id, "wheat", 10);
         var westQuern = work.AddSite("quern", 5.5, 2.5);
         var eastQuern = work.AddSite("quern", 42.5, 45.5);
         work.AddWorker("Ada", 4.5, 4.5);
@@ -320,10 +320,10 @@ public class MovementTests
                 if (!hauls.Contains((j.From, j.To)))
                     hauls.Add((j.From, j.To));
         });
-        Assert.Contains(hauls, h => h.From == west.Id && h.To == westQuern.Input);
-        Assert.Contains(hauls, h => h.From == east.Id && h.To == eastQuern.Input);
-        Assert.DoesNotContain(hauls, h => h.From == west.Id && h.To == eastQuern.Input);
-        Assert.DoesNotContain(hauls, h => h.From == east.Id && h.To == westQuern.Input);
+        Assert.Contains(hauls, h => west.Has(h.From) && h.To == westQuern.Input);
+        Assert.Contains(hauls, h => east.Has(h.From) && h.To == eastQuern.Input);
+        Assert.DoesNotContain(hauls, h => west.Has(h.From) && h.To == eastQuern.Input);
+        Assert.DoesNotContain(hauls, h => east.Has(h.From) && h.To == westQuern.Input);
         Assert.Equal((4, 4), (west.Count("flour"), east.Count("flour")));
     }
 

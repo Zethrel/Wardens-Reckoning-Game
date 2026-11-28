@@ -73,7 +73,10 @@ public static class ColonySave
     // null }) and "left_command" (the need that ended it, or null).
     // 26: directed work (step 29b): each colonist's "directed" (true if their job was given by the player).
     // 27: squads (step 29c): "squads" in "work", each { number, name, members: colonist numbers }.
-    public const int Version = 27;
+    // 28: stockpiles that count (step 30a, library Review 45): "stockpiles", each { number, name, area, accepts,
+    // emptying }; each of its tiles an inventory of its own, with "pile": the stockpile's number and its tile as
+    // "area"; a stockpile's own "accepts" and "emptying" are its tiles'.
+    public const int Version = 28;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -89,6 +92,14 @@ public static class ColonySave
         ["dice"] = new JsonObject(colony.AllDice.Select(p => KeyValuePair.Create(p.Key,
             (JsonNode?)new JsonArray(p.Value.State.Select(n => (JsonNode?)n.ToString(CultureInfo.InvariantCulture)).ToArray())))),
         ["closed_inventories"] = new JsonArray(colony.Stocks.Closed.Select(c => (JsonNode?)c.Value).ToArray()),
+        ["stockpiles"] = new JsonArray(colony.Stocks.Piles.Select(p => (JsonNode?)new JsonObject
+        {
+            ["number"] = p.Number,
+            ["name"] = p.Name,
+            ["area"] = new JsonArray(p.Area.X, p.Area.Y, p.Area.Width, p.Area.Height),
+            ["accepts"] = new JsonArray(p.Accepts.Select(g => (JsonNode?)g).ToArray()),
+            ["emptying"] = p.Emptying,
+        }).ToArray()),
         ["inventories"] = new JsonArray(colony.Stocks.Inventories.Select(i => (JsonNode?)new JsonObject
         {
             ["id"] = i.Id.Value,
@@ -98,8 +109,9 @@ public static class ColonySave
             ["y"] = i.Y,
             ["goods"] = Amounts(i.Goods),
             ["kept"] = Amounts(i.Kept),
-            ["accepts"] = new JsonArray(i.Accepts.Select(g => (JsonNode?)g).ToArray()),
-            ["emptying"] = i.Emptying,
+            ["accepts"] = new JsonArray((i.Pile == null ? i.Accepts : new SortedSet<string>()).Select(g => (JsonNode?)g).ToArray()),
+            ["emptying"] = i.Pile == null && i.Emptying,
+            ["pile"] = i.Pile?.Number,
             ["source_only"] = i.SourceOnly,
             ["capacity"] = i.Capacity,
             ["wash_place"] = i.WashPlace,
@@ -409,8 +421,8 @@ public static class ColonySave
         }
         ReadStocks(save, colony, content);
         colony.SetGround(ReadGround(save, content));
-        foreach (var pile in colony.Stocks.Inventories.Where(i => i.Area != null))
-            if (colony.Ground is not Ground g || pile.Area!.Tiles.Any(tile => !g.Inside(tile.X, tile.Y)))
+        foreach (var pile in colony.Stocks.Piles)
+            if (colony.Ground is not Ground g || pile.Area.Tiles.Any(tile => !g.Inside(tile.X, tile.Y)))
                 throw new ColonySaveException("the stockpile \"" + pile.Name + "\" lies off the ground");
         if (colony.Work != null)
             ReadWork(Get<JsonObject>(save, "work"), colony, content!);
@@ -1105,6 +1117,28 @@ public static class ColonySave
         }
         int Count(JsonNode? node, string at) =>
             node is JsonValue v && v.TryGetValue(out int n) && n >= 1 ? n : throw new ColonySaveException(at + " is not a whole number of 1 or more");
+        // The stockpiles (step 30a): each read before the inventories that are its tiles.
+        foreach (var (node, i) in Get<JsonArray>(save, "stockpiles").Select((n, i) => (n, i)))
+        {
+            string at = "stockpiles[" + i + "]";
+            if (node is not JsonObject o)
+                throw new ColonySaveException(at + " is not a table");
+            long number = Number(o["number"], at + ".number");
+            if (number < 1 || number > int.MaxValue || stocks.Pile((int)number) != null)
+                throw new ColonySaveException(at + ".number " + number + " is not a whole number above 0, or is given twice");
+            string name = o["name"] is JsonValue nv && nv.TryGetValue(out string? s) && s.Length > 0 ? s : throw new ColonySaveException(at + ".name is not text");
+            if (o["area"] is not JsonArray area || area.Count != 4)
+                throw new ColonySaveException(at + ".area is not [x, y, width, height]");
+            long[] v = area.Select((n, k) => Number(n, at + ".area[" + k + "]")).ToArray();
+            if (v[2] < 1 || v[3] < 1 || v.Any(n => n < 0 || n > int.MaxValue))
+                throw new ColonySaveException(at + ".area is not a block of tiles");
+            var pile = new Stockpile((int)number, name, new Area((int)v[0], (int)v[1], (int)v[2], (int)v[3]));
+            foreach (var g in o["accepts"] as JsonArray ?? throw new ColonySaveException(at + ".accepts is not a list"))
+                pile.Accepts.Add(Good(g, at + ".accepts"));
+            pile.Emptying = o["emptying"] is JsonValue ev && ev.TryGetValue(out bool emptying)
+                ? emptying : throw new ColonySaveException(at + ".emptying is not true or false");
+            stocks.PutPile(pile);
+        }
         var known = new HashSet<long>();
         foreach (var (node, i) in Get<JsonArray>(save, "inventories").Select((n, i) => (n, i)))
         {
@@ -1150,8 +1184,27 @@ public static class ColonySave
                     throw new ColonySaveException(at + ".area is not a block of tiles of a store");
                 inventory.Area = new Area((int)v[0], (int)v[1], (int)v[2], (int)v[3]);
             }
+            // A stockpile's tile (step 30a): one tile of its stockpile, with no list or emptying of its own, named
+            // after it; a tile of no stockpile is not one.
+            if (o["pile"] is not null)
+            {
+                long number = Number(o["pile"], at + ".pile");
+                var pile = number is >= 1 and <= int.MaxValue ? stocks.Pile((int)number) : null;
+                if (pile == null)
+                    throw new ColonySaveException(at + ".pile " + number + " is not a stockpile");
+                if (inventory.Area is not Area tile || tile.Width != 1 || tile.Height != 1 || !pile.Area.Covers(tile.X, tile.Y)
+                    || pile.TileAt(tile.X, tile.Y) != null || name != pile.Name || inventory.Accepts.Count > 0 || o["emptying"]!.GetValue<bool>()
+                    || inventory.Capacity != null || inventory.SourceOnly || inventory.WashPlace)
+                    throw new ColonySaveException(at + " is not a tile of " + pile.Name + " (its own one tile, named after it, with nothing of its own)");
+                Stocks.JoinPile(inventory, pile);
+            }
+            else if (inventory.Area != null)
+                throw new ColonySaveException(at + ".area: only a stockpile's tile has one");
             stocks.Put(inventory);
         }
+        foreach (var pile in stocks.Piles)
+            if (pile.Tiles.Count == 0 || !pile.Emptying && pile.Tiles.Count != pile.Area.Width * pile.Area.Height)
+                throw new ColonySaveException("the stockpile \"" + pile.Name + "\" is missing tiles (only one being emptied loses them)");
         var claimed = new Dictionary<(long, string), int>();
         var reserved = new HashSet<long>();
         foreach (var (node, i) in Get<JsonArray>(save, "reservations").Select((n, i) => (n, i)))

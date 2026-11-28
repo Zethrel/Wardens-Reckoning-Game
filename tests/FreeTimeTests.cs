@@ -32,7 +32,7 @@ public class FreeTimeTests
     }
 
     internal static Colony.Colony Found(int hour, bool trees = true, bool water = true, int seed = 7) =>
-        Founding.Found(seed, At(hour), TestContent.Real, Meadow(trees, water)).Colony;
+        TestContent.WaterInCarts(Founding.Found(seed, At(hour), TestContent.Real, Meadow(trees, water))).Colony;
 
     // Runs tick by tick for `ticks`, noting each outing begun: (tick, colonist, activity).
     static List<(long Tick, string Who, string Activity)> Watch(Colony.Colony colony, int ticks)

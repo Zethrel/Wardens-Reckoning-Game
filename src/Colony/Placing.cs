@@ -90,12 +90,12 @@ public sealed partial class Work
 
     /// <summary>A stockpile over `area`, if CheckStockpile allows it, named "Stockpile 1", "Stockpile 2"... (the
     /// lowest number not in use).</summary>
-    public (Inventory? Pile, Placement Placement) PlaceStockpile(Area area)
+    public (Stockpile? Pile, Placement Placement) PlaceStockpile(Area area)
     {
         var check = CheckStockpile(area);
         if (!check.Ok)
             return (null, check);
-        var names = Stocks.Inventories.Select(i => i.Name).ToHashSet();
+        var names = Stocks.Inventories.Select(i => i.Name).Concat(Stocks.Piles.Select(p => p.Name)).ToHashSet();
         int n = 1;
         while (names.Contains("Stockpile " + n))
             n++;
@@ -117,29 +117,32 @@ public sealed partial class Work
 
     /// <summary>
     /// Empties a stockpile and then removes it: it takes nothing more, its goods are carried to the other stores
-    /// (as the founders' carts are emptied), and once it is empty and nothing is claimed in it, it is gone.
+    /// (as the founders' carts are emptied), each tile closed once it is empty and nothing is claimed in it, and
+    /// the stockpile gone with its last tile.
     /// </summary>
-    public void RemoveStockpile(InventoryId id)
+    public void RemoveStockpile(int number)
     {
-        var pile = Stocks[id];
-        if (pile.Area == null)
-            throw new ArgumentException(pile.Name + " is not a stockpile", nameof(id));
+        var pile = Stocks.Pile(number) ?? throw new ArgumentException("there is no stockpile " + number, nameof(number));
         pile.Emptying = true;
         Clear(pile);
         Tidy();
     }
 
-    /// <summary>Closes a stockpile being emptied once nothing is in it or claimed from it (each tick).</summary>
+    /// <summary>Closes the tiles of stockpiles being emptied once nothing is in them or claimed from them (each
+    /// tick).</summary>
     void ClearStockpiles()
     {
-        foreach (var pile in Stocks.Inventories.Where(i => i.Area != null && i.Emptying).ToList())
+        foreach (var pile in Stocks.Piles.Where(p => p.Emptying).ToList())
             Clear(pile);
     }
 
-    void Clear(Inventory pile)
+    void Clear(Stockpile pile)
     {
-        if (pile.Goods.Count == 0 && Stocks.Reservations.All(r => r.Inventory != pile.Id)
-            && jobs.Values.All(j => j.From != pile.Id && j.To != pile.Id))
-            Stocks.Close(pile.Id);
+        foreach (var tile in pile.Tiles.ToList())
+            if (tile.Goods.Count == 0 && Stocks.Reservations.All(r => r.Inventory != tile.Id)
+                && jobs.Values.All(j => j.From != tile.Id && j.To != tile.Id))
+                Stocks.Close(tile.Id);
+        if (pile.Tiles.Count == 0)
+            Stocks.RemovePile(pile.Number);
     }
 }

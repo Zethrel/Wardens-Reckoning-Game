@@ -94,7 +94,7 @@ public static class Founding
         var work = colony.Work!;
         var used = new HashSet<(int, int)> { (x, y) };
         var carts = colony.Stocks.Open("The founders' carts", Holder.Store, x + 0.5, y + 0.5);
-        foreach (var (good, amount) in content.Founding.Supplies)
+        foreach (var (good, amount) in content.Founding.Supplies.Where(s => !content.Goods[s.Key].Liquid))
             colony.Stocks.Arrive(colony.Ids.Next<OperationId>(), arrival.Tick, carts.Id, good, amount);
         // Who they are: names drawn from the list, none twice.
         var dice = colony.DiceFor("founders");
@@ -148,6 +148,31 @@ public static class Founding
         {
             var (wx, wy) = OpenNear(ground, x + 2, y, used);
             work.AddSite(workshop, wx + 0.5, wy + 0.5);
+        }
+        // The pieces they brought (step 30a, library Review 45: a water barrel), set up on the open tiles nearest
+        // two steps west of the carts; the liquids among the supplies arrive in them (never in the carts: liquids
+        // are not kept on open ground), each filling the first with room.
+        var containers = new List<Inventory>();
+        foreach (string piece in content.Founding.Pieces)
+        {
+            var (px, py) = OpenNear(ground, x - 2, y, used);
+            if (work.SetUp(piece, px, py, "The founders' " + content.Pieces[piece].Name.ToLowerInvariant()) is Inventory container)
+                containers.Add(container);
+        }
+        foreach (var (good, amount) in content.Founding.Supplies.Where(s => content.Goods[s.Key].Liquid))
+        {
+            int left = amount;
+            foreach (var container in containers)
+            {
+                int room = container.Capacity!.Value - container.Goods.Values.Sum();
+                if (left == 0 || room == 0)
+                    continue;
+                int put = Math.Min(left, room);
+                colony.Stocks.Arrive(colony.Ids.Next<OperationId>(), arrival.Tick, container.Id, good, put);
+                left -= put;
+            }
+            if (left > 0)                                  // the content check makes sure they fit
+                throw new InvalidOperationException("the founders' " + good + " does not fit in the pieces they brought");
         }
         work.Note("arrived", "");                          // the journey here: something to talk about (step 25b)
         return (colony, carts, used);

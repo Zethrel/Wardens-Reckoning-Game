@@ -91,7 +91,7 @@ public class SanitationTests
     // and the brook.
     static (Colony.Colony Colony, Inventory Carts, Inventory Brook) Fouled(Content content)
     {
-        var (colony, carts) = Founding.Found(7, On(1), content, Map(40, 30));
+        var (colony, carts) = TestContent.WaterInCarts(Founding.Found(7, On(1), content, Map(40, 30)));
         var brook = colony.Stocks[colony.Work!.Springs.Single()];
         PastMorning(colony);
         Assert.True(Until(colony, () => colony.Now.MinuteOfDay == 9 * Calendar.MinutesPerHour, 4 * 60));
@@ -149,7 +149,7 @@ public class SanitationTests
     public void A_brook_fouls_on_its_dice_and_runs_clean_after_its_days()
     {
         var content = Tweaked(lasts: 3);
-        var (colony, carts) = Founding.Found(7, On(1), content, Map(40, 30));
+        var (colony, carts) = TestContent.WaterInCarts(Founding.Found(7, On(1), content, Map(40, 30)));
         var work = colony.Work!;
         var brook = colony.Stocks[work.Springs.Single()];
         Assert.Null(work.SourceOf(brook.Id).FouledUntil);       // founded clean
@@ -181,14 +181,14 @@ public class SanitationTests
     [Fact]
     public void Wells_never_foul_and_with_the_real_dice_a_brook_rarely_does()
     {
-        var (colony, _) = Founding.Found(7, On(1), Tweaked(), Map(40, null, null));
+        var (colony, _) = TestContent.WaterInCarts(Founding.Found(7, On(1), Tweaked(), Map(40, null, null)));
         var well = colony.Work!.AddSpring(10.5, 10.5, "Well", 200, WaterKind.Well);
         PastMorning(colony);
         PastMorning(colony);
         Assert.Null(colony.Work.SourceOf(well.Id).FouledUntil);
         Assert.Equal(200, well.Count("water"));
         // With a fouling once in a thousand million days, none in three.
-        var (calm, _) = Founding.Found(7, On(1), Tweaked(foulEvery: 1e9), Map(40, 30));
+        var (calm, _) = TestContent.WaterInCarts(Founding.Found(7, On(1), Tweaked(foulEvery: 1e9), Map(40, 30)));
         for (int day = 0; day < 3; day++)
             PastMorning(calm);
         Assert.Null(calm.Work!.SourceOf(calm.Work.Springs.Single()).FouledUntil);
@@ -201,7 +201,7 @@ public class SanitationTests
         // whatever else happens (here: one of them has someone falling ill on the health dice in between).
         string Story(bool sicken)
         {
-            var (colony, _) = Founding.Found(11, On(1), Tweaked(foulEvery: 4, lasts: 2, signs: 0.5), Map(40, 30));
+            var (colony, _) = TestContent.WaterInCarts(Founding.Found(11, On(1), Tweaked(foulEvery: 4, lasts: 2, signs: 0.5), Map(40, 30)));
             var work = colony.Work!;
             var brook = work.Springs.Single();
             var story = new List<string>();
@@ -255,7 +255,7 @@ public class SanitationTests
     public void A_colonist_at_the_water_sees_the_sign_and_the_player_is_told_once()
     {
         // Fouled at six, while everyone sleeps; after breakfast they go to wash on the bank, and see it.
-        var (colony, _) = Founding.Found(7, On(1), Tweaked(signs: 1), Map(40, 30));
+        var (colony, _) = TestContent.WaterInCarts(Founding.Found(7, On(1), Tweaked(signs: 1), Map(40, 30)));
         var work = colony.Work!;
         var brook = colony.Stocks[work.Springs.Single()];
         PastMorning(colony);
@@ -281,7 +281,7 @@ public class SanitationTests
     {
         foreach (var mark in new[] { WaterMark.DoNotDrink, WaterMark.BoilFirst })
         {
-            var (colony, carts) = Founding.Found(7, On(1), Real, Map(40, 30));
+            var (colony, carts) = TestContent.WaterInCarts(Founding.Found(7, On(1), Real, Map(40, 30)));
             var work = colony.Work!;
             var brook = colony.Stocks[work.Springs.Single()];
             work.SetMark(carts.Id, mark);
@@ -303,7 +303,7 @@ public class SanitationTests
     [Fact]
     public void A_barrel_is_never_filled_from_a_marked_source()
     {
-        var (colony, carts) = Founding.Found(7, On(1), Real, Map(40, 30));
+        var (colony, carts) = TestContent.WaterInCarts(Founding.Found(7, On(1), Real, Map(40, 30)));
         var work = colony.Work!;
         var brook = colony.Stocks[work.Springs.Single()];
         work.SetMark(brook.Id, WaterMark.DoNotDrink);
@@ -395,7 +395,7 @@ public class SanitationTests
         work.SetMark(brook.Id, WaterMark.BoilFirst);            // (both marks before the colony asks, as at once)
         var job = Assert.Single(work.Jobs, j => j.Kind == JobKind.Boil);   // asked for as the mark is set
         Assert.Equal((barrel.Id, 5), (job.To, job.Amount));      // a batch only as big as the room
-        Assert.Equal(0, work.RoomIn(barrel));
+        Assert.Equal(0, work.RoomIn(barrel, "water"));
         Assert.DoesNotContain(work.Jobs, j => j.Kind == JobKind.Haul && j.To == barrel.Id);
         // A full barrel is no place for boiled water.
         work.Cancel(job.Id);
@@ -431,7 +431,7 @@ public class SanitationTests
     {
         // Fouled for a day: the sign is seen; the next morning it runs clean; the morning after it fouls again,
         // and that sign has not been seen.
-        var (colony, _) = Founding.Found(7, On(1), Tweaked(lasts: 1, signs: 1), Map(40, 30));
+        var (colony, _) = TestContent.WaterInCarts(Founding.Found(7, On(1), Tweaked(lasts: 1, signs: 1), Map(40, 30)));
         var work = colony.Work!;
         var source = work.SourceOf(work.Springs.Single());
         PastMorning(colony);
@@ -446,7 +446,7 @@ public class SanitationTests
     [Fact]
     public void The_mark_commands_are_offered_on_water_and_set_the_mark()
     {
-        var (colony, carts) = Founding.Found(7, On(1), Real, Map(40, 30));
+        var (colony, carts) = TestContent.WaterInCarts(Founding.Found(7, On(1), Real, Map(40, 30)));
         var brook = colony.Stocks[colony.Work!.Springs.Single()];
         var (x, y) = Ground.TileOf(brook.X, brook.Y);
         string Keys() => new string(Inspect.Commands(colony, x, y).Select(c => c.Key).Where(k => "KNU".Contains(k)).ToArray());
@@ -503,7 +503,7 @@ public class SanitationTests
     public void Clean_water_never_makes_anyone_ill_and_fouled_water_only_by_the_chance()
     {
         // Clean water: never, even at a chance of one.
-        var (colony, _) = Founding.Found(7, On(1), Tweaked(foulEvery: 1e9, illness: 1), Map(40, 30));
+        var (colony, _) = TestContent.WaterInCarts(Founding.Found(7, On(1), Tweaked(foulEvery: 1e9, illness: 1), Map(40, 30)));
         colony.RunMinutes(2 * 24 * 60);
         Assert.All(colony.Work!.Workers, w => Assert.Null(w.Illness));
         // Fouled water at a chance of none: never.
@@ -516,7 +516,7 @@ public class SanitationTests
     [Fact]
     public void An_ill_colonist_loses_three_seconds_in_ten_and_grows_thirsty_and_tired_half_again_as_fast()
     {
-        var (colony, _) = Founding.Found(7, On(1), Tweaked(illness: 1, onset: 6, ill: 24), Map(40, 30));
+        var (colony, _) = TestContent.WaterInCarts(Founding.Found(7, On(1), Tweaked(illness: 1, onset: 6, ill: 24), Map(40, 30)));
         var work = colony.Work!;
         var ada = work.Workers.First();
         Assert.Equal(10, Work.Effort(ada, 1, 10));               // at the usual pace: every second counts
@@ -539,7 +539,7 @@ public class SanitationTests
     [Fact]
     public void An_ill_colonist_grows_thirsty_and_tired_half_again_as_fast()
     {
-        var (colony, _) = Founding.Found(7, On(1, hour: 9), Tweaked(illness: 1, onset: 0, ill: 48), Map(40, 30));
+        var (colony, _) = TestContent.WaterInCarts(Founding.Found(7, On(1, hour: 9), Tweaked(illness: 1, onset: 0, ill: 48), Map(40, 30)));
         var work = colony.Work!;
         var (ill, well) = (work.Workers.First(), work.Workers.Skip(1).First());
         work.Expose(ill);

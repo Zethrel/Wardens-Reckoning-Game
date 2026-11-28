@@ -92,7 +92,7 @@ public class ColonySaveTests
         }
         // Every operation in the ledger happened once.
         Assert.Equal(colony.Stocks.Ledger.Count, colony.Stocks.Ledger.Select(e => (e.Operation, e.Change, e.Good, e.Amount)).Distinct().Count());
-        Assert.Equal(Real.Templates["small_house"].Pieces.Count, colony.Ground!.Pieces.Count());
+        Assert.Equal(Real.Templates["small_house"].Pieces.Count + 1, colony.Ground!.Pieces.Count());   // and the founders' water barrel
     }
 
     [Fact]

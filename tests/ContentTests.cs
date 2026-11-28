@@ -225,6 +225,12 @@ public class ContentTests
         yield return Case("founding.json", r => r["skills"]!["construction"] = new JsonArray(60, 20), "founding.json.skills.construction: the first should not be more than the second");
         yield return Case("founding.json", r => r["founders"] = 13, "founding.json.names: 12 names for 13 founders");
         yield return Case("founding.json", r => r["founders"] = 0, "founding.json.founders: should be a whole number of 1 or more");
+        // Stockpiles and liquids (step 30a, library Review 45).
+        yield return Case("construction.json", r => r["stockpiles"]!["tile_litres"] = 0, "construction.json.stockpiles.tile_litres: should be a number above 0");
+        yield return Case("goods.json", r => Good(r, 0)["liquid"] = "no", "goods.json.goods[0].liquid: should be true or false");
+        yield return Case("founding.json", r => r["pieces"] = new JsonArray(), "founding.json: the founders bring 60 L of liquids, but their pieces hold only 0 L");
+        yield return Case("founding.json", r => r["supplies"]!["water"] = 101, "founding.json: the founders bring 101 L of liquids, but their pieces hold only 100 L");
+        yield return Case("founding.json", r => r["pieces"] = new JsonArray("crate"), "founding.json.pieces[0]: should be a piece of construction.json");
         yield return Case("founding.json", r => r["names"]![1] = "Ada", "founding.json.names[1]: \"Ada\" is there twice");
         yield return Case("founding.json", r => r["supplies"]!["gold"] = 5, "founding.json.supplies.gold: no good \"gold\"");
         yield return Case("founding.json", r => r["bedroll_each"] = 1, "founding.json.bedroll_each: should be true or false");

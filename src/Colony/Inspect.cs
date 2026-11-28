@@ -366,7 +366,8 @@ public static class Inspect
         foreach (var inventory in colony.Stocks.Inventories.Where(i => i.Holder == Holder.Store && On(i, x, y)))
         {
             bool spring = work?.Springs.Contains(inventory.Id) == true;
-            string holds = inventory.Capacity is int capacity ? " (of " + capacity + ")" : "";
+            string holds = inventory.Capacity is int capacity ? " (of " + capacity + ")"
+                         : inventory.Pile != null && work != null ? TileFill(colony, work, inventory) : "";
             lines.Add(new Line(spring ? "Water" : "Store", inventory.Name + ": " + Goods(colony, inventory.Goods, trace) + holds
                                                          + (inventory.Emptying ? " (being emptied)" : "")));
             if (spring)
@@ -491,11 +492,11 @@ public static class Inspect
             if (store.Mark != WaterMark.None)
                 commands.Add(new Command("Drink freely", 'U', "The water of " + store.Name + " is drunk as it is again", () => work.SetMark(id, WaterMark.None)));
         }
-        foreach (var pile in colony.Stocks.Inventories.Where(i => i.Area is Area a && a.Covers(x, y) && !i.Emptying).ToList())
+        foreach (var pile in colony.Stocks.Piles.Where(p => p.Area.Covers(x, y) && !p.Emptying).ToList())
         {
-            var id = pile.Id;
+            int number = pile.Number;
             commands.Add(new Command("Remove stockpile", 'R', "Carry everything in " + pile.Name + " to the other stores, then remove it",
-                () => work.RemoveStockpile(id)));
+                () => work.RemoveStockpile(number)));
         }
         if (work.GatheringAt(x, y) is Gathering gathering)
         {
@@ -531,6 +532,20 @@ public static class Inspect
             if (colony.Work!.WhyBuild(p.Id) is Explanation why)
                 list.Add(new Waiting(p.X, p.Y, (p.Felling ? "Felling: " : p.Removing ? "Taking down: " : "") + colony.Work!.KindOf(p).Name, why));
         return list;
+    }
+
+    // How full a stockpile tile is (step 30a, library Review 45 D3): " (40 of 66 timber, 12 on the way)"; an empty
+    // one says what it may hold.
+    static string TileFill(Colony colony, Work work, Inventory tile)
+    {
+        var rules = Rules(colony);
+        var coming = work.OnTheWay(tile.Id);
+        string? good = tile.Goods.Keys.FirstOrDefault() ?? coming.Keys.FirstOrDefault();
+        if (good == null)
+            return " (one good, up to " + rules.StockpileTileLitres.ToString("0", CultureInfo.InvariantCulture) + " L; no water)";
+        int on = coming.GetValueOrDefault(good);
+        return " (" + tile.Count(good) + " of " + work.TileHolds(good) + " " + rules.Goods[good].Name.ToLowerInvariant()
+               + (on > 0 ? ", " + on + " on the way" : "") + ")";
     }
 
     // Whether an inventory is on tile (x, y): its area covers it, or it stands there.

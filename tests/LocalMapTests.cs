@@ -275,7 +275,7 @@ public class LocalMapTests(ITestOutputHelper output)
         var (colony, carts) = Founding.Found(7, Arrival, Real, map);
         var work = colony.Work!;
         Assert.Equal((32.5, 32.5), (carts.X, carts.Y));
-        Assert.Equal(60, carts.Count("water"));
+        Assert.Equal(60, TestContent.FoundersWater(colony).Count("water"));
         Assert.Equal(3, work.Workers.Count);
         var spring = colony.Stocks[Assert.Single(work.Springs)];
         Assert.Equal("The brook", spring.Name);
@@ -317,12 +317,13 @@ public class LocalMapTests(ITestOutputHelper output)
         var dry = Map(Enumerable.Repeat(new string('g', 20), 20).ToArray(), water: null);
         var (colony, carts) = Founding.Found(7, Arrival, Real, dry);
         Assert.Empty(colony.Work!.Springs);
-        Assert.Equal(60, carts.Count("water"));
-        // The founders drink from the carts.
+        var barrel = TestContent.FoundersWater(colony);
+        Assert.Equal(60, barrel.Count("water"));
+        // The founders drink from their barrel.
         var ada = colony.Work.Workers.First();
         ada.Needs["thirst"].Level = 90;
         colony.RunMinutes(60);
-        Assert.True(carts.Count("water") < 60);
+        Assert.True(barrel.Count("water") < 60);
         // By the sea, salt water is no drink.
         var shore = Map(Enumerable.Range(0, 20).Select(y => y < 4 ? new string('s', 20) : new string('g', 20)).ToArray(), water: "sea");
         Assert.Empty(Founding.Found(7, Arrival, Real, shore).Colony.Work!.Springs);

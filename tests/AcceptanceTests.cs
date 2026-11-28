@@ -21,9 +21,10 @@ public class AcceptanceTests
     {
         var content = SanitationTests.Tweaked(foulEvery: 1, lasts: 3, signs: 0.5, illness: 1, onset: 6, ill: 24);
         var (colony, carts) = Founding.Found(seed, Start, content, SanitationTests.Map(40, 30));
-        // The carts' water is spilt: the colony lives on the brook from the start.
-        var spilt = colony.Stocks.Reserve(carts.Id, "water", carts.Count("water"), "spilt").Reservation!;
-        colony.Stocks.Make(colony.Ids.Next<OperationId>(), colony.Now.Tick, new[] { spilt.Id }, carts.Id, new Dictionary<string, int>());
+        // The founders' water is spilt: the colony lives on the brook from the start.
+        var barrel = TestContent.FoundersWater(colony);
+        var spilt = colony.Stocks.Reserve(barrel.Id, "water", barrel.Count("water"), "spilt").Reservation!;
+        colony.Stocks.Make(colony.Ids.Next<OperationId>(), colony.Now.Tick, new[] { spilt.Id }, barrel.Id, new Dictionary<string, int>());
         colony.Work!.Plan("water_barrel", 26, 22);
         colony.Work.Plan("wash_basin", 24, 22);
         return colony;

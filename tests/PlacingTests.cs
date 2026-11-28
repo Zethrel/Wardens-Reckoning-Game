@@ -96,10 +96,12 @@ public class PlacingTests
         Assert.Equal("(4, 32) is already under Stockpile 1.", no.Why);
         Assert.Equal("Stockpile 2", work.PlaceStockpile(new Area(10, 30, 1, 1)).Pile!.Name);
         // Stockpile 1 removed: its number is free again.
-        work.RemoveStockpile(first.Id);
-        Assert.DoesNotContain(colony.Stocks.Inventories, i => i.Id == first.Id);
+        var firstTiles = first.Tiles.Select(t => t.Id).ToList();
+        work.RemoveStockpile(first.Number);
+        Assert.DoesNotContain(colony.Stocks.Inventories, i => firstTiles.Contains(i.Id));
+        Assert.Null(colony.Stocks.Pile(first.Number));
         Assert.Equal("Stockpile 1", work.PlaceStockpile(new Area(2, 30, 3, 3)).Pile!.Name);
-        Assert.Throws<ArgumentException>(() => work.RemoveStockpile(colony.Stocks.Inventories.First(i => i.Area == null).Id));
+        Assert.Throws<ArgumentException>(() => work.RemoveStockpile(9));
     }
 
     [Fact]
@@ -115,12 +117,13 @@ public class PlacingTests
         int held = pile.Goods.Values.Sum();
         Assert.True(held > 0);
         var other = work.PlaceStockpile(new Area(2, 30, 3, 3)).Pile!;
-        work.RemoveStockpile(pile.Id);
-        Assert.Contains(" (being emptied)", Inspect.Tile(colony, 26, 22).Lines.Single(l => l.Label == "Store").Text);
-        Assert.True(Until(colony, () => colony.Stocks.Inventories.All(i => i.Id != pile.Id), 3 * 24 * 60), "the stockpile was never removed");
+        var tiles = pile.Tiles.Select(t => t.Id).ToList();
+        work.RemoveStockpile(pile.Number);
+        Assert.Contains(" (being emptied)", Inspect.Tile(colony, pile.Tiles[0].Area!.X, pile.Tiles[0].Area!.Y).Lines.Single(l => l.Label == "Store").Text);
+        Assert.True(Until(colony, () => colony.Stocks.Pile(pile.Number) == null, 3 * 24 * 60), "the stockpile was never removed");
         // Everything it held is in the other one (some may have been eaten or drunk on the way).
         Assert.InRange(other.Goods.Values.Sum(), held - 40, held);
-        Assert.Contains(pile.Id, colony.Stocks.Closed);
+        Assert.All(tiles, id => Assert.Contains(id, colony.Stocks.Closed));
         // The save keeps it closed.
         Assert.Equal(ColonySave.Text(colony), ColonySave.Text(ColonySave.Read(ColonySave.Text(colony), Real)));
     }
@@ -131,9 +134,10 @@ public class PlacingTests
         var (colony, _) = Founded();
         var work = colony.Work!;
         var pile = work.PlaceStockpile(new Area(2, 30, 2, 2)).Pile!;
-        colony.Stocks.Arrive(colony.Ids.Next<OperationId>(), colony.Now.Tick, pile.Id, "timber", 5);
-        work.RemoveStockpile(pile.Id);
-        Assert.Contains(colony.Stocks.Inventories, i => i.Id == pile.Id);          // not while it holds timber
+        colony.Stocks.Arrive(colony.Ids.Next<OperationId>(), colony.Now.Tick, pile.Tiles[0].Id, "timber", 5);
+        work.RemoveStockpile(pile.Number);
+        Assert.Contains(colony.Stocks.Inventories, i => i.Id == pile.Tiles[0].Id);  // not while it holds timber
+        Assert.Single(pile.Tiles);                                                  // the empty tiles are gone already
         Assert.DoesNotContain(Inspect.Commands(colony, 2, 30), c => c.Label == "Remove stockpile");
         // An empty store with no area (a crate) is not offered to be emptied.
         var crate = colony.Stocks.Open("Crate", Holder.Store, 20.5, 20.5);
@@ -175,7 +179,7 @@ public class PlacingTests
         var remove = Inspect.Commands(colony, 3, 31).Single(c => c.Label == "Remove stockpile");
         Assert.Equal(("Remove stockpile", 'R'), (remove.Label, remove.Key));
         remove.Run();
-        Assert.DoesNotContain(colony.Stocks.Inventories, i => i.Id == pile.Id);
+        Assert.Null(colony.Stocks.Pile(pile.Number));
     }
 
     [Fact]

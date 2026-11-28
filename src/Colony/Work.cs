@@ -983,17 +983,38 @@ public sealed partial class Work
         places.Select(i => (Place: i, Far: Far(x, y, i.X, i.Y))).Where(p => !double.IsPositiveInfinity(p.Far))
               .OrderBy(p => p.Far).ThenBy(p => p.Place.Id.Value).Select(p => p.Place).FirstOrDefault();
 
-    /// <summary>The nearest store taking `good` with room for it (the lower number on a tie), or null.</summary>
+    /// <summary>
+    /// The nearest store taking `good` with room for it (the lower number on a tie), or null. A stockpile is one
+    /// place to choose (step 30a): its tile for the good (StockpileTile), so the walks measured are one a
+    /// stockpile, not one a tile.
+    /// </summary>
     Inventory? NearestStore(string good, double x, double y, InventoryId? except = null) =>
-        Nearest(Stocks.Inventories.Where(i => i.Takes(good) && i.Id != except && RoomIn(i) > 0), x, y);
+        Nearest(Stocks.Inventories.Where(i => i.Pile == null && i.Takes(good) && i.Id != except && RoomIn(i, good) > 0)
+                      .Concat(Stocks.Piles.Select(p => StockpileTile(p, good, x, y, except)).OfType<Inventory>()), x, y);
+
+    /// <summary>
+    /// The tile of stockpile `pile` that `good` coming from (x, y) would go to, or null if none has room: one that
+    /// already holds it or has it on the way (so a pile is filled before another is begun), else an empty one; of
+    /// those, the nearest to (x, y) in a straight line (the tiles of a stockpile are all open ground, side by side),
+    /// the first row by row on a tie.
+    /// </summary>
+    Inventory? StockpileTile(Stockpile pile, string good, double x, double y, InventoryId? except = null)
+    {
+        if (pile.Emptying)
+            return null;
+        var open = pile.Tiles.Where(t => t.Id != except && t.Takes(good) && RoomIn(t, good) > 0).ToList();
+        var started = open.Where(t => t.Count(good) > 0 || Coming(t.Id).Any()).ToList();
+        return (started.Count > 0 ? started : open)
+            .OrderBy(t => (t.X - x) * (t.X - x) + (t.Y - y) * (t.Y - y)).ThenBy(t => t.Id.Value).FirstOrDefault();
+    }
 
     /// <summary>Units of `good` one person can carry.</summary>
     int CarryUnits(string good) => Math.Max(1, (int)Math.Floor(content.CarryKg / content.Goods[good].MassKg));
 
-    /// <summary>A stockpile (step 15b, library Construction §13.1): a store laid over a block of tiles, `width` by
-    /// `height` from tile (x, y), all of them open ground. It takes every good until told otherwise
-    /// (`Accepts`).</summary>
-    public Inventory AddStockpile(string name, int x, int y, int width, int height)
+    /// <summary>A stockpile (step 15b, library Construction §13.1; step 30a, library Review 45): a block of tiles,
+    /// `width` by `height` from tile (x, y), all of them open ground, each tile a store of its own, numbered with the
+    /// lowest number not in use. It takes every good but liquids until told otherwise (`Accepts`).</summary>
+    public Stockpile AddStockpile(string name, int x, int y, int width, int height)
     {
         var ground = Ground ?? throw new InvalidOperationException("a stockpile needs ground to lie on");
         if (width < 1 || height < 1)
@@ -1002,9 +1023,10 @@ public sealed partial class Work
         foreach (var (tx, ty) in area.Tiles)
             if (!ground.Open(tx, ty))
                 throw new ArgumentException("tile (" + tx + ", " + ty + ") is not open ground");
-        var pile = Stocks.Open(name, Holder.Store, x + width / 2.0, y + height / 2.0);
-        pile.Area = area;
-        return pile;
+        int number = 1;
+        while (Stocks.Pile(number) != null)
+            number++;
+        return Stocks.OpenPile(number, name, area);
     }
 
     /// <summary>
@@ -1025,7 +1047,7 @@ public sealed partial class Work
                 var to = NearestStore(good, store.X, store.Y);
                 if (to == null)
                     continue;
-                NewHaul(store.Id, to.Id, good, Math.Min(Math.Min(free, CarryUnits(good)), RoomIn(to)), "move " + content.Goods[good].Name.ToLowerInvariant() + " to " + to.Name);
+                NewHaul(store.Id, to.Id, good, Math.Min(Math.Min(free, CarryUnits(good)), RoomIn(to, good)), "move " + content.Goods[good].Name.ToLowerInvariant() + " to " + to.Name);
                 return;                                          // one at a time
             }
     }
@@ -1047,7 +1069,7 @@ public sealed partial class Work
                 site.Blocked = "no store takes " + good;
                 continue;
             }
-            NewHaul(site.Output, store.Id, good, Math.Min(Math.Min(free, CarryUnits(good)), RoomIn(store)), "store the " + good);
+            NewHaul(site.Output, store.Id, good, Math.Min(Math.Min(free, CarryUnits(good)), RoomIn(store, good)), "store the " + good);
         }
         if (site.Recipe is not string id)
             return;

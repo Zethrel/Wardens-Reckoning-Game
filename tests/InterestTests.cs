@@ -17,7 +17,7 @@ public class InterestTests
     // second at (30, 15), the third stopped. A wall at (12, 15) with its timber there, its building open.
     static (Colony.Colony Colony, Worker Near, Worker Far, Job Build) Two()
     {
-        var colony = Founding.Found(7, Start, SanitationTests.Tweaked(), SanitationTests.Map(40, 30)).Colony;
+        var colony = TestContent.WaterInCarts(Founding.Found(7, Start, SanitationTests.Tweaked(), SanitationTests.Map(40, 30))).Colony;
         var work = colony.Work!;
         var all = work.Workers.ToList();
         foreach (var w in all)

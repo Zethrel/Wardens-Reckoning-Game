@@ -55,7 +55,7 @@ public class InspectTests
         var shown = Inspect.Tile(colony, cx, cy);
         Assert.Equal("Tile (24, 20)", shown.Title);
         Assert.Equal("Grass, walked at 80%", Text(shown, "Ground"));
-        Assert.Equal(carts.Name + ": 20 Lumber, 30 Travel ration, 50 Timber, 60 Water, 50 Wheat", Text(shown, "Store"));   // by the goods' ids
+        Assert.Equal(carts.Name + ": 20 Lumber, 30 Travel ration, 50 Timber, 50 Wheat", Text(shown, "Store"));   // by the goods' ids
         Assert.Equal("outdoors", Text(shown, "Shelter"));
         var ada = colony.Work!.Workers.First();
         var (ax, ay) = Ground.TileOf(ada.X, ada.Y);

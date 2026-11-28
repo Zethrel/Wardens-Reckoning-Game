@@ -391,13 +391,17 @@ public partial class ColonyView : Node2D
         // Stores: a stockpile's area outlined, the carts and other stores as a box with their first letter.
         var springs = work.Springs.ToHashSet();
         // (A water barrel's or a wash basin's water is its piece: drawn with the pieces, not as a store.)
-        foreach (var inventory in c.Stocks.Inventories.Where(i => i.Holder == Holder.Store && i.Capacity == null))
+        // A stockpile (step 30a): its whole block outlined once; each of its tiles is a store of its own, drawn with
+        // a stand-in pile when it holds something (the pile pictures come with step 30b).
+        foreach (var pile in c.Stocks.Piles)
         {
-            if (inventory.Area is Area area)
-            {
-                DrawRect(new Rect2(area.X, area.Y, area.Width, area.Height), new Color(0.95f, 0.9f, 0.7f), false, 0.1f);
-                continue;
-            }
+            var area = pile.Area;
+            DrawRect(new Rect2(area.X, area.Y, area.Width, area.Height), new Color(0.95f, 0.9f, 0.7f), false, 0.1f);
+            foreach (var tile in pile.Tiles.Where(t => t.Goods.Count > 0))
+                DrawPile(tile, new Vector2((float)tile.X, (float)tile.Y));
+        }
+        foreach (var inventory in c.Stocks.Inventories.Where(i => i.Holder == Holder.Store && i.Capacity == null && i.Pile == null))
+        {
             var middle = new Vector2((float)inventory.X, (float)inventory.Y);
             if (springs.Contains(inventory.Id))
             {

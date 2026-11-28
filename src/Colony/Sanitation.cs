@@ -149,13 +149,13 @@ public sealed partial class Work
                 continue;
             }
             var to = Nearest(Stocks.Inventories.Where(i => i.Takes(content.Drink.Good) && i.Mark == WaterMark.None && i.Id != water.Id
-                                                           && RoomIn(i) > 0), water.X, water.Y);
+                                                           && RoomIn(i, content.Drink.Good) > 0), water.X, water.Y);
             if (to == null)
             {
                 boilWhy[water.Id.Value] = "waiting for somewhere to put boiled water: no unmarked store with room takes water";
                 continue;
             }
-            int litres = Math.Min(Math.Min(rules.BoilLitres, Stocks.Free(water.Id, good)), RoomIn(to));
+            int litres = Math.Min(Math.Min(rules.BoilLitres, Stocks.Free(water.Id, good)), RoomIn(to, content.Drink.Good));
             var claims = new List<ReservationId>
             {
                 Stocks.Reserve(fuel.Id, rules.Fuel, rules.FuelUnits, "fuel to boil water").Reservation!.Id,

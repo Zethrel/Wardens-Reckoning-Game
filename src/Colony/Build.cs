@@ -452,6 +452,19 @@ public sealed partial class Work
         }
     }
 
+    /// <summary>
+    /// A piece the founders brought, set up finished on tile (x, y) without being built (step 30a, library Review
+    /// 45: their water barrel): on the ground as a built one is, and, if it holds water, its store, which is
+    /// returned (otherwise null).
+    /// </summary>
+    public Inventory? SetUp(string piece, int x, int y, string? name = null)
+    {
+        var kind = content.Pieces[piece];
+        foreach (var (tx, ty) in Footprint(kind, x, y))
+            Ground!.AddPiece(piece, kind.Blocks, tx, ty, kind.Encloses, kind.Speed);
+        return kind.HoldsLitres > 0 ? AddContainer(kind, x, y, name) : null;
+    }
+
     /// <summary>Why a project is waiting (FP-04, FP-06): for the player, a next step and a trace; null if it is
     /// being worked or does not exist.</summary>
     public Explanation? WhyBuild(BuildingId id)

@@ -14,7 +14,12 @@ public sealed class ContentException(IReadOnlyList<string> problems)
 }
 
 /// <summary>One kind of goods: how heavy and how big one unit is.</summary>
-public sealed record Good(string Id, string Name, double MassKg, double VolumeL);
+public sealed record Good(string Id, string Name, double MassKg, double VolumeL)
+{
+    /// <summary>A liquid (step 30a, library Review 45: water and fouled water): kept only in water barrels and wash
+    /// basins, or drawn from a source, never on an open stockpile tile.</summary>
+    public bool Liquid { get; init; }
+}
 
 /// <summary>A kind of workshop (a hand quern...).</summary>
 public sealed record Workshop(string Id, string Name);
@@ -213,6 +218,9 @@ public sealed record FoundingRules(int Founders, IReadOnlyList<string> Names, IR
     /// <summary>The workplaces the founders bring and set up beside their carts (step 28b, library Review 44 D8: a
     /// sawhorse), by workshop id.</summary>
     public IReadOnlyList<string> Workplaces { get; init; } = Array.Empty<string>();
+    /// <summary>The pieces the founders bring and set up beside their carts (step 30a, library Review 45: a water
+    /// barrel), by piece id. The liquids among the supplies arrive in them, never in the carts.</summary>
+    public IReadOnlyList<string> Pieces { get; init; } = Array.Empty<string>();
 }
 
 /// <summary>
@@ -346,6 +354,9 @@ public sealed class Content
     public TestGround TestGround { get; private init; } = new(1, 1, Array.Empty<Obstacle>());
     /// <summary>The kinds of tree that can be felled, by the obstacle's kind (step 28a).</summary>
     public IReadOnlyDictionary<string, TreeKind> Trees { get; private init; } = new Dictionary<string, TreeKind>();
+    /// <summary>What one open stockpile tile holds, in litres (step 30a, library Review 45: 1,000 L;
+    /// construction.json "stockpiles"). A tile holds one good at a time: as many whole units as fit.</summary>
+    public double StockpileTileLitres { get; private init; }
     /// <summary>
     /// A fingerprint of all the content (step 16): the SHA-256 of every file's JSON in a fixed form (spacing and
     /// line endings do not count, so a file checked out with Windows line endings has the same fingerprint). A save
@@ -435,17 +446,18 @@ public sealed class Content
         if (Open("goods.json", "goods") is JsonObject g)
             foreach (var (item, at) in check.List(g, "goods.json", "goods"))
             {
-                check.Keys(item, at, "id", "name", "mass_kg", "volume_l");
+                check.Keys(item, at, "id", "name", "mass_kg", "volume_l", "liquid");
                 string? id = check.Id(item, at, IdShape);
                 string? name = check.Text(item, at, "name");
                 double? mass = check.Positive(item, at, "mass_kg");
                 double? volume = check.Positive(item, at, "volume_l");
+                bool? liquid = check.Bool(item, at, "liquid");
                 if (id == null)
                     continue;
                 if (goods.ContainsKey(id))
                     problems.Add(at + ": a second good with the id \"" + id + "\"");
-                else if (name != null && mass != null && volume != null)
-                    goods[id] = new Good(id, name, mass.Value, volume.Value);
+                else if (name != null && mass != null && volume != null && liquid != null)
+                    goods[id] = new Good(id, name, mass.Value, volume.Value) { Liquid = liquid.Value };
             }
 
         // Workshops and recipes.
@@ -669,8 +681,17 @@ public sealed class Content
         var templates = new SortedDictionary<string, Template>(StringComparer.Ordinal);
         var surfaces = new SortedDictionary<string, Surface>(StringComparer.Ordinal);
         var trees = new SortedDictionary<string, TreeKind>(StringComparer.Ordinal);
-        if (Open("construction.json", "surfaces", "pieces", "trees", "templates", "test_ground") is JsonObject k)
+        double stockpileLitres = 0;
+        if (Open("construction.json", "stockpiles", "surfaces", "pieces", "trees", "templates", "test_ground") is JsonObject k)
         {
+            // What one open stockpile tile holds (step 30a, library Review 45: 1,000 L, by volume).
+            if (k["stockpiles"] is JsonObject sp)
+            {
+                check.Keys(sp, "construction.json.stockpiles", "tile_litres");
+                stockpileLitres = check.Positive(sp, "construction.json.stockpiles", "tile_litres") ?? 0;
+            }
+            else if (k.ContainsKey("stockpiles"))
+                problems.Add("construction.json.stockpiles: should be a table with \"tile_litres\"");
             foreach (var (item, at) in check.List(k, "construction.json", "surfaces"))
             {
                 check.Keys(item, at, "id", "name", "speed");
@@ -1220,7 +1241,7 @@ public sealed class Content
 
         // Who founds the colony.
         FoundingRules? founding = null;
-        if (Open("founding.json", "founders", "names", "supplies", "workplaces", "bedroll_each", "skills", "interests") is JsonObject f)
+        if (Open("founding.json", "founders", "names", "supplies", "workplaces", "pieces", "bedroll_each", "skills", "interests") is JsonObject f)
         {
             int? founders = check.Int(f, "founding.json", "founders", 1);
             var names = new List<string>();
@@ -1249,6 +1270,25 @@ public sealed class Content
                         problems.Add("founding.json.workplaces[" + i + "]: should be a workshop of recipes.json (there are: " + string.Join(", ", workshops.Keys) + ")");
             else if (f.ContainsKey("workplaces"))
                 problems.Add("founding.json.workplaces: should be a list of workshops");
+            // The pieces they bring, set up beside the carts (step 30a, library Review 45: a water barrel, holding
+            // the water they bring): each a piece of construction.json; the liquids they bring must fit in them.
+            var foundingPieces = new List<string>();
+            if (f["pieces"] is JsonArray pl)
+                for (int i = 0; i < pl.Count; i++)
+                    if (pl[i] is JsonValue pv && pv.TryGetValue(out string? piece) && pieces.ContainsKey(piece))
+                        foundingPieces.Add(piece);
+                    else
+                        problems.Add("founding.json.pieces[" + i + "]: should be a piece of construction.json (there are: " + string.Join(", ", pieces.Keys) + ")");
+            else if (f.ContainsKey("pieces"))
+                problems.Add("founding.json.pieces: should be a list of pieces");
+            if (supplies != null)
+            {
+                int liquid = supplies.Where(s => goods.TryGetValue(s.Key, out var good) && good.Liquid).Sum(s => s.Value);
+                int holds = foundingPieces.Sum(p => pieces[p].HoldsLitres);
+                if (liquid > holds)
+                    problems.Add("founding.json: the founders bring " + liquid + " L of liquids, but their pieces hold only " + holds
+                                 + " L (liquids are never kept on open ground: bring a water barrel in \"pieces\")");
+            }
             bool? each = check.Bool(f, "founding.json", "bedroll_each");
             // A founder's proficiency in each skill is drawn from its range (step 23a); every skill has one.
             var drawn = new SortedDictionary<string, (int, int)>(StringComparer.Ordinal);
@@ -1291,7 +1331,7 @@ public sealed class Content
             else if (f.ContainsKey("interests"))
                 problems.Add("founding.json.interests: should be a table with \"enjoys\" and \"dislikes\"");
             if (founders != null && supplies != null && each != null)
-                founding = new FoundingRules(founders.Value, names, supplies, each.Value) { Skills = drawn, Interests = interests, Workplaces = workplaces };
+                founding = new FoundingRules(founders.Value, names, supplies, each.Value) { Skills = drawn, Interests = interests, Workplaces = workplaces, Pieces = foundingPieces };
         }
 
         // The ice hole named by the water rules is a piece that opens ice; the wash's good is the drink's.
@@ -1396,7 +1436,7 @@ public sealed class Content
         return new Content(goods, workshops, recipes, carry, walk, pickup, drop)
         {
             Needs = needs, Eat = eat!, Drink = drink!, Wash = wash!, Water = waterRules!, Sanitation = sanitation!, UpsetStomach = stomach!, BedrollPerHour = bedroll, GroundPerHour = ground, SpringPerDay = spring, CommandLimit = commandLimit,
-            Schedules = schedules, DefaultSchedule = defaultSchedule!, Pieces = pieces, Trees = trees, TestGround = testGround!,
+            Schedules = schedules, DefaultSchedule = defaultSchedule!, Pieces = pieces, Trees = trees, StockpileTileLitres = stockpileLitres, TestGround = testGround!,
             Templates = templates, Founding = founding!, Surfaces = surfaces,
             ThinkFrom = think!.Value.Item1, ThinkTo = think.Value.Item2,
             Skills = skills, SkillFor = skillFor, Ranks = ranks, SkillSpeed = paces, StandardProficiency = standard!.Value,

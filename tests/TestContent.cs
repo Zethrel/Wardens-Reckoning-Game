@@ -79,6 +79,30 @@ internal static class TestContent
     /// its materials at once (step 21c), so its hauls not yet picked up are dropped first; otherwise they would
     /// bring more on top.
     /// </summary>
+    /// <summary>The founders' water barrel (step 30a): where the water they brought is.</summary>
+    public static Inventory FoundersWater(Colony.Colony colony) =>
+        colony.Stocks.Inventories.Single(i => i.Name == "The founders' water barrel");
+
+    /// <summary>
+    /// For tests of water written before step 30a: the founders' water moved from their barrel into the carts, and
+    /// the barrel's store closed (its piece stays on the ground), so the carts are again the one store of water
+    /// they brought and nobody fetches water to top up a barrel. The game itself never keeps water in the carts.
+    /// </summary>
+    public static (Colony.Colony Colony, Inventory Carts) WaterInCarts((Colony.Colony Colony, Inventory Carts) founded)
+    {
+        var (colony, carts) = founded;
+        var barrel = FoundersWater(colony);
+        foreach (var job in colony.Work!.Jobs.Where(j => j.To == barrel.Id || j.From == barrel.Id).ToList())
+            colony.Work.Cancel(job.Id);                    // water asked for to top it up
+        foreach (var (good, n) in barrel.Goods.ToList())
+        {
+            var claim = colony.Stocks.Reserve(barrel.Id, good, n, "test").Reservation!;
+            colony.Stocks.Move(colony.Ids.Next<OperationId>(), colony.Now.Tick, claim.Id, carts.Id);
+        }
+        colony.Stocks.Close(barrel.Id);
+        return (colony, carts);
+    }
+
     public static void Deliver(Colony.Colony colony, Project project, string good, int amount)
     {
         foreach (var haul in colony.Work!.Jobs.Where(j => j.Kind == JobKind.Haul && j.To == project.Stock
