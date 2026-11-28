@@ -594,8 +594,9 @@ public static class ColonySave
                 continue;
             var goods = tile.Goods.Keys.Union(coming.Keys).ToList();
             string good = goods[0];
+            // Compared with the room left, so no sum can grow past a whole number's limit and wrap round.
             if (goods.Count > 1 || content.Goods[good].Liquid
-                || tile.Count(good) + coming.GetValueOrDefault(good) > content.TileHolds(good))
+                || coming.GetValueOrDefault(good) > content.TileHolds(good) - tile.Count(good))
                 throw new ColonySaveException("the jobs bring " + string.Join(", ", coming.Select(c => c.Value + " " + c.Key))
                     + " to a tile of " + tile.Pile!.Name + " holding " + (tile.Goods.Count == 0 ? "nothing" : string.Join(", ", tile.Goods.Select(g => g.Value + " " + g.Key)))
                     + ": more than it holds, or another good");
@@ -1203,7 +1204,7 @@ public static class ColonySave
             // A stockpile's tile (step 30a): one tile of its stockpile, with no list or emptying of its own, named
             // after it; a tile of no stockpile is not one.
             // (Missing in saves from step 30a before its fix: not loose, as no loose pile existed then.)
-            inventory.Loose = o["loose"] is null ? false : o["loose"] is JsonValue lv && lv.TryGetValue(out bool loose)
+            inventory.Loose = !o.ContainsKey("loose") ? false : o["loose"] is JsonValue lv && lv.TryGetValue(out bool loose)
                 ? loose : throw new ColonySaveException(at + ".loose is not true or false");
             if (inventory.Loose && (holder != Holder.Store || !inventory.Emptying || o["pile"] is not null))
                 throw new ColonySaveException(at + " is loose, so it is a store being emptied, and no stockpile's tile");

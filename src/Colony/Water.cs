@@ -179,7 +179,8 @@ public sealed partial class Work
 
     /// <summary>Units of each good on their way to an inventory (carried, or boiled for it).</summary>
     public IReadOnlyDictionary<string, int> OnTheWay(InventoryId to) =>
-        Coming(to).GroupBy(j => j.Good!).ToDictionary(g => g.Key, g => g.Sum(j => j.Amount), StringComparer.Ordinal);
+        Coming(to).GroupBy(j => j.Good!)
+                  .ToDictionary(g => g.Key, g => (int)Math.Min(int.MaxValue, g.Sum(j => (long)j.Amount)), StringComparer.Ordinal);
 
     /// <summary>The jobs bringing goods to an inventory: hauls, and water boiled for it.</summary>
     IEnumerable<Job> Coming(InventoryId to) => jobs.Values.Where(j => j.Kind is JobKind.Haul or JobKind.Boil && j.To == to);

@@ -373,7 +373,9 @@ public sealed class Content
         if (count <= 0)
             return 0;
         int holds = TileHolds(good);
-        double share = holds == 0 ? 1 : (double)count / holds;
+        if (count >= holds)                                // full (or more, lying elsewhere): always the last
+            return PileTiers.Count;
+        double share = (double)count / holds;
         for (int i = 0; i < PileTiers.Count; i++)
             if (share <= PileTiers[i] + 1e-9)
                 return i + 1;

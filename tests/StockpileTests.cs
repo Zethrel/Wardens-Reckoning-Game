@@ -254,4 +254,24 @@ public class StockpileTests
         // Lumber holds 250 to a tile: 60 is still small.
         Assert.Equal(1, Real.PileTier("lumber", 60));
     }
+
+    [Fact]
+    public void A_full_tile_shows_the_full_pile_whatever_the_tiers_and_a_save_refuses_loose_null()
+    {
+        // Tiers just under 1 before the last (allowed by the content check): a full tile is still the full picture.
+        var files = TestContent.Files();
+        var construction = JsonNode.Parse(files["construction.json"]!)!;
+        construction["stockpiles"]!["tiers"] = new JsonArray(0.5, 0.75, 0.9999999995, 1.0);
+        files["construction.json"] = construction.ToJsonString();
+        var odd = Content.Read(files);
+        Assert.Equal(4, odd.PileTier("timber", 66));
+        Assert.Equal(4, odd.PileTier("timber", 80));
+        Assert.Equal(3, odd.PileTier("timber", 65));
+        // "loose": null is not "no loose": refused.
+        var (colony, _) = Founding.Found(7, Arrival, Real, 24, 24);
+        var save = JsonNode.Parse(ColonySave.Text(colony))!.AsObject();
+        save["inventories"]!.AsArray()[0]!["loose"] = null;
+        Assert.Contains(".loose is not true or false",
+                        Assert.Throws<ColonySaveException>(() => ColonySave.Opening(save.ToJsonString(), Real, acceptChanged: true)).Message);
+    }
 }
