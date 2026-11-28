@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "stockpiles": { "tile_litres": 1000 },
+  "stockpiles": { "tile_litres": 1000, "tiers": [0.25, 0.5, 0.75, 1.0] },
   "surfaces": [
     { "id": "road", "name": "Road", "speed": 1.0 },
     { "id": "grass", "name": "Grass", "speed": 0.8 },

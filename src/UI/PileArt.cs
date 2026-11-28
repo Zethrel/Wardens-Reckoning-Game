@@ -1,0 +1,72 @@
+// Copyright (c) 2026 Zethrel. All rights reserved. See LICENSE.
+using Godot;
+
+namespace WardensReckoning.UI;
+
+/// <summary>
+/// The pile pictures for goods lying on the ground (step 30b, library Review 45 D2 and D3): the resource test's final
+/// set (`res://assets/prototype-resources-final/`, its README says where each comes from). They are trial art, not
+/// adopted: the maintainer judges them in the game.
+///
+/// Each good with pictures has four, one for each tier of how full a tile is: `small`, `medium`, `large`, `full`
+/// (the content's "tiers" say at what share each begins). Each comes in two sizes for the same place on the ground:
+/// `compact/` (32 pixels a tile, the trees' scale) and `fine/` (64 pixels a tile, twice the detail when zoomed in).
+/// A picture's width in tiles is its width in pixels divided by its size's pixels a tile, so the full pile of the
+/// widest good is one tile across.
+///
+/// A good without pictures (the travel ration, for now) is drawn as before, as a stand-in (ColonyView.DrawPile).
+/// </summary>
+public sealed class PileArt
+{
+    const string Folder = "res://assets/prototype-resources-final/";
+
+    /// <summary>Which pictures each good uses (good id: picture name). Wheat is drawn as the grain pile.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Pictures = new Dictionary<string, string>
+    {
+        ["timber"] = "timber",
+        ["lumber"] = "lumber",
+        ["wheat"] = "grain",
+        ["flour"] = "flour",
+    };
+
+    /// <summary>The tiers' names, smallest first (a picture is named "timber_small" and so on).</summary>
+    public static readonly string[] Tiers = { "small", "medium", "large", "full" };
+
+    // (good, tier 1 to 4, fine): the picture.
+    readonly Dictionary<(string, int, bool), Texture2D> loaded = new();
+
+    /// <summary>The pictures that could not be read ("compact/timber_small"); those piles are drawn as stand-ins.</summary>
+    public List<string> Missing { get; } = new();
+
+    public PileArt()
+    {
+        foreach (var (good, name) in Pictures)
+            for (int tier = 1; tier <= Tiers.Length; tier++)
+                foreach (bool fine in new[] { false, true })
+                {
+                    string file = (fine ? "fine/" : "compact/") + name + "_" + Tiers[tier - 1] + ".png";
+                    if (ResourceLoader.Exists(Folder + file) && GD.Load<Texture2D>(Folder + file) is Texture2D picture)
+                        loaded[(good, tier, fine)] = picture;
+                    else
+                        Missing.Add(file);
+                }
+    }
+
+    /// <summary>
+    /// The picture for `tier` (1 to 4; a content with other tiers is fitted to these four) of `good`, fine or compact,
+    /// with the size it is drawn at in tiles; or null if there is none.
+    /// </summary>
+    public (Texture2D Picture, Vector2 Size)? Of(string good, int tier, int tiers, bool fine)
+    {
+        if (tier < 1)
+            return null;
+        // Four pictures for any number of tiers: the last tier is always the full one.
+        int shown = tiers <= 1 ? Tiers.Length : 1 + (int)Math.Round((tier - 1) * (Tiers.Length - 1) / (double)(tiers - 1));
+        if (!loaded.TryGetValue((good, shown, fine), out var picture)
+            && !loaded.TryGetValue((good, shown, !fine), out picture))
+            return null;
+        bool isFine = loaded.TryGetValue((good, shown, fine), out _) ? fine : !fine;
+        float perTile = isFine ? 64f : 32f;
+        return (picture, new Vector2(picture.GetWidth() / perTile, picture.GetHeight() / perTile));
+    }
+}

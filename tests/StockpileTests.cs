@@ -216,4 +216,42 @@ public class StockpileTests
         Assert.Contains("holds water; a stockpile tile never holds a liquid", Refused(new JsonObject { ["water"] = 5 }));
         Assert.Contains("holds 67 timber; a stockpile tile holds at most 66", Refused(new JsonObject { ["timber"] = 67 }));
     }
+
+    [Fact]
+    public void A_save_refuses_deliveries_that_would_overfill_or_mix_a_tile_and_reads_one_without_loose()
+    {
+        var (colony, carts) = Founding.Found(7, Arrival, Real, 24, 24);
+        var pile = colony.Work!.AddStockpile("Yard", 10, 24, 1, 1);
+        carts.Emptying = true;
+        Assert.True(Until(colony, () => colony.Work.Jobs.Any(j => pile.Has(j.To)), 6 * 60), "nothing was ever brought to Yard");
+        var job = colony.Work.Jobs.First(j => pile.Has(j.To));
+        string Refused(ColonyState c) =>
+            Assert.Throws<ColonySaveException>(() => ColonySave.Opening(ColonySave.Text(c), Real, acceptChanged: true)).Message;
+        string text = ColonySave.Text(colony);
+        // The tile already as full as it may be, with a load still coming (only a broken save can say so): too much.
+        var full = ColonySave.Read(text, Real);
+        Arrive(full, full.Stocks[job.To], job.Good, Real.TileHolds(job.Good) - full.Stocks[job.To].Count(job.Good));
+        Assert.Contains("more than it holds, or another good", Refused(full));
+        // Another good on the tile than the one coming.
+        var mixed = ColonySave.Read(text, Real);
+        Arrive(mixed, mixed.Stocks[job.To], job.Good == "timber" ? "wheat" : "timber", 1);
+        Assert.Contains("more than it holds, or another good", Refused(mixed));
+        // A save without "loose" (step 30a before its fix) reads as not loose.
+        var old = JsonNode.Parse(text)!.AsObject();
+        foreach (var i in old["inventories"]!.AsArray())
+            i!.AsObject().Remove("loose");
+        var opened = ColonySave.Opening(old.ToJsonString(), Real, acceptChanged: true).Colony;
+        Assert.All(opened.Stocks.Inventories, i => Assert.False(i.Loose));
+    }
+
+    [Fact]
+    public void A_piles_picture_goes_by_how_full_a_tile_of_it_would_be()
+    {
+        // 66 timber to a tile; tiers at a quarter, a half, three quarters and full (step 30b).
+        Assert.Equal(new[] { 0.25, 0.5, 0.75, 1.0 }, Real.PileTiers);
+        Assert.Equal(new[] { 0, 1, 1, 2, 2, 3, 3, 4, 4, 4 },
+                     new[] { 0, 1, 16, 17, 33, 34, 49, 50, 66, 70 }.Select(n => Real.PileTier("timber", n)));
+        // Lumber holds 250 to a tile: 60 is still small.
+        Assert.Equal(1, Real.PileTier("lumber", 60));
+    }
 }

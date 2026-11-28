@@ -144,6 +144,9 @@ public partial class ColonyView : Node2D
         TextureFilter = TextureFilterEnum.Nearest;
         LoadTreePictures();
         figures = new StyleIArt(new[] { Appearance.Reference });
+        piles = new PileArt();
+        foreach (var name in piles.Missing)
+            GD.PushWarning("Pile picture missing, drawn as a stand-in: " + name);
         foreach (var name in figures.Missing)
             GD.PushWarning("Style I picture missing, colonists stay circles: " + name);
     }
@@ -563,11 +566,24 @@ public partial class ColonyView : Node2D
     static readonly Color Plank = new(0.82f, 0.68f, 0.46f);
     static readonly Color Sack = new(0.72f, 0.64f, 0.48f);
 
-    // A pile of goods lying on the ground, as a stand-in (step 28a): logs for timber, planks for lumber, a sack for
-    // anything else; more logs or planks for more units (one, two or three). The goods with the most units are drawn.
+    // The pile pictures (step 30b).
+    PileArt piles = null!;
+
+    // A pile of goods lying on the ground: the goods with the most units, as their picture for how full a stockpile
+    // tile of them would be (step 30b), standing on the middle of the tile's bottom edge, the fine one from 48 screen
+    // pixels a tile; for a good without pictures, a stand-in (step 28a): logs for timber, planks for lumber, a sack for
+    // anything else, more logs or planks for more units (one, two or three).
     void DrawPile(Inventory lying, Vector2 middle)
     {
         var (good, count) = lying.Goods.OrderByDescending(g => g.Value).ThenBy(g => g.Key, StringComparer.Ordinal).First();
+        var content = colony().Content!;
+        float pixels = GetViewport().GetCanvasTransform().Scale.X;
+        if (piles.Of(good, content.PileTier(good, count), content.PileTiers.Count, pixels >= 48) is var (picture, size))
+        {
+            var foot = new Vector2(middle.X, MathF.Floor(middle.Y) + 1);
+            DrawTextureRect(picture, new Rect2(foot - new Vector2(size.X / 2, size.Y), size), false);
+            return;
+        }
         int shown = count >= 4 ? 3 : count >= 2 ? 2 : 1;
         if (good == "timber")
         {

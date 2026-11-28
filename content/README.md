@@ -59,7 +59,10 @@ what is wrong, before anything runs.
   - `stockpiles` (step 30a, library Review 45): `tile_litres`, what one
     stockpile tile holds (1000: a pile a metre high on a one-metre tile). A
     tile holds one good at a time, as many whole units as fit: 66 timber
-    (15 L each), 250 lumber, 769 wheat.
+    (15 L each), 250 lumber, 769 wheat. `tiers` (step 30b): how full a tile
+    is for each of its pile pictures, rising shares with the last 1:
+    `[0.25, 0.5, 0.75, 1.0]` shows the small pile up to a quarter, then the
+    medium, large and full ones.
   - `surfaces`: what the ground may be (road, grass, rough ground, sand,
     snow, mud, fresh and salt water), each with its walking `speed` as a share
     of a road's (1 = 100%, grass 0.8). A speed of 0 cannot be walked or built

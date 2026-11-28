@@ -749,8 +749,17 @@ two days. Release build, the cloud's 2 logical processors:
 | hauling | 30a | 0.0253 | 50.7 | 100.0% | 0.30% |
 | stockpiles | 30a | 0.0178 | 17.0 | 100.0% | 0.21% |
 
-The 10 × 10 stockpile is within every threshold. **Hauling's slowest tick is
-over the everyday threshold (33 ms) in this cloud container, before 30a as
-after it**, so it is not caused by the stockpiles. Earlier measurements on
-other machines gave 8 to 18 ms. Whether it holds on the maintainer's PC is
-not measured yet.
+In this cloud container the 10 × 10 stockpile is within every threshold, but
+**hauling's slowest tick is over the everyday threshold (33 ms), before 30a as
+after it**. That shows the cloud machine was already over; it does not show
+whether 30a made hauling's slowest tick better or worse, as a single slowest
+tick varies from run to run.
+
+On the maintainer's PC (28 November 2026, after the 30a fix, Release):
+
+| Scenario | Kind | Mean tick ms | Slowest tick ms | Sustained speed | Share of a core |
+|---|---|---|---|---|---|
+| hauling | everyday | 0.0135 | 19.1 | 100.0% | 0.16% |
+| stockpiles | everyday | 0.0087 | 9.395 | 100.0% | 0.10% |
+
+Both are within the thresholds on the PC.

@@ -586,6 +586,20 @@ public static class ColonySave
                 Worker = worker, Step = step, Left = left, Purpose = Text(o, "purpose", at),
             });
         }
+        // What is on its way to a stockpile tile (step 30a): with what it holds, one good, no liquid, no more than fits.
+        foreach (var tile in stocks.Inventories.Where(i => i.Pile != null))
+        {
+            var coming = colony.Work!.OnTheWay(tile.Id);
+            if (coming.Count == 0)
+                continue;
+            var goods = tile.Goods.Keys.Union(coming.Keys).ToList();
+            string good = goods[0];
+            if (goods.Count > 1 || content.Goods[good].Liquid
+                || tile.Count(good) + coming.GetValueOrDefault(good) > content.TileHolds(good))
+                throw new ColonySaveException("the jobs bring " + string.Join(", ", coming.Select(c => c.Value + " " + c.Key))
+                    + " to a tile of " + tile.Pile!.Name + " holding " + (tile.Goods.Count == 0 ? "nothing" : string.Join(", ", tile.Goods.Select(g => g.Value + " " + g.Key)))
+                    + ": more than it holds, or another good");
+        }
         // Claims held by colonists eating or drinking are theirs, not a job's.
         var personalClaims = new HashSet<long>();
         foreach (var (node, i) in (work["workers"] as JsonArray ?? new JsonArray()).Select((n, i) => (n, i)))
@@ -1188,7 +1202,8 @@ public static class ColonySave
             }
             // A stockpile's tile (step 30a): one tile of its stockpile, with no list or emptying of its own, named
             // after it; a tile of no stockpile is not one.
-            inventory.Loose = o["loose"] is JsonValue lv && lv.TryGetValue(out bool loose)
+            // (Missing in saves from step 30a before its fix: not loose, as no loose pile existed then.)
+            inventory.Loose = o["loose"] is null ? false : o["loose"] is JsonValue lv && lv.TryGetValue(out bool loose)
                 ? loose : throw new ColonySaveException(at + ".loose is not true or false");
             if (inventory.Loose && (holder != Holder.Store || !inventory.Emptying || o["pile"] is not null))
                 throw new ColonySaveException(at + " is loose, so it is a store being emptied, and no stockpile's tile");

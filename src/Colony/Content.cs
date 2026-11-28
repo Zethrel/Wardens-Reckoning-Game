@@ -358,6 +358,28 @@ public sealed class Content
     /// construction.json "stockpiles"). A tile holds one good at a time: as many whole units as fit.</summary>
     public double StockpileTileLitres { get; private init; }
 
+    /// <summary>How full a stockpile tile is for each of its pile pictures (step 30b, library Review 45 D3): rising
+    /// shares of what it holds, the last 1. [0.25, 0.5, 0.75, 1]: small up to a quarter, then medium, large,
+    /// full.</summary>
+    public IReadOnlyList<double> PileTiers { get; private init; } = new[] { 1.0 };
+
+    /// <summary>
+    /// Which of a pile's pictures `count` units of `good` show (step 30b): 0 for none, else 1 (the smallest) to the
+    /// number of tiers (full), by the share of a tile they fill. More than a tile holds (goods lying elsewhere)
+    /// is full.
+    /// </summary>
+    public int PileTier(string good, int count)
+    {
+        if (count <= 0)
+            return 0;
+        int holds = TileHolds(good);
+        double share = holds == 0 ? 1 : (double)count / holds;
+        for (int i = 0; i < PileTiers.Count; i++)
+            if (share <= PileTiers[i] + 1e-9)
+                return i + 1;
+        return PileTiers.Count;
+    }
+
     /// <summary>Units of `good` one stockpile tile holds: as many whole units as fit in its litres (1,000 L: 66
     /// timber, 250 lumber); none of a liquid.</summary>
     public int TileHolds(string good) =>
@@ -687,13 +709,25 @@ public sealed class Content
         var surfaces = new SortedDictionary<string, Surface>(StringComparer.Ordinal);
         var trees = new SortedDictionary<string, TreeKind>(StringComparer.Ordinal);
         double stockpileLitres = 0;
+        var tiers = new List<double>();
         if (Open("construction.json", "stockpiles", "surfaces", "pieces", "trees", "templates", "test_ground") is JsonObject k)
         {
             // What one open stockpile tile holds (step 30a, library Review 45: 1,000 L, by volume).
             if (k["stockpiles"] is JsonObject sp)
             {
-                check.Keys(sp, "construction.json.stockpiles", "tile_litres");
+                check.Keys(sp, "construction.json.stockpiles", "tile_litres", "tiers");
                 stockpileLitres = check.Positive(sp, "construction.json.stockpiles", "tile_litres") ?? 0;
+                // How full a tile is for each of its pictures (step 30b, library Review 45 D3): rising shares, the
+                // last 1 (full).
+                if (sp["tiers"] is JsonArray ts && ts.Count > 0)
+                {
+                    foreach (var share in ts)
+                        tiers.Add(share is JsonValue sv && sv.TryGetValue(out double d) && d > 0 && d <= 1 ? d : double.NaN);
+                    if (tiers.Any(double.IsNaN) || tiers.Zip(tiers.Skip(1)).Any(p => p.Second <= p.First) || tiers[^1] != 1)
+                        problems.Add("construction.json.stockpiles.tiers: should be rising shares above 0, the last 1");
+                }
+                else if (sp.ContainsKey("tiers"))
+                    problems.Add("construction.json.stockpiles.tiers: should be a list of shares, the last 1");
             }
             else if (k.ContainsKey("stockpiles"))
                 problems.Add("construction.json.stockpiles: should be a table with \"tile_litres\"");
@@ -1441,7 +1475,7 @@ public sealed class Content
         return new Content(goods, workshops, recipes, carry, walk, pickup, drop)
         {
             Needs = needs, Eat = eat!, Drink = drink!, Wash = wash!, Water = waterRules!, Sanitation = sanitation!, UpsetStomach = stomach!, BedrollPerHour = bedroll, GroundPerHour = ground, SpringPerDay = spring, CommandLimit = commandLimit,
-            Schedules = schedules, DefaultSchedule = defaultSchedule!, Pieces = pieces, Trees = trees, StockpileTileLitres = stockpileLitres, TestGround = testGround!,
+            Schedules = schedules, DefaultSchedule = defaultSchedule!, Pieces = pieces, Trees = trees, StockpileTileLitres = stockpileLitres, PileTiers = tiers.Count > 0 && !tiers.Any(double.IsNaN) ? tiers : new[] { 1.0 }, TestGround = testGround!,
             Templates = templates, Founding = founding!, Surfaces = surfaces,
             ThinkFrom = think!.Value.Item1, ThinkTo = think.Value.Item2,
             Skills = skills, SkillFor = skillFor, Ranks = ranks, SkillSpeed = paces, StandardProficiency = standard!.Value,
