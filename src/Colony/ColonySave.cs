@@ -73,11 +73,13 @@ public static class ColonySave
     // null }) and "left_command" (the need that ended it, or null).
     // 26: directed work (step 29b): each colonist's "directed" (true if their job was given by the player).
     // 27: squads (step 29c): "squads" in "work", each { number, name, members: colonist numbers }.
+    // 29: food batches (step 31a, library Review 47): an inventory's "lots": for each good that is not one fresh lot,
+    // its lots as [life spent in ten thousandths, units], the first to spoil first, adding up to its count.
     // 28: stockpiles that count (step 30a, library Review 45): "stockpiles", each { number, name, area, accepts,
     // emptying }; each of its tiles an inventory of its own, with "pile": the stockpile's number and its tile as
     // "area"; a stockpile's own "accepts" and "emptying" are its tiles'. An inventory's "loose": a load put down
     // where it was (a store being emptied). A tile holds one good, no liquid, and no more than fits.
-    public const int Version = 28;
+    public const int Version = 29;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -109,6 +111,10 @@ public static class ColonySave
             ["x"] = i.X,
             ["y"] = i.Y,
             ["goods"] = Amounts(i.Goods),
+            // Each good's lots (step 31a), the first to spoil first, but only where it is more than one fresh lot.
+            ["lots"] = new JsonObject(i.Goods.Keys.Where(g => i.Lots(g) is not [(0, _)])
+                .Select(g => KeyValuePair.Create(g, (JsonNode?)new JsonArray(i.Lots(g)
+                    .Select(l => (JsonNode?)new JsonArray(l.Spent, l.Count)).ToArray())))),
             ["kept"] = Amounts(i.Kept),
             ["accepts"] = new JsonArray((i.Pile == null ? i.Accepts : new SortedSet<string>()).Select(g => (JsonNode?)g).ToArray()),
             ["emptying"] = i.Pile == null && i.Emptying,
@@ -1173,6 +1179,27 @@ public static class ColonySave
             var inventory = new Inventory(new InventoryId(id), name, holder, x, y);
             foreach (var (good, n) in o["goods"] as JsonObject ?? throw new ColonySaveException(at + ".goods is not a table"))
                 inventory.Add(Good(JsonValue.Create(good), at + ".goods"), Count(n, at + ".goods." + good));
+            // The lots (step 31a): replacing the one fresh lot a good was read as, adding up to its count.
+            foreach (var (good, list) in o["lots"] as JsonObject ?? throw new ColonySaveException(at + ".lots is not a table"))
+            {
+                string g = Good(JsonValue.Create(good), at + ".lots");
+                if (list is not JsonArray entries || entries.Count == 0)
+                    throw new ColonySaveException(at + ".lots." + good + " is not a list of lots");
+                var read = new List<(int, int)>();
+                foreach (var entry in entries)
+                {
+                    if (entry is not JsonArray pair || pair.Count != 2)
+                        throw new ColonySaveException(at + ".lots." + good + " holds something that is not [life spent, units]");
+                    long spent = Number(pair[0], at + ".lots." + good), units = Number(pair[1], at + ".lots." + good);
+                    if (spent < 0 || spent > Inventory.LifeSpan || units < 1 || units > int.MaxValue)
+                        throw new ColonySaveException(at + ".lots." + good + " has a lot of " + units + " with " + spent + " of " + Inventory.LifeSpan + " spent");
+                    read.Add(((int)spent, (int)units));
+                }
+                if (read.Select(l => l.Item1).Distinct().Count() != read.Count || read.Sum(l => (long)l.Item2) != inventory.Count(g))
+                    throw new ColonySaveException(at + ".lots." + good + " does not add up to its " + inventory.Count(g) + " units, or names a life twice");
+                inventory.Take(g, inventory.Count(g));
+                inventory.Put(g, read);
+            }
             foreach (var (good, n) in o["kept"] as JsonObject ?? throw new ColonySaveException(at + ".kept is not a table"))
                 inventory.Keep(Good(JsonValue.Create(good), at + ".kept"), Count(n, at + ".kept." + good));
             foreach (var g in o["accepts"] as JsonArray ?? throw new ColonySaveException(at + ".accepts is not a list"))

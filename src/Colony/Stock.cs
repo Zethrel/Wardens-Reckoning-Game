@@ -118,13 +118,79 @@ public sealed class Inventory(InventoryId id, string name, Holder holder, double
             kept[good] = amount;
     }
 
+    // ---- Lots (step 31a, library Review 47) ----------------------------------------------------------------------
+    // Every good here is kept as lots: units with the same share of their life spent. A lot's share is in ten
+    // thousandths: 0 is fresh, LifeSpan (10,000) is the end of its life (Review 47: food spoils; step 31b spends it).
+    // A good that does not spoil is always one fresh lot. The units of a good are always the sum of its lots.
+    readonly Dictionary<string, SortedDictionary<int, int>> lots = new(StringComparer.Ordinal);
+
+    /// <summary>A lot's whole life, in ten thousandths: a lot that has spent this much is spoiled.</summary>
+    public const int LifeSpan = 10_000;
+
+    /// <summary>The lots of `good` here, the most spent (the first to spoil) first: (life spent, units).</summary>
+    public IReadOnlyList<(int Spent, int Count)> Lots(string good) =>
+        lots.TryGetValue(good, out var l) ? l.Reverse().Select(p => (p.Key, p.Value)).ToList() : new List<(int, int)>();
+
+    /// <summary>Fresh units arriving, or units leaving (a negative amount: the first to spoil leave first).</summary>
     internal void Add(string good, int amount)
     {
-        int now = Count(good) + amount;
-        if (now < 0)
-            throw new InvalidOperationException(Name + " would hold " + now + " " + good);   // never happens: callers check
+        if (amount >= 0)
+            Put(good, new[] { (0, amount) });
+        else
+            Take(good, -amount);
+    }
+
+    /// <summary>
+    /// Takes `amount` of `good` out, the lots that have spent the most of their life first (first-expiring, first-out,
+    /// library Logistics §3.7), and returns the lots taken, so wherever they go they keep the life they had.
+    /// </summary>
+    internal List<(int Spent, int Count)> Take(string good, int amount)
+    {
+        if (amount > Count(good))
+            throw new InvalidOperationException(Name + " would hold " + (Count(good) - amount) + " " + good);   // never happens: callers check
+        var taken = new List<(int, int)>();
+        var mine = lots.GetValueOrDefault(good);
+        int left = amount;
+        while (left > 0)
+        {
+            var (spent, count) = mine!.Last();
+            int n = Math.Min(left, count);
+            taken.Add((spent, n));
+            if (n == count)
+                mine.Remove(spent);
+            else
+                mine[spent] = count - n;
+            left -= n;
+        }
+        Recount(good);
+        return taken;
+    }
+
+    /// <summary>Puts lots of `good` here: each joins the lot with the same life spent, or is a lot of its own.</summary>
+    internal void Put(string good, IEnumerable<(int Spent, int Count)> arriving)
+    {
+        foreach (var (spent, count) in arriving)
+        {
+            if (count < 0 || spent < 0 || spent > LifeSpan)
+                throw new ArgumentException("a lot of " + count + " " + good + " with " + spent + " of its life spent");
+            if (count == 0)
+                continue;
+            if (!lots.TryGetValue(good, out var mine))
+                lots[good] = mine = new SortedDictionary<int, int>();
+            mine[spent] = mine.GetValueOrDefault(spent) + count;
+        }
+        Recount(good);
+    }
+
+    // The units of a good: the sum of its lots (none left: the good is gone from here).
+    void Recount(string good)
+    {
+        int now = lots.TryGetValue(good, out var mine) ? mine.Values.Sum() : 0;
         if (now == 0)
+        {
             goods.Remove(good);
+            lots.Remove(good);
+        }
         else
             goods[good] = now;
     }
@@ -326,14 +392,15 @@ public sealed class Stocks(IdCounters ids)
     /// <summary>Lets a claim go: the goods stay, free again.</summary>
     public void Release(ReservationId reservation) => reservations.Remove(reservation.Value);
 
-    /// <summary>Goods arriving from outside (the founders' supplies), as operation `operation` at `tick`.</summary>
-    public Outcome Arrive(OperationId operation, long tick, InventoryId to, string good, int amount)
+    /// <summary>Goods arriving from outside (the founders' supplies), as operation `operation` at `tick`: fresh, or
+    /// with `spent` of their life already spent (in ten thousandths, Inventory.LifeSpan).</summary>
+    public Outcome Arrive(OperationId operation, long tick, InventoryId to, string good, int amount, int spent = 0)
     {
         if (done.Contains(operation.Value))
             return new Outcome(true, "already done", AlreadyDone: true);
         if (amount < 1)
             return Outcome.No("nothing arrives");
-        this[to].Add(good, amount);
+        this[to].Put(good, new[] { (spent, amount) });
         Record(new Entry(operation, tick, Change.Arrived, good, amount, null, to));
         return Outcome.Ok;
     }
@@ -347,8 +414,8 @@ public sealed class Stocks(IdCounters ids)
             return Outcome.No("the claim is gone (it was used or let go)");
         if (claim.Inventory == to)
             return Outcome.No("the goods are already there");
-        this[claim.Inventory].Add(claim.Good, -claim.Amount);
-        this[to].Add(claim.Good, claim.Amount);
+        // The lots that spoil first go first, and keep their life where they go (step 31a).
+        this[to].Put(claim.Good, this[claim.Inventory].Take(claim.Good, claim.Amount));
         reservations.Remove(reservation.Value);
         Record(new Entry(operation, tick, Change.Moved, claim.Good, claim.Amount, claim.Inventory, to));
         return Outcome.Ok;
