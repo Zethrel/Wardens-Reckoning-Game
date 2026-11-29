@@ -733,6 +733,7 @@ public sealed partial class Work
         {
             Foul();
             Morning();
+            Spoil();
             Forget();
         }
         if (colony.Now.MinuteOfDay % Calendar.MinutesPerHour == 0)

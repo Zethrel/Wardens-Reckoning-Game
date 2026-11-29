@@ -19,7 +19,14 @@ public sealed record Good(string Id, string Name, double MassKg, double VolumeL)
     /// <summary>A liquid (step 30a, library Review 45: water and fouled water): kept only in water barrels and wash
     /// basins, or drawn from a source, never on an open stockpile tile.</summary>
     public bool Liquid { get; init; }
+
+    /// <summary>For a food that spoils (step 31b, library Review 47): how many days it keeps in spring and autumn on
+    /// open ground, in the founders' carts (covered wagons) and indoors (a closed room); null: it does not spoil.</summary>
+    public Keeps? Keeps { get; init; }
 }
+
+/// <summary>Days a food keeps in spring and autumn, by where it lies (step 31b, library Review 47).</summary>
+public sealed record Keeps(double Open, double Carts, double Indoors);
 
 /// <summary>A kind of workshop (a hand quern...).</summary>
 public sealed record Workshop(string Id, string Name);
@@ -358,6 +365,10 @@ public sealed class Content
     /// construction.json "stockpiles"). A tile holds one good at a time: as many whole units as fit.</summary>
     public double StockpileTileLitres { get; private init; }
 
+    /// <summary>How much longer food keeps in each season than in spring and autumn (step 31b, library Review 47),
+    /// by season number (0 spring to 3 winter): winter 2, summer two thirds.</summary>
+    public IReadOnlyList<double> SeasonKeeps { get; private init; } = new double[] { 1, 1, 1, 1 };
+
     /// <summary>How full a stockpile tile is for each of its pile pictures (step 30b, library Review 45 D3): rising
     /// shares of what it holds, the last 1. [0.25, 0.5, 0.75, 1]: small up to a quarter, then medium, large,
     /// full.</summary>
@@ -472,22 +483,52 @@ public sealed class Content
 
         // Goods.
         var goods = new Dictionary<string, Good>();
-        if (Open("goods.json", "goods") is JsonObject g)
+        var seasonKeeps = new double[Calendar.SeasonNames.Length];
+        if (Open("goods.json", "season_keeps", "goods") is JsonObject g)
+        {
+            // How much longer food keeps in each season (step 31b, library Review 47: winter twice as long, summer
+            // two thirds).
+            if (g["season_keeps"] is JsonObject seasons)
+            {
+                check.Keys(seasons, "goods.json.season_keeps", Calendar.SeasonNames);
+                for (int s = 0; s < seasonKeeps.Length; s++)
+                    seasonKeeps[s] = check.Positive(seasons, "goods.json.season_keeps", Calendar.SeasonNames[s]) ?? 1;
+            }
+            else
+                problems.Add("goods.json.season_keeps: should be a table of the seasons (" + string.Join(", ", Calendar.SeasonNames) + ")");
             foreach (var (item, at) in check.List(g, "goods.json", "goods"))
             {
-                check.Keys(item, at, "id", "name", "mass_kg", "volume_l", "liquid");
+                check.Keys(item, at, "id", "name", "mass_kg", "volume_l", "liquid", "keeps");
                 string? id = check.Id(item, at, IdShape);
                 string? name = check.Text(item, at, "name");
                 double? mass = check.Positive(item, at, "mass_kg");
                 double? volume = check.Positive(item, at, "volume_l");
                 bool? liquid = check.Bool(item, at, "liquid");
+                // How long it keeps (step 31b): null, or days on open ground, in the carts and indoors, each at
+                // least a day and no shorter than the place before it.
+                Keeps? keeps = null;
+                if (item["keeps"] is JsonObject kp)
+                {
+                    check.Keys(kp, at + ".keeps", "open", "carts", "indoors");
+                    double? open = check.Positive(kp, at + ".keeps", "open"), carts = check.Positive(kp, at + ".keeps", "carts"),
+                            indoors = check.Positive(kp, at + ".keeps", "indoors");
+                    if (open != null && carts != null && indoors != null)
+                    {
+                        if (open < 1 || carts < open || indoors < carts)
+                            problems.Add(at + ".keeps: should be at least a day, and keep no shorter in the carts than on open ground, nor indoors than in the carts");
+                        keeps = new Keeps(open.Value, carts.Value, indoors.Value);
+                    }
+                }
+                else if (item["keeps"] is not null || !item.ContainsKey("keeps"))
+                    problems.Add(at + ".keeps: should be null (it does not spoil) or a table of days: open, carts, indoors");
                 if (id == null)
                     continue;
                 if (goods.ContainsKey(id))
                     problems.Add(at + ": a second good with the id \"" + id + "\"");
                 else if (name != null && mass != null && volume != null && liquid != null)
-                    goods[id] = new Good(id, name, mass.Value, volume.Value) { Liquid = liquid.Value };
+                    goods[id] = new Good(id, name, mass.Value, volume.Value) { Liquid = liquid.Value, Keeps = keeps };
             }
+        }
 
         // Workshops and recipes.
         var workshops = new Dictionary<string, Workshop>();
@@ -1477,7 +1518,7 @@ public sealed class Content
         return new Content(goods, workshops, recipes, carry, walk, pickup, drop)
         {
             Needs = needs, Eat = eat!, Drink = drink!, Wash = wash!, Water = waterRules!, Sanitation = sanitation!, UpsetStomach = stomach!, BedrollPerHour = bedroll, GroundPerHour = ground, SpringPerDay = spring, CommandLimit = commandLimit,
-            Schedules = schedules, DefaultSchedule = defaultSchedule!, Pieces = pieces, Trees = trees, StockpileTileLitres = stockpileLitres, PileTiers = tiers.Count > 0 && !tiers.Any(double.IsNaN) ? tiers : new[] { 1.0 }, TestGround = testGround!,
+            Schedules = schedules, DefaultSchedule = defaultSchedule!, Pieces = pieces, Trees = trees, StockpileTileLitres = stockpileLitres, SeasonKeeps = seasonKeeps, PileTiers = tiers.Count > 0 && !tiers.Any(double.IsNaN) ? tiers : new[] { 1.0 }, TestGround = testGround!,
             Templates = templates, Founding = founding!, Surfaces = surfaces,
             ThinkFrom = think!.Value.Item1, ThinkTo = think.Value.Item2,
             Skills = skills, SkillFor = skillFor, Ranks = ranks, SkillSpeed = paces, StandardProficiency = standard!.Value,

@@ -94,6 +94,7 @@ public static class Founding
         var work = colony.Work!;
         var used = new HashSet<(int, int)> { (x, y) };
         var carts = colony.Stocks.Open("The founders' carts", Holder.Store, x + 0.5, y + 0.5);
+        carts.Covered = true;                              // covered wagons: food keeps longer than in the open (step 31b)
         foreach (var (good, amount) in content.Founding.Supplies.Where(s => !content.Goods[s.Key].Liquid))
             colony.Stocks.Arrive(colony.Ids.Next<OperationId>(), arrival.Tick, carts.Id, good, amount);
         // Who they are: names drawn from the list, none twice.

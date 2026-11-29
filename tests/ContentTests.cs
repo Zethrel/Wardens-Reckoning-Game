@@ -228,6 +228,10 @@ public class ContentTests
         // Stockpiles and liquids (step 30a, library Review 45).
         yield return Case("construction.json", r => r["stockpiles"]!["tile_litres"] = 0, "construction.json.stockpiles.tile_litres: should be a number above 0");
         yield return Case("goods.json", r => Good(r, 0)["liquid"] = "no", "goods.json.goods[0].liquid: should be true or false");
+        // Food that spoils (step 31b, library Review 47).
+        yield return Case("goods.json", r => Good(r, 0)["keeps"] = new JsonObject { ["open"] = 20, ["carts"] = 10, ["indoors"] = 30 }, "goods.json.goods[0].keeps: should be at least a day, and keep no shorter in the carts than on open ground, nor indoors than in the carts");
+        yield return Case("goods.json", r => Good(r, 0)["keeps"] = 5, "goods.json.goods[0].keeps: should be null (it does not spoil) or a table of days: open, carts, indoors");
+        yield return Case("goods.json", r => r["season_keeps"]!["Winter"] = 0, "goods.json.season_keeps.Winter: should be a number above 0");
         yield return Case("construction.json", r => r["stockpiles"]!["tiers"] = new JsonArray(0.5, 0.25, 1.0), "construction.json.stockpiles.tiers: should be rising shares above 0, the last 1");
         yield return Case("construction.json", r => r["stockpiles"]!["tiers"] = new JsonArray(0.5, 0.9), "construction.json.stockpiles.tiers: should be rising shares above 0, the last 1");
         yield return Case("founding.json", r => r["pieces"] = new JsonArray(), "founding.json: the founders bring 60 L of liquids, but their pieces hold only 0 L");

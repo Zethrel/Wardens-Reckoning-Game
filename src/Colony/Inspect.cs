@@ -267,6 +267,18 @@ public static class Inspect
         var stores = colony.Stocks.Inventories.Where(i => i.Holder == Holder.Store).ToList();
         if (work.Workers.Count > 0 && content.Eat.Good != "" && stores.Sum(i => colony.Stocks.Free(i.Id, content.Eat.Good)) == 0)
             alerts.Add(new Alert("no food", 2, "No " + content.Goods[content.Eat.Good].Name.ToLowerInvariant() + " left free in the stores"));
+        // Food that will rot by tomorrow morning (step 31b, library Review 47 S6), one alert a store.
+        foreach (var store in colony.Stocks.Inventories)
+        {
+            var soon = work.SpoilsWithin(store, 1);
+            if (soon.Count == 0)
+                continue;
+            var (tx, ty) = Ground.TileOf(store.X, store.Y);
+            alerts.Add(new Alert("spoils:" + store.Id.Value, 2,
+                string.Join(", ", soon.OrderBy(s => s.Key, StringComparer.Ordinal).Select(s => s.Value + " " + content.Goods[s.Key].Name.ToLowerInvariant()))
+                + " will spoil by tomorrow at " + (store.Pile != null ? store.Name : char.ToLowerInvariant(store.Name[0]) + store.Name[1..]),
+                Where: (tx, ty)));
+        }
         foreach (var group in work.Projects.Where(p => !p.Paused && p.Blocked != null).GroupBy(p => p.Blocked!).OrderBy(g => g.Key, StringComparer.Ordinal))
         {
             var first = group.OrderBy(p => p.Id.Value).First();
@@ -371,6 +383,9 @@ public static class Inspect
             string? stays = work?.WhyStays(inventory);
             lines.Add(new Line(spring ? "Water" : "Store", inventory.Name + ": " + Goods(colony, inventory.Goods, trace) + holds
                                                          + (inventory.Emptying ? " (being emptied" + (stays != null ? ": " + stays : "") + ")" : "")));
+            if (work != null)
+                foreach (var keeps in Keeping(colony, work, inventory))
+                    lines.Add(new Line("Keeps", keeps));
             if (spring)
                 lines.Add(new Line("Source", Source(colony, work!, inventory.Id)));
             if (inventory.Mark != WaterMark.None)
@@ -533,6 +548,28 @@ public static class Inspect
             if (colony.Work!.WhyBuild(p.Id) is Explanation why)
                 list.Add(new Waiting(p.X, p.Y, (p.Felling ? "Felling: " : p.Removing ? "Taking down: " : "") + colony.Work!.KindOf(p).Name, why));
         return list;
+    }
+
+    // How long each food in a store keeps there (step 31b, library Review 47 S6): "Flour: about 9 more days at the
+    // freshest, outdoors in summer; 12 spoil within 3 days".
+    static IEnumerable<string> Keeping(Colony colony, Work work, Inventory store)
+    {
+        var rules = Rules(colony);
+        string where = work.ShelterOf(store) switch
+        {
+            Work.Shelter.Carts => "in the carts",
+            Work.Shelter.Indoors => "indoors",
+            _ => "outdoors",
+        } + " in " + Calendar.SeasonNames[colony.Now.Season].ToLowerInvariant();
+        var soon = work.SpoilsWithin(store, 3);
+        foreach (var good in store.Goods.Keys.Where(g => rules.Goods[g].Keeps != null).OrderBy(g => g, StringComparer.Ordinal))
+        {
+            int freshest = store.Lots(good).Min(l => l.Spent);
+            int days = work.DaysLeft(store, good, freshest);
+            yield return rules.Goods[good].Name + ": " + (days == 1 ? "spoils by tomorrow" : "about " + days + " more days")
+                         + " at the freshest, " + where
+                         + (soon.TryGetValue(good, out int n) ? "; " + n + " spoil within 3 days" : "");
+        }
     }
 
     // How full a stockpile tile is (step 30a, library Review 45 D3): " (40 of 66 timber, 12 on the way)"; an empty

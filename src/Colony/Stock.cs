@@ -87,6 +87,10 @@ public sealed class Inventory(InventoryId id, string name, Holder holder, double
     /// basin, 20): how many units in all, or null: no limit.</summary>
     public int? Capacity { get; set; }
 
+    /// <summary>Covered, as the founders' carts are (step 31b, library Review 47 S7): food keeps here longer than on
+    /// open ground, not as long as indoors.</summary>
+    public bool Covered { get; set; }
+
     /// <summary>A wash basin (step 19a): colonists wash here with its water.</summary>
     public bool WashPlace { get; set; }
 
@@ -182,6 +186,16 @@ public sealed class Inventory(InventoryId id, string name, Holder holder, double
         Recount(good);
     }
 
+    /// <summary>Each lot of `good` spends `share` more of its life (step 31b), no further than the end of it.</summary>
+    internal void Spend(string good, int share)
+    {
+        if (!lots.TryGetValue(good, out var mine) || share <= 0)
+            return;
+        var aged = mine.Select(p => (Math.Min(LifeSpan, p.Key + share), p.Value)).ToList();
+        mine.Clear();
+        Put(good, aged);
+    }
+
     // The units of a good: the sum of its lots (none left: the good is gone from here).
     void Recount(string good)
     {
@@ -264,6 +278,8 @@ public enum Change
     Used,
     /// <summary>Goods made (a recipe's outputs).</summary>
     Made,
+    /// <summary>Food that spoiled, and rotted away (step 31b, library Review 47).</summary>
+    Spoiled,
 }
 
 /// <summary>One line of the ledger: which operation, when, what changed, how much, from where and to where.</summary>
@@ -451,6 +467,23 @@ public sealed class Stocks(IdCounters ids)
         return Outcome.Ok;
     }
 
+    /// <summary>
+    /// Food at the end of its life rots away (step 31b, library Review 47 S4): up to `amount` units of `good` in
+    /// `inventory` that have spent all their life, none of them claimed. Recorded in the ledger as spoiled.
+    /// </summary>
+    public Outcome Spoil(OperationId operation, long tick, InventoryId inventory, string good, int amount)
+    {
+        if (done.Contains(operation.Value))
+            return new Outcome(true, "already done", AlreadyDone: true);
+        var here = this[inventory];
+        int spoiled = here.Lots(good).Where(l => l.Spent >= Inventory.LifeSpan).Sum(l => l.Count);
+        if (amount < 1 || amount > spoiled || amount > here.Count(good) - Reserved(inventory, good))
+            return Outcome.No("not that much has spoiled, unclaimed");
+        here.Take(good, amount);                            // the most spent first: the spoiled ones
+        Record(new Entry(operation, tick, Change.Spoiled, good, amount, inventory, null));
+        return Outcome.Ok;
+    }
+
     void Record(Entry entry, bool first = true)
     {
         ledger.Add(entry);
@@ -468,7 +501,7 @@ public sealed class Stocks(IdCounters ids)
     public int Accounted(string good) => ledger.Where(e => e.Good == good).Sum(e => e.Change switch
     {
         Change.Arrived or Change.Made => e.Amount,
-        Change.Used => -e.Amount,
+        Change.Used or Change.Spoiled => -e.Amount,
         _ => 0,
     });
 

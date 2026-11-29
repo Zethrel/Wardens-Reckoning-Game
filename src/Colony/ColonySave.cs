@@ -73,13 +73,15 @@ public static class ColonySave
     // null }) and "left_command" (the need that ended it, or null).
     // 26: directed work (step 29b): each colonist's "directed" (true if their job was given by the player).
     // 27: squads (step 29c): "squads" in "work", each { number, name, members: colonist numbers }.
+    // 30: food that spoils (step 31b, library Review 47): an inventory's "covered" (the founders' carts); the ledger's
+    // "Spoiled" lines.
     // 29: food batches (step 31a, library Review 47): an inventory's "lots": for each good that is not one fresh lot,
     // its lots as [life spent in ten thousandths, units], the first to spoil first, adding up to its count.
     // 28: stockpiles that count (step 30a, library Review 45): "stockpiles", each { number, name, area, accepts,
     // emptying }; each of its tiles an inventory of its own, with "pile": the stockpile's number and its tile as
     // "area"; a stockpile's own "accepts" and "emptying" are its tiles'. An inventory's "loose": a load put down
     // where it was (a store being emptied). A tile holds one good, no liquid, and no more than fits.
-    public const int Version = 29;
+    public const int Version = 30;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -120,6 +122,7 @@ public static class ColonySave
             ["emptying"] = i.Pile == null && i.Emptying,
             ["pile"] = i.Pile?.Number,
             ["loose"] = i.Loose,
+            ["covered"] = i.Covered,
             ["source_only"] = i.SourceOnly,
             ["capacity"] = i.Capacity,
             ["wash_place"] = i.WashPlace,
@@ -1230,6 +1233,8 @@ public static class ColonySave
             }
             // A stockpile's tile (step 30a): one tile of its stockpile, with no list or emptying of its own, named
             // after it; a tile of no stockpile is not one.
+            inventory.Covered = o["covered"] is JsonValue cv && cv.TryGetValue(out bool covered)
+                ? covered : throw new ColonySaveException(at + ".covered is not true or false");
             // (Missing in saves from step 30a before its fix: not loose, as no loose pile existed then.)
             inventory.Loose = !o.ContainsKey("loose") ? false : o["loose"] is JsonValue lv && lv.TryGetValue(out bool loose)
                 ? loose : throw new ColonySaveException(at + ".loose is not true or false");

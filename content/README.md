@@ -11,6 +11,13 @@ what is wrong, before anything runs.
   and fouled water). Goods are counted in whole units; a unit of wheat or
   flour is 1 kg. A liquid is never kept on a stockpile: only in a water barrel
   or a wash basin, or drawn from a source.
+  `keeps` (step 31b, library Review 47): for a food that spoils, the days it
+  keeps in spring and autumn on `open` ground, in the founders' `carts`
+  (covered wagons) and `indoors` (a room closed in by walls); `null` for a
+  good that does not spoil. `season_keeps`, at the top: how much longer food
+  keeps in each season (`Winter`: 2, twice as long; `Summer`: 0.6667, two
+  thirds). Food spends its life once a day, in the morning, and rots away at
+  the end of it.
 - `recipes.json`: `workshops` (an `id` and a `name`) and `recipes`: the
   `workshop` that works it, `inputs` and `outputs` (good id to whole units),
   and `work_minutes`. A good may not be made, directly or through other
