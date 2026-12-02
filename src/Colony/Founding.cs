@@ -165,7 +165,7 @@ public static class Founding
             int left = amount;
             foreach (var container in containers)
             {
-                int room = container.Capacity!.Value - container.Goods.Values.Sum();
+                int room = work.RoomIn(container, good);
                 if (left == 0 || room == 0)
                     continue;
                 int put = Math.Min(left, room);

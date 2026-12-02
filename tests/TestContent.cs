@@ -79,9 +79,9 @@ internal static class TestContent
     /// its materials at once (step 21c), so its hauls not yet picked up are dropped first; otherwise they would
     /// bring more on top.
     /// </summary>
-    /// <summary>The founders' water barrel (step 30a): where the water they brought is.</summary>
+    /// <summary>The founders' barrel (step 30a): where the water they brought is.</summary>
     public static Inventory FoundersWater(Colony.Colony colony) =>
-        colony.Stocks.Inventories.Single(i => i.Name == "The founders' water barrel");
+        colony.Stocks.Inventories.Single(i => i.Name == "The founders' barrel");
 
     /// <summary>
     /// For tests of water written before step 30a: the founders' water moved from their barrel into the carts, and

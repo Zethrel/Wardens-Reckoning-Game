@@ -94,4 +94,18 @@ public class LotTests
         Assert.Equal(int.MaxValue, carts.Count("wheat"));
         Assert.Equal(carts.Count("wheat"), carts.Lots("wheat").Sum(l => (long)l.Count));
     }
+
+    [Fact]
+    public void A_move_that_would_overflow_its_store_is_refused_and_nothing_moves()
+    {
+        // The 31 fix review: Move checks the room before it takes anything out.
+        var (colony, carts) = Founding.Found(7, Arrival, Real, 24, 24);
+        var other = colony.Stocks.Open("Other", Holder.Store, 30.5, 30.5);
+        Arrive(colony, carts, "wheat", int.MaxValue - carts.Count("wheat"), spent: 10);
+        Arrive(colony, other, "wheat", 5);
+        var claim = colony.Stocks.Reserve(other.Id, "wheat", 5, "test").Reservation!;
+        Assert.False(colony.Stocks.Move(colony.Ids.Next<OperationId>(), colony.Now.Tick, claim.Id, carts.Id).Done);
+        Assert.Equal((5, int.MaxValue), (other.Count("wheat"), carts.Count("wheat")));
+        Assert.Contains(colony.Stocks.Reservations, r => r.Id == claim.Id);
+    }
 }

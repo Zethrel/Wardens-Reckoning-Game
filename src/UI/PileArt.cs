@@ -38,8 +38,26 @@ public sealed class PileArt
     /// <summary>The pictures that could not be read ("compact/timber_small"); those piles are drawn as stand-ins.</summary>
     public List<string> Missing { get; } = new();
 
+    /// <summary>The containers with pictures (step 30c): piece id, picture name. Four each: empty ("small"), then
+    /// fuller and fuller.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Containers = new Dictionary<string, string>
+    {
+        ["water_barrel"] = "barrel",
+        ["crate"] = "crate",
+    };
+
     public PileArt()
     {
+        foreach (var (piece, name) in Containers)
+            for (int tier = 1; tier <= Tiers.Length; tier++)
+                foreach (bool fine in new[] { false, true })
+                {
+                    string file = (fine ? "fine/" : "compact/") + name + "_" + Tiers[tier - 1] + ".png";
+                    if (ResourceLoader.Exists(Folder + file) && GD.Load<Texture2D>(Folder + file) is Texture2D picture)
+                        loaded[("piece:" + piece, tier, fine)] = picture;
+                    else
+                        Missing.Add(file);
+                }
         foreach (var (good, name) in Pictures)
             for (int tier = 1; tier <= Tiers.Length; tier++)
                 foreach (bool fine in new[] { false, true })
@@ -56,6 +74,11 @@ public sealed class PileArt
     /// The picture for `tier` (1 to 4; a content with other tiers is fitted to these four) of `good`, fine or compact,
     /// with the size it is drawn at in tiles; or null if there is none.
     /// </summary>
+    /// <summary>A container's picture (step 30c): `shown` 1 (empty) to 4 (full) of piece `piece`, with its size in
+    /// tiles; or null if there is none.</summary>
+    public (Texture2D Picture, Vector2 Size)? OfContainer(string piece, int shown, bool fine) =>
+        Of("piece:" + piece, shown, Tiers.Length, fine);
+
     public (Texture2D Picture, Vector2 Size)? Of(string good, int tier, int tiers, bool fine)
     {
         if (tier < 1)

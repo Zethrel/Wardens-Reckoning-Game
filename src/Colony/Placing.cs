@@ -84,6 +84,10 @@ public sealed partial class Work
                 return new Placement(false, "(" + x + ", " + y + ") is not open ground.");
             if (Stocks.Inventories.FirstOrDefault(i => i.Area is Area other && other.Covers(x, y)) is Inventory pile)
                 return new Placement(false, "(" + x + ", " + y + ") is already under " + pile.Name + ".");
+            // A container stands on a tile of its own (step 30c, library Review 48 C3), built or planned.
+            if (ground.PieceAt(x, y) is string piece && content.Pieces[piece].HoldsLitres > 0
+                || projects.Values.Any(p => !p.Removing && !p.Felling && p.X == x && p.Y == y && KindOf(p).HoldsLitres > 0))
+                return new Placement(false, "(" + x + ", " + y + ") is a container's tile: it is a store of its own.");
         }
         return new Placement(true);
     }

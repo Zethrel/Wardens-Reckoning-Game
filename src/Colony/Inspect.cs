@@ -378,7 +378,11 @@ public static class Inspect
         foreach (var inventory in colony.Stocks.Inventories.Where(i => i.Holder == Holder.Store && On(i, x, y)))
         {
             bool spring = work?.Springs.Contains(inventory.Id) == true;
-            string holds = inventory.Capacity is int capacity ? " (of " + capacity + ")"
+            // A container (step 30c): how full it is by the goods' volume, and what a barrel is for.
+            string holds = inventory.Capacity is int capacity
+                             ? " (" + (work != null ? work.LitresIn(inventory).ToString("0.#", CultureInfo.InvariantCulture) + " of " : "of ")
+                               + capacity.ToString("N0", CultureInfo.InvariantCulture) + " L"
+                               + (work != null && work.Switches(inventory) ? (work.ForFood(inventory) ? ", for food" : ", for water") : "") + ")"
                          : inventory.Pile != null && work != null ? TileFill(colony, work, inventory) : "";
             string? stays = work?.WhyStays(inventory);
             lines.Add(new Line(spring ? "Water" : "Store", inventory.Name + ": " + Goods(colony, inventory.Goods, trace) + holds
@@ -508,6 +512,17 @@ public static class Inspect
             if (store.Mark != WaterMark.None)
                 commands.Add(new Command("Drink freely", 'U', "The water of " + store.Name + " is drunk as it is again", () => work.SetMark(id, WaterMark.None)));
         }
+        // What a barrel is for (step 30c, library Review 48 C9): food or water; it takes the new kind once empty.
+        foreach (var barrel in colony.Stocks.Inventories.Where(i => i.Holder == Holder.Store && !i.Emptying && On(i, x, y) && work.Switches(i)).ToList())
+        {
+            var id = barrel.Id;
+            if (!work.ForFood(barrel))
+                commands.Add(new Command("Store food", 'T', "Keep wheat, flour and rations in " + barrel.Name + " (once its water is gone)",
+                                         () => work.UseFor(id, food: true)));
+            else
+                commands.Add(new Command("Store water", 'Y', "Keep water in " + barrel.Name + " (once its food is gone)",
+                                         () => work.UseFor(id, food: false)));
+        }
         foreach (var pile in colony.Stocks.Piles.Where(p => p.Area.Covers(x, y) && !p.Emptying).ToList())
         {
             int number = pile.Number;
@@ -555,12 +570,13 @@ public static class Inspect
     static IEnumerable<string> Keeping(Colony colony, Work work, Inventory store)
     {
         var rules = Rules(colony);
-        string where = work.ShelterOf(store) switch
-        {
-            Work.Shelter.Carts => "in the carts",
-            Work.Shelter.Indoors => "indoors",
-            _ => "outdoors",
-        } + " in " + Calendar.SeasonNames[colony.Now.Season].ToLowerInvariant();
+        string where = (work.ContainerKind(store) is PieceKind kind ? "in a " + kind.Name.ToLowerInvariant() + " " : "")
+            + work.ShelterOf(store) switch
+            {
+                Work.Shelter.Carts => "in the carts",
+                Work.Shelter.Indoors => "indoors",
+                _ => "outdoors",
+            } + " in " + Calendar.SeasonNames[colony.Now.Season].ToLowerInvariant();
         var soon = work.SpoilsWithin(store, 3);
         foreach (var good in store.Goods.Keys.Where(g => rules.Goods[g].Keeps != null).OrderBy(g => g, StringComparer.Ordinal))
         {

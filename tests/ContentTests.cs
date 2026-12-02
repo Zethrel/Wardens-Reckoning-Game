@@ -49,7 +49,7 @@ public class ContentTests
         Assert.Equal(1.2 / 24, content.WalkMetresPerTick);
         Assert.Equal((120, 120), (content.PickupTicks, content.DropTicks));
         Assert.Equal((48, 168), (content.ThinkFrom, content.ThinkTo));
-        Assert.Equal(new[] { "door", "floor", "ice_hole", "road", "wall", "wash_basin", "water_barrel", "well" }, content.Pieces.Keys);
+        Assert.Equal(new[] { "crate", "door", "floor", "ice_hole", "road", "wall", "wash_basin", "water_barrel", "well" }, content.Pieces.Keys);
         Assert.Equal((1.0, 0.8, 0.55), (content.Surfaces["road"].Speed, content.Surfaces["grass"].Speed, content.Surfaces["rough"].Speed));
         var well = content.Pieces["well"];
         Assert.Equal((2, 2, (0, 2), 200, 8), (well.Width, well.Height, well.Access!.Value, well.WaterPerDay, well.Materials["timber"]));
@@ -141,6 +141,11 @@ public class ContentTests
         yield return Case("needs.json", r => r["needs"]!["hygiene"]!["collapse_hours"] = -1, "needs.json.needs.hygiene.collapse_hours: should be a number of 0 or more");
         yield return Case("construction.json", r => Wall(r)["wash_place"] = true, "construction.json.pieces[0].wash_place: a wash place holds water");
         yield return Case("construction.json", r => Wall(r).Remove("holds_litres"), "construction.json.pieces[0]: \"holds_litres\" is missing");
+        // Containers (step 30c): what they hold, and only a piece with litres holds anything.
+        yield return Case("construction.json", r => Wall(r)["holds_food"] = true, "construction.json.pieces[0]: a piece with holds_litres above 0 holds water or food");
+        yield return Case("construction.json", r => r["containers"]!["food"] = new JsonArray("wheat", "water"), "construction.json.containers.food: water is a liquid");
+        yield return Case("construction.json", r => r["containers"]!["food"] = new JsonArray("cheese"), "construction.json.containers.food: \"cheese\" is not a good");
+        yield return Case("construction.json", r => r["containers"]!["keeps"] = 0.5, "construction.json.containers.keeps: should be 1 or more");
         yield return Case("construction.json", r => Wall(r)["opens_ice"] = "yes", "construction.json.pieces[0].opens_ice: should be true or false");
         yield return Case("needs.json", r => r["needs"]!["hunger"] = 5, "needs.json.needs.hunger: should be an object");
         yield return Case("needs.json", r => r["eat"]!["good"] = "cake", "needs.json.eat.good: no good \"cake\"");
@@ -157,7 +162,7 @@ public class ContentTests
         JsonObject Wall(JsonObject r) => r["pieces"]![0]!.AsObject();
         JsonObject TestGround(JsonObject r) => r["test_ground"]!.AsObject();
         JsonObject Rock(JsonObject r) => r["test_ground"]!["obstacles"]![0]!.AsObject();
-        yield return Case("construction.json", r => r["pieces"]!.AsArray().Add(Wall(r).DeepClone()), "construction.json.pieces[8]: a second piece with the id \"wall\"");
+        yield return Case("construction.json", r => r["pieces"]!.AsArray().Add(Wall(r).DeepClone()), "construction.json.pieces[9]: a second piece with the id \"wall\"");
         yield return Case("construction.json", r => Wall(r)["materials"] = new JsonObject { ["stone"] = 2 }, "construction.json.pieces[0].materials.stone: no good \"stone\"");
         yield return Case("construction.json", r => Wall(r)["work_minutes"] = 0, "construction.json.pieces[0].work_minutes: should be a whole number of 1 or more");
         yield return Case("construction.json", r => Wall(r)["blocks"] = "yes", "construction.json.pieces[0].blocks: should be true or false");
@@ -236,7 +241,7 @@ public class ContentTests
         yield return Case("construction.json", r => r["stockpiles"]!["tiers"] = new JsonArray(0.5, 0.9), "construction.json.stockpiles.tiers: should be rising shares above 0, the last 1");
         yield return Case("founding.json", r => r["pieces"] = new JsonArray(), "founding.json: the founders bring 60 L of liquids, but their pieces hold only 0 L");
         yield return Case("founding.json", r => r["supplies"]!["water"] = 101, "founding.json: the founders bring 101 L of liquids, but their pieces hold only 100 L");
-        yield return Case("founding.json", r => r["pieces"] = new JsonArray("crate"), "founding.json.pieces[0]: should be a piece of construction.json");
+        yield return Case("founding.json", r => r["pieces"] = new JsonArray("chest"), "founding.json.pieces[0]: should be a piece of construction.json");
         yield return Case("founding.json", r => r["names"]![1] = "Ada", "founding.json.names[1]: \"Ada\" is there twice");
         yield return Case("founding.json", r => r["supplies"]!["gold"] = 5, "founding.json.supplies.gold: no good \"gold\"");
         yield return Case("founding.json", r => r["bedroll_each"] = 1, "founding.json.bedroll_each: should be true or false");

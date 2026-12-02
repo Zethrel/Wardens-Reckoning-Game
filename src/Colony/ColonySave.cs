@@ -73,6 +73,9 @@ public static class ColonySave
     // null }) and "left_command" (the need that ended it, or null).
     // 26: directed work (step 29b): each colonist's "directed" (true if their job was given by the player).
     // 27: squads (step 29c): "squads" in "work", each { number, name, members: colonist numbers }.
+    // 32: crates and barrels (step 30c, library Review 48): a container's "capacity" is litres, filled by the goods'
+    // volume; it holds food mixed, or liquids alone (checked, with what is on its way to it); its "accepts" say what
+    // it is for (a barrel: water or food).
     // 31: a lot's life in millionths (the 31 review's fix; was ten thousandths).
     // 30: food that spoils (step 31b, library Review 47): an inventory's "covered" (the founders' carts); the ledger's
     // "Spoiled" lines.
@@ -82,7 +85,7 @@ public static class ColonySave
     // emptying }; each of its tiles an inventory of its own, with "pile": the stockpile's number and its tile as
     // "area"; a stockpile's own "accepts" and "emptying" are its tiles'. An inventory's "loose": a load put down
     // where it was (a store being emptied). A tile holds one good, no liquid, and no more than fits.
-    public const int Version = 31;
+    public const int Version = 32;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -350,6 +353,20 @@ public static class ColonySave
         }
     }
 
+    /// <summary>Why a container holding its goods and `coming` would be wrong (step 30c), or null: a liquid with
+    /// another good, or more litres, by the goods' volume, than it holds.</summary>
+    static string? Overfilled(Content content, Inventory container, IReadOnlyDictionary<string, int> coming)
+    {
+        var all = container.Goods.Keys.Union(coming.Keys).ToList();
+        if (all.Any(g => content.Goods[g].Liquid) && all.Any(g => !content.Goods[g].Liquid))
+            return "a liquid with other goods; water is kept alone";
+        // In millilitres, as the game counts (Work.RoomIn); decimal, so no sum can wrap round.
+        decimal ml = all.Sum(g => ((decimal)container.Count(g) + coming.GetValueOrDefault(g))
+                                  * Math.Max(1, (long)Math.Round(content.Goods[g].VolumeL * 1000)));
+        return ml > container.Capacity!.Value * 1000m
+            ? "more than its " + container.Capacity + " L (" + Math.Ceiling(ml / 1000m) + " L)" : null;
+    }
+
     /// <summary>The colony a save's text holds (see `Opening`), without its warnings.</summary>
     public static Colony Read(string text, Content? content = null, bool acceptChanged = false) =>
         Opening(text, content, acceptChanged).Colony;
@@ -595,6 +612,16 @@ public static class ColonySave
                 Second = new OperationId(Id(o, "second", at)), Third = new OperationId(Id(o, "third", at)), Boiling = boiling,
                 Worker = worker, Step = step, Left = left, Purpose = Text(o, "purpose", at),
             });
+        }
+        // What is on its way to a container (step 30c): with what it holds, liquids alone, no more litres than it holds.
+        foreach (var container in stocks.Inventories.Where(i => i.Capacity != null))
+        {
+            var coming = colony.Work!.OnTheWay(container.Id);
+            if (coming.Count == 0)
+                continue;
+            if (Overfilled(content, container, coming) is string why)
+                throw new ColonySaveException("the jobs bring " + string.Join(", ", coming.Select(c => c.Value + " " + c.Key))
+                    + " to " + container.Name + ": " + why);
         }
         // What is on its way to a stockpile tile (step 30a): with what it holds, one good, no liquid, no more than fits.
         foreach (var tile in stocks.Inventories.Where(i => i.Pile != null))
@@ -1262,6 +1289,10 @@ public static class ColonySave
             }
             else if (inventory.Area != null)
                 throw new ColonySaveException(at + ".area: only a stockpile's tile has one");
+            // What a container holds (step 30c, library Review 48): liquids alone, no more litres than it holds.
+            if (content != null && inventory.Capacity != null
+                && Overfilled(content, inventory, new Dictionary<string, int>()) is string over)
+                throw new ColonySaveException(at + " (" + name + "): " + over);
             stocks.Put(inventory);
         }
         foreach (var pile in stocks.Piles)

@@ -7,7 +7,10 @@ namespace WardensReckoning.Colony;
 /// depends on where it lies and the season:
 /// - where: open ground (a stockpile, a loose pile, anywhere not indoors), the founders' carts (covered wagons), or
 ///   indoors (a tile in a room closed in by walls); goods.json gives the days each food keeps in each place;
-/// - the season: goods.json "season_keeps": winter keeps twice as long, summer two thirds as long.
+/// - the season: goods.json "season_keeps": winter keeps twice as long, summer two thirds as long;
+/// - in a container (a crate, a barrel: step 30c, library Review 48 C6), twice as long as where it stands
+///   (construction.json "containers.keeps"). Moving never makes food fresher: a lot keeps the life it has spent, and
+///   a new place only changes how fast it spends the rest, from the next morning.
 ///
 /// A lot that has spent all its life rots away that morning, claimed or not (the 31 review's fix: nothing spoiled is
 /// ever eaten or carried): removed and recorded in the ledger as spoiled (never silently), with a notice. Whoever had
@@ -35,8 +38,9 @@ public sealed partial class Work
     }
 
     /// <summary>
-    /// The share of its life (in ten thousandths) a lot of `good` spends in a day in `inventory` this season; 0 for a
-    /// good that does not spoil. Rounded up, so a food that keeps 14 days is gone on the 14th morning.
+    /// The share of its life (in millionths) a lot of `good` spends in a day in `inventory` this season; 0 for a
+    /// good that does not spoil. Rounded up, so a food that keeps 14 days is gone on the 14th morning. The smaller it
+    /// is, the longer food keeps there: where colonists take food (Work.BestStore) compares it.
     /// </summary>
     public int DailySpend(Inventory inventory, string good)
     {
@@ -47,7 +51,7 @@ public sealed partial class Work
             Shelter.Carts => keeps.Carts,
             Shelter.Indoors => keeps.Indoors,
             _ => keeps.Open,
-        } * content.SeasonKeeps[colony.Now.Season];
+        } * content.SeasonKeeps[colony.Now.Season] * (inventory.Capacity != null ? content.ContainerKeeps : 1);
         return (int)Math.Ceiling(Inventory.LifeSpan / days - 1e-9);
     }
 
@@ -129,8 +133,18 @@ public sealed partial class Work
     }
 
     // A store's name for the player, lower case unless it is a name of its own ("Stockpile 1").
-    static string Where(Inventory inventory) =>
-        inventory.Pile != null ? inventory.Name : char.ToLowerInvariant(inventory.Name[0]) + inventory.Name[1..];
+    // Where a store is, in a notice: a stockpile by its name, a container the player has not named by its tile ("the
+    // crate at (14, 24)"), any other by its name, lowered ("the founders' carts").
+    static string Where(Inventory inventory)
+    {
+        if (inventory.Pile != null)
+            return inventory.Name;
+        string name = char.ToLowerInvariant(inventory.Name[0]) + inventory.Name[1..];
+        if (inventory.Capacity == null || name.StartsWith("the ", StringComparison.Ordinal))
+            return name;
+        var (x, y) = Ground.TileOf(inventory.X, inventory.Y);
+        return "the " + name + " at (" + x + ", " + y + ")";
+    }
 
     /// <summary>Units of each food in `inventory` that will rot within `days` mornings (1: tomorrow morning, for the
     /// alert; 3, for the inspector).</summary>

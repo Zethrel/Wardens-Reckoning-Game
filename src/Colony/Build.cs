@@ -115,6 +115,10 @@ public sealed partial class Work
                     : Article(KindOf(planned).Name, capital: true) + " is already planned there."));
             if (kind.Blocks && StandsOn(tx, ty) is string thing)
                 return new Placement(false, at + thing + " there: " + Article(kind.Name) + " would block it.");
+            // A container is a store of its own (step 30c, library Review 48 C3): not on a stockpile's tile, nor
+            // where another store stands.
+            if (kind.HoldsLitres > 0 && StandsOn(tx, ty) is string there)
+                return new Placement(false, at + there + " there: " + Article(kind.Name) + " is a store of its own, on a tile of its own.");
             if (kind.Blocks && projects.Values.FirstOrDefault(p => AccessOf(p) == (tx, ty)) is Project used)
                 return new Placement(false, at + "The planned " + KindOf(used).Name.ToLowerInvariant() + " is to be used from there.");
         }
@@ -155,6 +159,11 @@ public sealed partial class Work
         p.Removing ? Math.Max(1, KindOf(p).WorkMinutes / 2) : KindOf(p).WorkMinutes;
 
     /// <summary>What stands on a tile and must stay reachable (for the player), or null.</summary>
+    /// <summary>The store of the container (a barrel, a crate, a wash basin) standing on tile (x, y), or null.</summary>
+    Inventory? ContainerAt(int x, int y) =>
+        Stocks.Inventories.FirstOrDefault(i => i.Holder == Holder.Store && i.Capacity != null && i.Pile == null
+                                               && Ground.TileOf(i.X, i.Y) == (x, y));
+
     string? StandsOn(int x, int y)
     {
         bool On(double px, double py) => Ground.TileOf(px, py) == (x, y);
@@ -247,6 +256,10 @@ public sealed partial class Work
         if (projects.Values.Any(p => p.X == x && p.Y == y))
             return (null, new Placement(false, "It is already being taken down."));
         var (cx, cy) = Ground.Centre(x, y);
+        // A container is emptied first (library Review 45 D8): it takes nothing more, and what it holds is carried
+        // to other stores (Tidy), each lot keeping its life.
+        if (ContainerAt(x, y) is Inventory container)
+            container.Emptying = true;
         var stock = Stocks.Open(kind.Name + " at (" + x + ", " + y + ") (taking down)", Holder.Construction, cx, cy);
         var project = new Project(colony.Ids.Next<BuildingId>(), piece, x, y, stock.Id) { Removing = true };
         projects[project.Id.Value] = project;
@@ -316,6 +329,9 @@ public sealed partial class Work
     public void CancelBuild(BuildingId id)
     {
         var project = projects[id.Value];
+        // A container no longer to be taken down takes goods again.
+        if (project.Removing && !project.Cancelled && ContainerAt(project.X, project.Y) is Inventory container)
+            container.Emptying = false;
         project.Cancelled = true;
         project.Paused = false;
         foreach (var job in jobs.Values.Where(j => (j.Kind == JobKind.Build && j.Site == project.Id)
@@ -370,6 +386,14 @@ public sealed partial class Work
             (project.Blocked, project.NextStep) = ("no colonist can reach it", "Open a way to it: leave a gap or put a door in the wall.");
             return;
         }
+        // A container is taken down only once it is empty, with nothing on its way to it.
+        if (project.Removing && ContainerAt(project.X, project.Y) is Inventory full
+            && (full.Goods.Count > 0 || jobs.Values.Any(j => j.To == full.Id || j.From == full.Id)))
+        {
+            (project.Blocked, project.NextStep) = ("it is being emptied first" + (WhyStays(full) is string stays ? ": " + stays : ""),
+                                                   "Wait: what it holds is carried to other stores.");
+            return;
+        }
         if (project.Removing || kind.Materials.All(m => Stocks.Free(project.Stock, m.Key) >= m.Value))
         {
             var claims = project.Removing ? new List<ReservationId>()
@@ -415,7 +439,10 @@ public sealed partial class Work
         }
         if (project.Removing)
         {
-            // Taken down: the tile is bare again, and what can be used again is left there to be carried away.
+            // Taken down: the tile is bare again, and what can be used again is left there to be carried away. A
+            // container's store (empty: see Supply) goes with it.
+            if (ContainerAt(project.X, project.Y) is Inventory emptied)
+                Stocks.Close(emptied.Id);
             Ground!.RemovePiece(project.X, project.Y);
             var back = Recovered(kind);
             if (back.Count > 0)

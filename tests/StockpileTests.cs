@@ -50,7 +50,7 @@ public class StockpileTests
         var (colony, carts) = Founding.Found(7, Arrival, Real, 24, 24);
         Assert.Equal(0, carts.Count("water"));
         var barrel = Assert.Single(colony.Stocks.Inventories, i => i.Capacity != null);
-        Assert.Equal(("The founders' water barrel", 100, 60), (barrel.Name, barrel.Capacity!.Value, barrel.Count("water")));
+        Assert.Equal(("The founders' barrel", 100, 60), (barrel.Name, barrel.Capacity!.Value, barrel.Count("water")));
         var (bx, by) = Ground.TileOf(barrel.X, barrel.Y);
         Assert.Equal("water_barrel", colony.Ground!.PieceAt(bx, by));
         Assert.Equal(60, colony.Stocks.Ledger.Where(e => e.Change == Change.Arrived && e.To == barrel.Id).Sum(e => e.Amount));

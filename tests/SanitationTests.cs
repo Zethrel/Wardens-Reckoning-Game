@@ -325,7 +325,7 @@ public class SanitationTests
         var (project, placement) = work.Plan("water_barrel", 26, 22);
         Assert.True(placement.Ok, placement.Why);
         Assert.True(Until(colony, () => colony.Ground!.PieceAt(26, 22) == "water_barrel", 24 * 60));
-        var barrel = colony.Stocks.Inventories.Single(i => i.Name == "Water barrel");
+        var barrel = colony.Stocks.Inventories.Single(i => i.Name == "Barrel");
         colony.RunMinutes(6 * 60);
         Assert.Equal(0, barrel.Count("water") + barrel.Count("foul_water"));
         Assert.DoesNotContain(work.Jobs, j => j.Kind == JobKind.Haul && j.To == barrel.Id);

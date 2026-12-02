@@ -182,8 +182,16 @@ public sealed record PieceKind(string Id, string Name, IReadOnlyDictionary<strin
     public (int X, int Y)? Access { get; init; }
     /// <summary>Litres of water it gives each morning (a well), or 0.</summary>
     public int WaterPerDay { get; init; }
-    /// <summary>Litres of water it holds, carried to it (step 19a: a water barrel, a wash basin), or 0.</summary>
+    /// <summary>Litres it holds, carried to it (step 19a: a barrel, a wash basin; step 30c, library Review 48: a
+    /// crate), or 0: what it holds is by the goods' volume (goods.json "volume_l"), not their number.</summary>
     public int HoldsLitres { get; init; }
+    /// <summary>Whether it may hold water (a barrel, a wash basin). Water is kept alone: never with food (step
+    /// 30c, library Review 48 C8).</summary>
+    public bool HoldsWater { get; init; }
+    /// <summary>Whether it may hold the foods kept in containers (construction.json "containers.food"), mixed (step
+    /// 30c, library Review 48 C5, C8: a crate, a barrel). A piece that holds both (the barrel) holds one or the
+    /// other, switching only when empty (C9).</summary>
+    public bool HoldsFood { get; init; }
     /// <summary>Whether colonists wash at it (a wash basin).</summary>
     public bool WashPlace { get; init; }
     /// <summary>Whether it is the work of opening frozen water (the ice hole): it opens the water it is planned on,
@@ -364,6 +372,14 @@ public sealed class Content
     /// <summary>What one open stockpile tile holds, in litres (step 30a, library Review 45: 1,000 L;
     /// construction.json "stockpiles"). A tile holds one good at a time: as many whole units as fit.</summary>
     public double StockpileTileLitres { get; private init; }
+
+    /// <summary>The goods a container holding food may hold, mixed (step 30c, library Review 48 C5, C11: wheat,
+    /// flour, travel rations; construction.json "containers.food").</summary>
+    public IReadOnlyList<string> ContainerFood { get; private init; } = Array.Empty<string>();
+
+    /// <summary>How many times longer food keeps in a container than where the container stands (step 30c, library
+    /// Review 48 C6: 2; construction.json "containers.keeps").</summary>
+    public double ContainerKeeps { get; private init; } = 1;
 
     /// <summary>How much longer food keeps in each season than in spring and autumn (step 31b, library Review 47),
     /// by season number (0 spring to 3 winter): winter 2, summer two thirds.</summary>
@@ -753,7 +769,9 @@ public sealed class Content
         var trees = new SortedDictionary<string, TreeKind>(StringComparer.Ordinal);
         double stockpileLitres = 0;
         var tiers = new List<double>();
-        if (Open("construction.json", "stockpiles", "surfaces", "pieces", "trees", "templates", "test_ground") is JsonObject k)
+        var containerFood = new List<string>();
+        double containerKeeps = 1;
+        if (Open("construction.json", "stockpiles", "containers", "surfaces", "pieces", "trees", "templates", "test_ground") is JsonObject k)
         {
             // What one open stockpile tile holds (step 30a, library Review 45: 1,000 L, by volume).
             if (k["stockpiles"] is JsonObject sp)
@@ -774,6 +792,34 @@ public sealed class Content
             }
             else if (k.ContainsKey("stockpiles"))
                 problems.Add("construction.json.stockpiles: should be a table with \"tile_litres\"");
+            // What containers hold and how much longer food keeps in them (step 30c, library Review 48).
+            if (k["containers"] is JsonObject co)
+            {
+                check.Keys(co, "construction.json.containers", "food", "keeps");
+                containerKeeps = check.Positive(co, "construction.json.containers", "keeps") ?? 1;
+                if (containerKeeps < 1)
+                {
+                    problems.Add("construction.json.containers.keeps: should be 1 or more (a container never makes food spoil sooner)");
+                    containerKeeps = 1;
+                }
+                if (co["food"] is JsonArray fs)
+                    foreach (var entry in fs)
+                    {
+                        string? good = entry is JsonValue fv && fv.TryGetValue(out string? named) ? named : null;
+                        if (good == null || !goods.ContainsKey(good))
+                            problems.Add("construction.json.containers.food: \"" + entry + "\" is not a good");
+                        else if (goods[good].Liquid)
+                            problems.Add("construction.json.containers.food: " + good + " is a liquid; water is kept alone");
+                        else if (containerFood.Contains(good))
+                            problems.Add("construction.json.containers.food: " + good + " is named twice");
+                        else
+                            containerFood.Add(good);
+                    }
+                else
+                    problems.Add("construction.json.containers.food: should be a list of goods");
+            }
+            else if (k.ContainsKey("containers"))
+                problems.Add("construction.json.containers: should be a table with \"food\" and \"keeps\"");
             foreach (var (item, at) in check.List(k, "construction.json", "surfaces"))
             {
                 check.Keys(item, at, "id", "name", "speed");
@@ -790,7 +836,7 @@ public sealed class Content
             foreach (var (item, at) in check.List(k, "construction.json", "pieces"))
             {
                 check.Keys(item, at, "id", "name", "materials", "work_minutes", "blocks", "encloses", "speed", "size", "access", "water_per_day",
-                           "holds_litres", "wash_place", "opens_ice");
+                           "holds_litres", "holds_water", "holds_food", "wash_place", "opens_ice");
                 string? id = check.Id(item, at, IdShape);
                 string? name = check.Text(item, at, "name");
                 var materials = check.Amounts(item, at, "materials", goods, emptyAllowed: true);
@@ -801,12 +847,20 @@ public sealed class Content
                 bool accessOk = item["access"] is null || access != null;
                 int? water = check.Int(item, at, "water_per_day", 0);
                 int? holds = check.Int(item, at, "holds_litres", 0);
+                bool? holdsWater = check.Bool(item, at, "holds_water");
+                bool? holdsFood = check.Bool(item, at, "holds_food");
                 bool? washes = check.Bool(item, at, "wash_place");
                 bool? opensIce = check.Bool(item, at, "opens_ice");
-                if (washes == true && holds == 0)
+                if (washes == true && (holds == 0 || holdsWater == false))
                 {
-                    problems.Add(at + ".wash_place: a wash place holds water (holds_litres above 0)");
+                    problems.Add(at + ".wash_place: a wash place holds water (holds_litres above 0, holds_water)");
                     washes = null;
+                }
+                // A container holds something (step 30c): litres, and water or food or both; anything else none.
+                if (holds != null && holdsWater != null && holdsFood != null && (holds > 0) != (holdsWater.Value || holdsFood.Value))
+                {
+                    problems.Add(at + ": a piece with holds_litres above 0 holds water or food (holds_water, holds_food), and only such a piece");
+                    holds = null;
                 }
                 if (size is var (sw, sh) && access is var (ax, ay) && ax >= 0 && ay >= 0 && ax < sw && ay < sh)
                 {
@@ -826,11 +880,13 @@ public sealed class Content
                 if (pieces.ContainsKey(id))
                     problems.Add(at + ": a second piece with the id \"" + id + "\"");
                 else if (name != null && materials != null && minutes != null && blocks != null && encloses != null
-                         && speedOk && size != null && accessOk && water != null && holds != null && washes != null && opensIce != null)
+                         && speedOk && size != null && accessOk && water != null && holds != null && washes != null && opensIce != null
+                         && holdsWater != null && holdsFood != null)
                     pieces[id] = new PieceKind(id, name, materials, minutes.Value, blocks.Value, encloses.Value)
                     {
                         Speed = pieceSpeed, Width = size.Value.Item1, Height = size.Value.Item2, Access = access, WaterPerDay = water.Value,
-                        HoldsLitres = holds.Value, WashPlace = washes.Value, OpensIce = opensIce.Value,
+                        HoldsLitres = holds.Value, HoldsWater = holdsWater.Value, HoldsFood = holdsFood.Value,
+                        WashPlace = washes.Value, OpensIce = opensIce.Value,
                     };
             }
             foreach (var (item, at) in check.List(k, "construction.json", "templates"))
@@ -1366,10 +1422,10 @@ public sealed class Content
             if (supplies != null)
             {
                 int liquid = supplies.Where(s => goods.TryGetValue(s.Key, out var good) && good.Liquid).Sum(s => s.Value);
-                int holds = foundingPieces.Sum(p => pieces[p].HoldsLitres);
+                int holds = foundingPieces.Where(p => pieces[p].HoldsWater).Sum(p => pieces[p].HoldsLitres);
                 if (liquid > holds)
                     problems.Add("founding.json: the founders bring " + liquid + " L of liquids, but their pieces hold only " + holds
-                                 + " L (liquids are never kept on open ground: bring a water barrel in \"pieces\")");
+                                 + " L (liquids are never kept on open ground: bring a barrel in \"pieces\")");
             }
             bool? each = check.Bool(f, "founding.json", "bedroll_each");
             // A founder's proficiency in each skill is drawn from its range (step 23a); every skill has one.
@@ -1518,7 +1574,7 @@ public sealed class Content
         return new Content(goods, workshops, recipes, carry, walk, pickup, drop)
         {
             Needs = needs, Eat = eat!, Drink = drink!, Wash = wash!, Water = waterRules!, Sanitation = sanitation!, UpsetStomach = stomach!, BedrollPerHour = bedroll, GroundPerHour = ground, SpringPerDay = spring, CommandLimit = commandLimit,
-            Schedules = schedules, DefaultSchedule = defaultSchedule!, Pieces = pieces, Trees = trees, StockpileTileLitres = stockpileLitres, SeasonKeeps = seasonKeeps, PileTiers = tiers.Count > 0 && !tiers.Any(double.IsNaN) ? tiers : new[] { 1.0 }, TestGround = testGround!,
+            Schedules = schedules, DefaultSchedule = defaultSchedule!, Pieces = pieces, Trees = trees, StockpileTileLitres = stockpileLitres, ContainerFood = containerFood, ContainerKeeps = containerKeeps, SeasonKeeps = seasonKeeps, PileTiers = tiers.Count > 0 && !tiers.Any(double.IsNaN) ? tiers : new[] { 1.0 }, TestGround = testGround!,
             Templates = templates, Founding = founding!, Surfaces = surfaces,
             ThinkFrom = think!.Value.Item1, ThinkTo = think.Value.Item2,
             Skills = skills, SkillFor = skillFor, Ranks = ranks, SkillSpeed = paces, StandardProficiency = standard!.Value,

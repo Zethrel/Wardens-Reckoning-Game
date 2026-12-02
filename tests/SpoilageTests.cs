@@ -44,7 +44,8 @@ public class SpoilageTests
     [Fact]
     public void Flour_in_the_open_rots_on_the_fourteenth_morning_recorded_and_told()
     {
-        var (colony, _, tile) = Yard(Spring);
+        var (colony, carts, tile) = Yard(Spring);
+        carts.Emptying = true;                     // not moved up into the covered carts (step 30c: they keep longer)
         Arrive(colony, tile, "flour", 10);
         colony.RunMinutes(13 * 24 * 60);
         Assert.Equal(10, tile.Count("flour"));
@@ -150,6 +151,71 @@ public class SpoilageTests
         Assert.Equal(0, colony.Stocks[carrier.Arms].Count("ration"));
         Assert.DoesNotContain(work.Jobs, j => j.Id == job.Id);
         Assert.Null(carrier.Job);
+        Assert.Equal(colony.Stocks.Accounted("ration"), colony.Stocks.Total("ration"));
+    }
+
+    [Fact]
+    public void A_grinding_whose_wheat_rots_while_it_is_worked_is_dropped_and_asked_for_again()
+    {
+        // The 31 fix review: a grinding under way holds its wheat claimed at the quern; if that wheat rots, the
+        // grinding is dropped (its work lost with the wheat), the worker freed, and the order stays to be done.
+        var (colony, carts, _) = Yard(Spring);
+        var work = colony.Work!;
+        var site = work.AddSite("quern", 20.5, 30.5);
+        work.Order(site.Id, "grind_wheat", 1);
+        Job? Grinding() => work.Jobs.FirstOrDefault(j => j.Kind == JobKind.Craft && j.Site == site.Id && j.Step == Step.Working);
+        for (int i = 0; i < 6 * 60 && Grinding() == null; i++)
+            colony.RunMinutes(1);
+        var job = Grinding()!;
+        var grinder = work.Workers.Single(w => w.Job == job.Id);
+        grinder.Stopped = true;                                                    // the grinding waits for the morning
+        colony.Stocks[site.Input].Spend("wheat", Inventory.LifeSpan);
+        carts.Emptying = true;                                                     // no fresh wheat is brought at once
+        colony.RunMinutes(24 * 60);
+        Assert.DoesNotContain(work.Jobs, j => j.Id == job.Id);
+        Assert.NotEqual(job.Id, grinder.Job);
+        Assert.Equal(0, colony.Stocks[site.Input].Lots("wheat").Where(l => l.Spent >= Inventory.LifeSpan).Sum(l => l.Count));
+        Assert.Contains(colony.Stocks.Ledger, e => e.Change == Change.Spoiled && e.Good == "wheat" && e.From == site.Input);
+        Assert.Equal(1, site.Batches);                                             // still to be done
+        Assert.Equal(colony.Stocks.Accounted("wheat"), colony.Stocks.Total("wheat"));
+    }
+
+    [Fact]
+    public void A_load_that_partly_rots_in_someones_arms_is_delivered_with_what_is_left()
+    {
+        var (colony, carts, yard) = Yard(Spring);
+        var work = colony.Work!;
+        yard.Pile!.Accepts.Add("timber");                                           // so the rations go far
+        var far = colony.Work.AddStockpile("Far", 40, 40, 1, 1).Tiles[0];
+        foreach (var good in carts.Goods.Keys.Where(g => g != "ration").ToList())
+        {
+            var c = colony.Stocks.Reserve(carts.Id, good, carts.Count(good), "test").Reservation!;
+            colony.Stocks.Make(colony.Ids.Next<OperationId>(), colony.Now.Tick, new[] { c.Id }, carts.Id, new Dictionary<string, int>());
+        }
+        // 5 rations at the end of their life, picked up first (they spoil first), with the 30 fresh ones.
+        Arrive(colony, carts, "ration", 5, spent: Inventory.LifeSpan - 1);
+        carts.Emptying = true;
+        Job? Carried() => work.Jobs.FirstOrDefault(j => j.Kind == JobKind.Haul && j.Step == Step.Carrying && j.Good == "ration");
+        for (int i = 0; i < 6 * 60 && Carried() == null; i++)
+            colony.RunMinutes(1);
+        var job = Carried()!;
+        var carrier = work.Workers.Single(w => w.Job == job.Id);
+        int carried = job.Amount;
+        Assert.True(carried > 5);
+        carrier.Stopped = true;                                                    // they stand still until the morning
+        colony.RunMinutes(24 * 60);
+        // The rotten ones are gone (a ration or two may have been eaten from their arms first: the ones that spoil
+        // first are eaten first), and the haul goes on with what is left.
+        int spoiled = colony.Stocks.Ledger.Where(e => e.Change == Change.Spoiled && e.Good == "ration" && e.From == carrier.Arms).Sum(e => e.Amount);
+        Assert.InRange(spoiled, 1, 5);
+        int left = colony.Stocks[carrier.Arms].Count("ration");
+        Assert.True(left > 0);
+        Assert.Equal(left, job.Amount);
+        Assert.Equal(job.Id, carrier.Job);
+        carrier.Stopped = false;
+        colony.RunMinutes(6 * 60);
+        Assert.Contains(colony.Stocks.Ledger, e => e.Change == Change.Moved && e.Good == "ration" && e.From == carrier.Arms && e.To == far.Id
+                                                   && e.Amount > 0 && e.Amount <= left);
         Assert.Equal(colony.Stocks.Accounted("ration"), colony.Stocks.Total("ration"));
     }
 }

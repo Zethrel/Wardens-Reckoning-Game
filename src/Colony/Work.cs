@@ -987,14 +987,27 @@ public sealed partial class Work
               .OrderBy(p => p.Far).ThenBy(p => p.Place.Id.Value).Select(p => p.Place).FirstOrDefault();
 
     /// <summary>
-    /// The nearest store taking `good` with room for it (the lower number on a tie), or null. A stockpile is one
-    /// place to choose (step 30a): its tile for the good (StockpileTile), so the walks measured are one a
-    /// stockpile, not one a tile.
+    /// The store a load of `good` goes to, or null if none takes it with room: the nearest (the lower number on a
+    /// tie); for a food that spoils (step 30c, library Review 48 C10), the store where it keeps longest, and of those
+    /// the nearest. A stockpile is one place to choose (step 30a): its tile for the good (StockpileTile), so the
+    /// walks measured are one a stockpile, not one a tile.
     /// </summary>
     /// `need`: the units it must have room for (a load already in someone's arms: all of it, step 30a fix).
-    Inventory? NearestStore(string good, double x, double y, InventoryId? except = null, int need = 1) =>
-        Nearest(Stocks.Inventories.Where(i => i.Pile == null && i.Takes(good) && i.Id != except && RoomIn(i, good) >= need)
-                      .Concat(Stocks.Piles.Select(p => StockpileTile(p, good, x, y, except, need)).OfType<Inventory>()), x, y);
+    /// `slower`: only stores where the food spends less of its life a day than this (stored food is moved only to a
+    /// strictly better place, Review 48 C6: so nothing goes back and forth).
+    Inventory? NearestStore(string good, double x, double y, InventoryId? except = null, int need = 1, int? slower = null)
+    {
+        var places = Stocks.Inventories.Where(i => i.Pile == null && i.Takes(good) && i.Id != except && RoomIn(i, good) >= need)
+                           .Concat(Stocks.Piles.Select(p => StockpileTile(p, good, x, y, except, need)).OfType<Inventory>());
+        if (content.Goods[good].Keeps == null)
+            return Nearest(places, x, y);
+        return places.Select(i => (Place: i, Spend: DailySpend(i, good)))
+                     .Where(p => slower == null || p.Spend < slower)
+                     .Select(p => (p.Place, p.Spend, Far: Far(x, y, p.Place.X, p.Place.Y)))
+                     .Where(p => !double.IsPositiveInfinity(p.Far))
+                     .OrderBy(p => p.Spend).ThenBy(p => p.Far).ThenBy(p => p.Place.Id.Value)
+                     .Select(p => p.Place).FirstOrDefault();
+    }
 
     /// <summary>
     /// The tile of stockpile `pile` that `good` coming from (x, y) would go to, or null if none has room: one that
@@ -1058,7 +1071,7 @@ public sealed partial class Work
                 continue;
             string name = content.Goods[good].Name.ToLowerInvariant();
             if (NearestStore(good, store.X, store.Y) == null)
-                return content.Goods[good].Liquid ? "no water barrel with room for the " + name
+                return content.Goods[good].Liquid ? "no barrel for water with room for the " + name
                                                   : "no store with room for " + name + ": lay a stockpile, or make room in one";
             if (jobs.Values.Any(j => j.Step == Step.Open))
                 return "carried away when nobody has other work waiting";
@@ -1067,26 +1080,57 @@ public sealed partial class Work
     }
 
     /// <summary>
-    /// Empties stores marked `Emptying` (the founders' carts, once there is a stockpile): when nobody has other work
-    /// waiting, the goods are carried to the nearest store that takes them, a load at a time (one waiting haul per
-    /// good and store, so goods are not claimed long before anyone carries them, and stay free to eat).
+    /// When nobody has other work waiting, one haul at a time (one waiting haul, so goods are not claimed long before
+    /// anyone carries them, and stay free to eat):
+    /// - stores marked `Emptying` (the founders' carts, a removed stockpile, a container being taken down) are
+    ///   emptied, their goods carried to the store each would go to (NearestStore);
+    /// - goods a container no longer takes (a barrel switched between water and food, step 30c) are carried out, so
+    ///   it can take the other;
+    /// - food lying where it keeps less long is moved up to a store with room where it keeps strictly longer (step
+    ///   30c, library Review 48 C6, C10): from open ground into a crate, from a crate outdoors indoors. Never to a
+    ///   place as good or worse, so nothing goes back and forth; and moving keeps each lot's life.
     /// </summary>
     void Tidy()
     {
         if (jobs.Values.Any(j => j.Step == Step.Open))
             return;
-        foreach (var store in Stocks.Inventories.Where(i => i.Holder == Holder.Store && i.Emptying).ToList())
+        var stores = Stocks.Inventories.Where(i => i.Holder == Holder.Store && !i.SourceOnly).ToList();
+        foreach (var store in stores.Where(i => i.Emptying))
             foreach (var (good, _) in store.Goods.ToList())
+                if (TidyHaul(store, good, null))
+                    return;
+        foreach (var store in stores.Where(i => !i.Emptying && i.Capacity != null && i.Accepts.Count > 0))
+            foreach (var (good, _) in store.Goods.Where(g => !store.Accepts.Contains(g.Key)).ToList())
+                if (TidyHaul(store, good, null))
+                    return;
+        // (The best any store with room offers for each food is found once, so only food that could be moved up
+        // looks for a way: most minutes, none can.)
+        var best = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var store in stores.Where(i => !i.Emptying))
+            foreach (var (good, _) in store.Goods.Where(g => content.Goods[g.Key].Keeps != null && store.Takes(g.Key)).ToList())
             {
-                int free = Stocks.Free(store.Id, good);
-                if (free == 0)
-                    continue;
-                var to = NearestStore(good, store.X, store.Y);
-                if (to == null)
-                    continue;
-                NewHaul(store.Id, to.Id, good, Math.Min(Math.Min(free, CarryUnits(good)), RoomIn(to, good)), "move " + content.Goods[good].Name.ToLowerInvariant() + " to " + to.Name);
-                return;                                          // one at a time
+                if (!best.TryGetValue(good, out int top))
+                    best[good] = top = stores.Where(i => i.Takes(good) && RoomIn(i, good) > 0).Select(i => DailySpend(i, good))
+                                             .DefaultIfEmpty(int.MaxValue).Min();
+                int spend = DailySpend(store, good);
+                if (top < spend && TidyHaul(store, good, spend))
+                    return;
             }
+    }
+
+    // A haul of `good` out of `store` (to a place where it keeps faster than `slower`, if given), if any of it is
+    // free and a store has room: true if one was made.
+    bool TidyHaul(Inventory store, string good, int? slower)
+    {
+        int free = Stocks.Free(store.Id, good);
+        if (free == 0)
+            return false;
+        var to = NearestStore(good, store.X, store.Y, except: store.Id, slower: slower);
+        if (to == null)
+            return false;
+        NewHaul(store.Id, to.Id, good, Math.Min(Math.Min(free, CarryUnits(good)), RoomIn(to, good)),
+                "move " + content.Goods[good].Name.ToLowerInvariant() + " to " + to.Name);
+        return true;
     }
 
     // ---- What workshops ask for ---------------------------------------------------------------------------

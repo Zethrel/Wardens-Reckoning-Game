@@ -115,7 +115,7 @@ public class WaterTests
         var (colony, carts) = Founding.Found(7, On(1), Real, 24, 20);
         var work = colony.Work!;
         Built(colony, "water_barrel", 26, 22);
-        var barrel = colony.Stocks.Inventories.Single(i => i.Name == "Water barrel");
+        var barrel = colony.Stocks.Inventories.Single(i => i.Name == "Barrel");
         Assert.Equal((100, false), (barrel.Capacity, barrel.WashPlace));
         // Filled a load at a time: at most 20 litres in anyone's arms, only one colonist fetching for it at once,
         // and its room counts the water already on its way.

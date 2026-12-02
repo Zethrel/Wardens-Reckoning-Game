@@ -805,6 +805,14 @@ public partial class ColonyView : Node2D
             case "road":
                 DrawRect(tile, ColourOf("road"));
                 break;
+            case "water_barrel" or "crate" when DrawContainer(piece, at):
+                break;
+            case "crate":
+                // A crate without its picture: a box with slats.
+                DrawRect(new Rect2(at + new Vector2(0.12f, 0.2f), new Vector2(0.76f, 0.62f)), new Color(0.6f, 0.42f, 0.22f));
+                DrawLine(at + new Vector2(0.12f, 0.5f), at + new Vector2(0.88f, 0.5f), Ink, 0.04f);
+                DrawRect(new Rect2(at + new Vector2(0.12f, 0.2f), new Vector2(0.76f, 0.62f)), Ink, false, 0.05f);
+                break;
             case "water_barrel":
                 // A barrel: round, its staves' wood with water on top.
                 DrawCircle(at + new Vector2(0.5f, 0.5f), 0.42f, new Color(0.55f, 0.38f, 0.2f));
@@ -823,6 +831,44 @@ public partial class ColonyView : Node2D
                 break;
         }
     }
+
+    // A barrel or a crate as its picture (step 30c), by how full it is (Work.ContainerTier): empty, then three
+    // pictures, fuller and fuller, standing on the middle of its tile's bottom edge. A barrel of water is the empty
+    // barrel with water inside; a crate's food is drawn as sacks inside the empty crate (the crate pictures hold
+    // logs: stand-ins until there are pictures of crates of food). False if there is no picture.
+    bool DrawContainer(string piece, Vector2 at)
+    {
+        var c = colony();
+        var work = c.Work!;
+        var store = c.Stocks.Inventories.FirstOrDefault(i => i.Holder == Holder.Store && i.Capacity != null && i.Pile == null
+                                                             && Ground.TileOf(i.X, i.Y) == ((int)at.X, (int)at.Y));
+        int tier = store == null ? 0 : work.ContainerTier(store);
+        bool water = store != null && store.Goods.Keys.Any(g => c.Content!.Goods[g].Liquid);
+        bool crate = piece == "crate";
+        float pixels = GetViewport().GetCanvasTransform().Scale.X;
+        if (piles.OfContainer(piece, water || crate ? 1 : 1 + tier, pixels >= 48) is not var (picture, size))
+            return false;
+        var corner = new Vector2(at.X + 0.5f - size.X / 2, at.Y + 1 - size.Y);
+        DrawTextureRect(picture, new Rect2(corner, size), false);
+        // Where things inside are drawn, measured on the fine pictures (64 pixels a tile).
+        Vector2 Px(float x, float y) => corner + new Vector2(x, y) / 64f * (size.X / 1f);
+        if (water && tier > 0)
+            DrawEllipse(Px(32, 21), 20 / 64f, 9 / 64f, new Color(0.35f, 0.6f, 0.9f, 0.9f));
+        if (crate && tier > 0)
+            foreach (float x in new[] { 22f, 42f, 32f }.Take(tier))
+            {
+                DrawEllipse(Px(x, x == 32 ? 26 : 29), 9 / 64f, 7 / 64f, new Color(0.84f, 0.74f, 0.54f));
+                DrawEllipseOutline(Px(x, x == 32 ? 26 : 29), 9 / 64f, 7 / 64f, Ink, 0.02f);
+            }
+        return true;
+    }
+
+    // A filled ellipse, and its outline (Godot draws circles only).
+    void DrawEllipse(Vector2 middle, float rx, float ry, Color colour) =>
+        DrawColoredPolygon(Enumerable.Range(0, 20).Select(k => middle + new Vector2(rx * MathF.Cos(k * MathF.Tau / 20), ry * MathF.Sin(k * MathF.Tau / 20))).ToArray(), colour);
+
+    void DrawEllipseOutline(Vector2 middle, float rx, float ry, Color colour, float width) =>
+        DrawPolyline(Enumerable.Range(0, 21).Select(k => middle + new Vector2(rx * MathF.Cos(k * MathF.Tau / 20), ry * MathF.Sin(k * MathF.Tau / 20))).ToArray(), colour, width);
 
     /// <summary>The letter a store is marked with: its name's last word's first letter ("The founders' carts": C,
     /// "House store": S).</summary>

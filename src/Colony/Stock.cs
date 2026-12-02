@@ -438,6 +438,9 @@ public sealed class Stocks(IdCounters ids)
             return Outcome.No("the claim is gone (it was used or let go)");
         if (claim.Inventory == to)
             return Outcome.No("the goods are already there");
+        // Checked before anything changes (the 31 fix review): goods taken out and then refused would be lost.
+        if ((long)this[to].Count(claim.Good) + claim.Amount > int.MaxValue)
+            return Outcome.No("more than a whole number holds would be there");
         // The lots that spoil first go first, and keep their life where they go (step 31a).
         this[to].Put(claim.Good, this[claim.Inventory].Take(claim.Good, claim.Amount));
         reservations.Remove(reservation.Value);

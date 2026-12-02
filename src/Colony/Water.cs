@@ -154,7 +154,10 @@ public sealed partial class Work
     /// <summary>
     /// Units more of `good` that may be brought to an inventory, counting what is in it and what is on its way
     /// (carried, fetched or boiled for it), so two deliveries never overfill it:
-    /// - a water barrel or a wash basin: its capacity in units, less all it holds and all that is coming;
+    /// - a container (a barrel, a wash basin, a crate: `Capacity` in litres): as many whole units as fit in the litres
+    ///   it has left, by the goods' volume, counting all it holds and all that is coming (step 30c, library Review 48
+    ///   C8: food mixed, up to what it holds); none if it holds, or has coming, a liquid and `good` is not one, or the
+    ///   other way round (water is kept alone, and a barrel switches only when empty: C9);
     /// - no other store takes a liquid (step 30a, library Review 45: water is kept only in barrels and basins);
     /// - a stockpile tile: none if it holds, or has coming, another good (one good a tile); else as many whole units
     ///   as fit in its litres, less those there and coming;
@@ -164,7 +167,18 @@ public sealed partial class Work
     {
         var coming = Coming(inventory.Id).ToList();
         if (inventory.Capacity is int capacity)
-            return Math.Max(0, capacity - inventory.Goods.Values.Sum() - coming.Sum(j => j.Amount));
+        {
+            bool liquid = content.Goods[good].Liquid;
+            // What it is for (its list of goods taken): a crate never takes a liquid, a barrel for food no water.
+            if (inventory.Accepts.Count > 0 && !inventory.Accepts.Any(g => content.Goods[g].Liquid == liquid))
+                return 0;
+            if (inventory.Goods.Keys.Concat(coming.Select(j => j.Good!)).Any(g => content.Goods[g].Liquid != liquid))
+                return 0;
+            // In millilitres, as whole numbers (long: no sum can wrap round), so 1.3 L of wheat is counted exactly.
+            long left = capacity * 1000L - inventory.Goods.Sum(g => g.Value * Millilitres(g.Key))
+                        - coming.Sum(j => j.Amount * Millilitres(j.Good!));
+            return left <= 0 ? 0 : (int)Math.Min(int.MaxValue, left / Millilitres(good));
+        }
         if (content.Goods[good].Liquid)
             return 0;
         if (inventory.Pile == null)
@@ -173,6 +187,23 @@ public sealed partial class Work
             return 0;
         return Math.Max(0, TileHolds(good) - inventory.Count(good) - coming.Sum(j => j.Amount));
     }
+
+    /// <summary>The room one unit of `good` takes, in whole millilitres (goods.json "volume_l": wheat 1.3 L, 1,300 mL);
+    /// at least 1.</summary>
+    long Millilitres(string good) => Math.Max(1, (long)Math.Round(content.Goods[good].VolumeL * 1000));
+
+    /// <summary>How full a container is, for its pictures (step 30c, library Review 48): 0 empty, 1 up to a third of
+    /// its litres, 2 up to two thirds, 3 more.</summary>
+    public int ContainerTier(Inventory container)
+    {
+        if (container.Capacity is not int capacity || container.Goods.Count == 0)
+            return 0;
+        double share = LitresIn(container) / capacity;
+        return share <= 1 / 3.0 + 1e-9 ? 1 : share <= 2 / 3.0 + 1e-9 ? 2 : 3;
+    }
+
+    /// <summary>The litres a container's goods take (step 30c): what the inspector shows of how full it is.</summary>
+    public double LitresIn(Inventory inventory) => inventory.Goods.Sum(g => g.Value * Millilitres(g.Key)) / 1000.0;
 
     /// <summary>Units of `good` one stockpile tile holds (content.TileHolds): 66 timber, 250 lumber.</summary>
     public int TileHolds(string good) => content.TileHolds(good);
@@ -221,15 +252,50 @@ public sealed partial class Work
         return nearest == null ? null : (nearest, nearest.WashPlace);
     }
 
-    // A finished water barrel or wash basin: a store for water on its tile, holding its litres.
+    // A finished barrel, wash basin or crate: a store of its own on its tile, holding its litres.
     Inventory AddContainer(PieceKind kind, int x, int y, string? name = null)
     {
         var (cx, cy) = Ground.Centre(x, y);
         var container = Stocks.Open(name ?? kind.Name, Holder.Store, cx, cy);
-        container.Accepts.UnionWith(content.Drinkable);
+        // What it takes (step 30c, library Review 48): water if it holds water (a barrel starts as a water barrel, as
+        // it was before), else food.
+        container.Accepts.UnionWith(kind.HoldsWater ? content.Drinkable : content.ContainerFood);
         container.Capacity = kind.HoldsLitres;
         container.WashPlace = kind.WashPlace;
         return container;
+    }
+
+    /// <summary>The kind of piece a container stands as (a barrel, a crate, a wash basin), or null: not a container
+    /// standing on the ground.</summary>
+    public PieceKind? ContainerKind(Inventory inventory)
+    {
+        if (inventory.Capacity == null || inventory.Holder != Holder.Store || Ground is not Ground ground)
+            return null;
+        var (x, y) = Ground.TileOf(inventory.X, inventory.Y);
+        return ground.PieceAt(x, y) is string piece && content.Pieces.TryGetValue(piece, out var kind) && kind.HoldsLitres > 0
+            ? kind : null;
+    }
+
+    /// <summary>Whether a container may be used for food or for water, either (step 30c, library Review 48 C2: the
+    /// barrel).</summary>
+    public bool Switches(Inventory inventory) => ContainerKind(inventory) is { HoldsWater: true, HoldsFood: true };
+
+    /// <summary>Whether a container is for food (it takes food, not water).</summary>
+    public bool ForFood(Inventory inventory) => inventory.Capacity != null && !inventory.Accepts.Contains(content.Drink.Good)
+                                                && inventory.Accepts.Count > 0;
+
+    /// <summary>
+    /// Sets what a barrel is for (step 30c, library Review 48 C9): food (wheat, flour, rations) or water. It takes the
+    /// new kind only once it is empty: what it holds of the other is drunk or carried away first (Tidy), never mixed.
+    /// </summary>
+    public void UseFor(InventoryId id, bool food)
+    {
+        var container = Stocks[id];
+        if (!Switches(container))
+            throw new InvalidOperationException(container.Name + " is not a container that holds either food or water");
+        container.Accepts.Clear();
+        container.Accepts.UnionWith(food ? content.ContainerFood : content.Drinkable);
+        // (A water mark stays: water still in it is drunk, or not, as marked.)
     }
 
     /// <summary>The good a wash at a basin would use (enough of it free for a wash), or null.</summary>
