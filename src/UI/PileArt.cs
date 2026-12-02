@@ -46,8 +46,23 @@ public sealed class PileArt
         ["crate"] = "crate",
     };
 
+    // The cart's pictures, by state and size.
+    readonly Dictionary<(string State, bool Fine), Texture2D> carts = new();
+
+    /// <summary>The cart's states, each a picture `cart_<state>.png` in both sizes.</summary>
+    public static readonly string[] CartStates = { "covered", "open_empty", "open_loaded" };
+
     public PileArt()
     {
+        foreach (string state in CartStates)
+            foreach (bool fine in new[] { false, true })
+            {
+                string file = "res://assets/cart/" + (fine ? "fine/" : "compact/") + "cart_" + state + ".png";
+                if (ResourceLoader.Exists(file) && GD.Load<Texture2D>(file) is Texture2D picture)
+                    carts[(state, fine)] = picture;
+                else
+                    Missing.Add(file);
+            }
         foreach (var (piece, name) in Containers)
             for (int tier = 1; tier <= Tiers.Length; tier++)
                 foreach (bool fine in new[] { false, true })
@@ -70,15 +85,30 @@ public sealed class PileArt
                 }
     }
 
-    /// <summary>
-    /// The picture for `tier` (1 to 4; a content with other tiers is fitted to these four) of `good`, fine or compact,
-    /// with the size it is drawn at in tiles; or null if there is none.
-    /// </summary>
     /// <summary>A container's picture (step 30c): `shown` 1 (empty) to 4 (full) of piece `piece`, with its size in
     /// tiles; or null if there is none.</summary>
     public (Texture2D Picture, Vector2 Size)? OfContainer(string piece, int shown, bool fine) =>
         Of("piece:" + piece, shown, Tiers.Length, fine);
 
+    /// <summary>
+    /// The founders' cart (approved 3 Dec 2026, `res://assets/cart/`): "covered" (as the founders arrive),
+    /// "open_empty" or "open_loaded" (for trading, once animals draw carts), fine or compact, with its size in tiles
+    /// (2.5 by 2, the pole pointing east); or null if there is none. All three share the same wheels and pole, and
+    /// stand on the middle of the canvas's bottom edge.
+    /// </summary>
+    public (Texture2D Picture, Vector2 Size)? OfCart(string state, bool fine)
+    {
+        if (!carts.TryGetValue((state, fine), out var picture) && !carts.TryGetValue((state, !fine), out picture))
+            return null;
+        bool isFine = carts.ContainsKey((state, fine)) ? fine : !fine;
+        float perTile = isFine ? 64f : 32f;
+        return (picture, new Vector2(picture.GetWidth() / perTile, picture.GetHeight() / perTile));
+    }
+
+    /// <summary>
+    /// The picture for `tier` (1 to 4; a content with other tiers is fitted to these four) of `good`, fine or compact,
+    /// with the size it is drawn at in tiles; or null if there is none.
+    /// </summary>
     public (Texture2D Picture, Vector2 Size)? Of(string good, int tier, int tiers, bool fine)
     {
         if (tier < 1)

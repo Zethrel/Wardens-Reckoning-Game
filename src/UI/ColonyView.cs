@@ -18,7 +18,7 @@ namespace WardensReckoning.UI;
 ///   (`res://assets/vegetation/`, Vegetation Art Standard v1.1), about one in three a conifer by a fixed sum of the
 ///   tile's numbers (TreeArts.KindAt); further out, or if the pictures can't be loaded, a dark green triangle;
 /// - walls, doors, floors and roads as squares; buildings under way as outlines with their progress;
-/// - stores (the carts, stockpiles), the drinking place and bedrolls as shapes with a letter;
+/// - stores (stockpiles; the carts as their picture), the drinking place and bedrolls as shapes with a letter;
 /// - the colonists (step A4): from `TreePictures` screen pixels a tile up, as Style I human figures (StyleIArt; a trial,
 ///   not adopted art), 1 × 1.5 tiles standing on their position, the build by their number (Appearance.StarterBuild),
 ///   all in the starter outfit, a collapsed one lying down and greyed; further out, or if the figures can't be
@@ -416,6 +416,12 @@ public partial class ColonyView : Node2D
                 DrawCircle(middle, 0.42f, frozen ? new Color(0.88f, 0.94f, 1f) : new Color(0.55f, 0.8f, 1f));
                 DrawArc(middle, 0.42f, 0, Mathf.Tau, 20, Ink, 0.06f);
                 Letter(font, frozen ? "I" : "W", middle, pixels);
+            }
+            else if (inventory.Covered && piles.OfCart("covered", pixels >= 48) is var (cart, size))
+            {
+                // The founders' carts (approved art, 3 Dec 2026): the covered cart, 2.5 tiles wide with its pole,
+                // standing on the middle of the bottom edge of the carts' tile.
+                DrawTextureRect(cart, new Rect2(middle + new Vector2(-size.X / 2, 0.5f - size.Y), size), false);
             }
             else
             {
