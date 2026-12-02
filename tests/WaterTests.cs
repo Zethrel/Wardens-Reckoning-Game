@@ -119,7 +119,7 @@ public class WaterTests
         Assert.Equal((100, false), (barrel.Capacity, barrel.WashPlace));
         // Filled a load at a time: at most 20 litres in anyone's arms, only one colonist fetching for it at once,
         // and its room counts the water already on its way.
-        Assert.DoesNotContain(Inspect.Commands(colony, 26, 22), c => c.Label == "Take down");   // not with its water in it
+        Assert.Contains(Inspect.Commands(colony, 26, 22), c => c.Label == "Take down" && c.Tooltip.Contains("emptied first"));   // emptied first (step 30c)
         bool sawLoad = false;
         for (int i = 0; i < 12 * 60 * 12; i++)                // every 5 seconds (a load is carried for seconds)
         {

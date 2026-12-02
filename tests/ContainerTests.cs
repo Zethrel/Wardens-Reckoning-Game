@@ -164,7 +164,11 @@ public class ContainerTests
         var (colony, carts, crate, _) = Yard();
         var work = colony.Work!;
         Arrive(colony, crate, "flour", 20, spent: 100_000);
-        var project = work.TakeDown(14, 24).Project!;
+        // The inspector (and so the build panel's Take down tool) offers it.
+        var down = Inspect.Commands(colony, 14, 24).Single(c => c.Label == "Take down");
+        Assert.Contains("emptied first", down.Tooltip);
+        down.Run!();
+        var project = work.Projects.Single(p => p.Removing && p.X == 14 && p.Y == 24);
         Assert.True(crate.Emptying);
         Assert.False(crate.Takes("flour"));
         Assert.Contains("emptied first", work.WhyBuild(project.Id)!.Player);

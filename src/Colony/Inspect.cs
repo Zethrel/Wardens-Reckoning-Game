@@ -472,8 +472,10 @@ public static class Inspect
         if (!underWay && ground.PieceAt(x, y) is string piece)
         {
             var kind = Rules(colony).Pieces[piece];
-            if (kind.Width <= 1 && kind.Height <= 1 && kind.HoldsLitres == 0)
-                commands.Add(new Command("Take down", 'X', "Take down this " + kind.Name.ToLowerInvariant() + "; half its materials come back",
+            // A container too (step 30c): what it holds is carried to other stores first.
+            if (kind.Width <= 1 && kind.Height <= 1)
+                commands.Add(new Command("Take down", 'X', "Take down this " + kind.Name.ToLowerInvariant()
+                    + (kind.HoldsLitres > 0 ? "; it is emptied first, and" : ";") + " half its materials come back",
                     () => work.TakeDown(x, y)));
         }
         // A workplace's order (step 28b): five more of its recipe (the first recipe, the only one so far), or none.
