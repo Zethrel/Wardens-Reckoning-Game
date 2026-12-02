@@ -550,8 +550,8 @@ public static class Inspect
         return list;
     }
 
-    // How long each food in a store keeps there (step 31b, library Review 47 S6): "Flour: about 9 more days at the
-    // freshest, outdoors in summer; 12 spoil within 3 days".
+    // How long each food in a store keeps there (step 31b, library Review 47 S6): "Flour: the freshest has about 9 days
+    // left, outdoors in summer; 12 spoil within 3 days".
     static IEnumerable<string> Keeping(Colony colony, Work work, Inventory store)
     {
         var rules = Rules(colony);
@@ -566,8 +566,8 @@ public static class Inspect
         {
             int freshest = store.Lots(good).Min(l => l.Spent);
             int days = work.DaysLeft(store, good, freshest);
-            yield return rules.Goods[good].Name + ": " + (days == 1 ? "spoils by tomorrow" : "about " + days + " more days")
-                         + " at the freshest, " + where
+            yield return rules.Goods[good].Name + ": the freshest " + (days == 1 ? "spoils by tomorrow" : "has about " + days + " days left")
+                         + ", " + where
                          + (soon.TryGetValue(good, out int n) ? "; " + n + " spoil within 3 days" : "");
         }
     }

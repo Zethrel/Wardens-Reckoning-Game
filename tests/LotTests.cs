@@ -82,6 +82,16 @@ public class LotTests
         }
         Assert.Contains("does not add up to its 10 units", Refused(new JsonArray(new JsonArray(7000, 4), new JsonArray(100, 5))));
         Assert.Contains("does not add up", Refused(new JsonArray(new JsonArray(100, 4), new JsonArray(100, 6))));
-        Assert.Contains("with 10001 of 10000 spent", Refused(new JsonArray(new JsonArray(10001, 4), new JsonArray(100, 6))));
+        Assert.Contains("with 1000001 of 1000000 spent", Refused(new JsonArray(new JsonArray(Inventory.LifeSpan + 1, 4), new JsonArray(100, 6))));
+    }
+
+    [Fact]
+    public void More_than_a_whole_number_holds_is_refused_and_nothing_changes()
+    {
+        var (colony, carts) = Founding.Found(7, Arrival, Real, 24, 24);
+        Arrive(colony, carts, "wheat", int.MaxValue - 50, spent: 10);
+        Assert.Throws<InvalidOperationException>(() => Arrive(colony, carts, "wheat", 1));
+        Assert.Equal(int.MaxValue, carts.Count("wheat"));
+        Assert.Equal(carts.Count("wheat"), carts.Lots("wheat").Sum(l => (long)l.Count));
     }
 }

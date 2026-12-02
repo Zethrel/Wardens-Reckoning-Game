@@ -32,13 +32,13 @@ public class SpoilageTests
         var work = colony.Work!;
         // Flour keeps 14 days in the open, 28 in the carts, 84 indoors (spring); rations 84 in the open.
         Assert.Equal((Work.Shelter.Open, Work.Shelter.Carts), (work.ShelterOf(tile), work.ShelterOf(carts)));
-        Assert.Equal((715, 358, 120), (work.DailySpend(tile, "flour"), work.DailySpend(carts, "flour"), work.DailySpend(tile, "ration")));
+        Assert.Equal((71429, 35715, 11905), (work.DailySpend(tile, "flour"), work.DailySpend(carts, "flour"), work.DailySpend(tile, "ration")));
         Assert.Equal(0, work.DailySpend(tile, "timber"));                         // timber does not spoil
         // Winter: twice as long; summer: two thirds.
         var (winter, _, wtile) = Yard(new Moment(Calendar.TickOf(1, 10, 1, 8, 0)));
         var (summer, _, stile) = Yard(new Moment(Calendar.TickOf(1, 4, 1, 8, 0)));
-        Assert.Equal(358, winter.Work!.DailySpend(wtile, "flour"));
-        Assert.Equal(1072, summer.Work!.DailySpend(stile, "flour"));
+        Assert.Equal(35715, winter.Work!.DailySpend(wtile, "flour"));
+        Assert.Equal(107138, summer.Work!.DailySpend(stile, "flour"));
     }
 
     [Fact]
@@ -69,31 +69,46 @@ public class SpoilageTests
     }
 
     [Fact]
-    public void Claimed_food_does_not_rot_that_morning_but_the_next()
+    public void Spoiled_food_rots_in_the_morning_even_if_claimed_and_the_claim_is_let_go()
     {
         var (colony, _, tile) = Yard(Spring);
         Arrive(colony, tile, "flour", 10, spent: Inventory.LifeSpan - 100);
         var claim = colony.Stocks.Reserve(tile.Id, "flour", 4, "test").Reservation!;
         colony.RunMinutes(24 * 60);
-        Assert.Equal(4, tile.Count("flour"));                                     // 6 rotted, the 4 claimed did not
-        Assert.Equal(new[] { (Inventory.LifeSpan, 4) }, tile.Lots("flour"));
-        colony.Stocks.Release(claim.Id);
-        colony.RunMinutes(24 * 60);
-        Assert.Equal(0, tile.Count("flour"));
+        Assert.Equal(0, tile.Count("flour"));                                     // all 10 rotted, the claimed 4 too
+        Assert.DoesNotContain(colony.Stocks.Reservations, r => r.Id == claim.Id);  // and the claim is gone
         Assert.Equal(colony.Stocks.Accounted("flour"), colony.Stocks.Total("flour"));
+    }
+
+    [Fact]
+    public void A_colonist_never_eats_a_spoiled_ration()
+    {
+        // Every ration in the carts on its last morning: by the next, all have rotted, eaten or not, and nobody holds
+        // a claim on a spoiled one.
+        var (colony, carts, _) = Yard(Spring);
+        foreach (var (spent, n) in carts.Lots("ration").ToList())
+        {
+            var c = colony.Stocks.Reserve(carts.Id, "ration", n, "test").Reservation!;
+            colony.Stocks.Make(colony.Ids.Next<OperationId>(), colony.Now.Tick, new[] { c.Id }, carts.Id, new Dictionary<string, int>());
+        }
+        Arrive(colony, carts, "ration", 30, spent: Inventory.LifeSpan - 1);
+        colony.RunMinutes(2 * 24 * 60);
+        Assert.Equal(0, carts.Count("ration"));
+        Assert.DoesNotContain(colony.Stocks.Ledger, e => e.Change == Change.Used && e.Good == "ration" && e.Tick > Calendar.TickOf(1, 1, 2, 6, 0));
+        Assert.Equal(colony.Stocks.Accounted("ration"), colony.Stocks.Total("ration"));
     }
 
     [Fact]
     public void The_inspector_says_how_long_food_keeps_there()
     {
         var (colony, carts, tile) = Yard(Spring);
-        Arrive(colony, tile, "flour", 12, spent: 8000);
+        Arrive(colony, tile, "flour", 12, spent: Inventory.LifeSpan * 4 / 5);
         Arrive(colony, tile, "flour", 5);
         var keeps = Inspect.Tile(colony, 10, 24).Lines.Where(l => l.Label == "Keeps").Select(l => l.Text).ToList();
-        Assert.Equal(new[] { "Flour: about 14 more days at the freshest, outdoors in spring; 12 spoil within 3 days" }, keeps);
+        Assert.Equal(new[] { "Flour: the freshest has about 14 days left, outdoors in spring; 12 spoil within 3 days" }, keeps);
         var (cx, cy) = Ground.TileOf(carts.X, carts.Y);
-        // 168 days: a share of 60 a day (rounded up), so it rots on the 167th morning.
-        Assert.Contains("Travel ration: about 167 more days at the freshest, in the carts in spring",
+        // 168 days: a share of 5,953 millionths a day (rounded up), so it still rots on the 168th morning.
+        Assert.Contains("Travel ration: the freshest has about 168 days left, in the carts in spring",
                         Inspect.Tile(colony, cx, cy).Lines.Where(l => l.Label == "Keeps").Select(l => l.Text));
     }
 
@@ -108,5 +123,33 @@ public class SpoilageTests
         Assert.Equal(text, ColonySave.Text(loaded));
         Assert.True(loaded.Stocks[carts.Id].Covered);
         Assert.Contains(loaded.Stocks.Ledger, e => e.Change == Change.Spoiled && e.Amount == 3);
+    }
+
+    [Fact]
+    public void Food_rotting_in_someones_arms_ends_their_haul()
+    {
+        var (colony, carts, yard) = Yard(Spring);
+        var work = colony.Work!;
+        yard.Pile!.Accepts.Add("timber");                                           // so the rations go far
+        colony.Work.AddStockpile("Far", 40, 40, 1, 1);
+        foreach (var good in carts.Goods.Keys.Where(g => g != "ration").ToList())
+        {
+            var c = colony.Stocks.Reserve(carts.Id, good, carts.Count(good), "test").Reservation!;
+            colony.Stocks.Make(colony.Ids.Next<OperationId>(), colony.Now.Tick, new[] { c.Id }, carts.Id, new Dictionary<string, int>());
+        }
+        carts.Emptying = true;
+        Job? Carried() => work.Jobs.FirstOrDefault(j => j.Kind == JobKind.Haul && j.Step == Step.Carrying && j.Good == "ration");
+        for (int i = 0; i < 6 * 60 && Carried() == null; i++)
+            colony.RunMinutes(1);
+        var job = Carried()!;
+        var carrier = work.Workers.Single(w => w.Job == job.Id);
+        // The rations in their arms are at the end of their life: the next morning they rot there, and the haul ends.
+        colony.Stocks[carrier.Arms].Spend("ration", Inventory.LifeSpan);
+        carrier.Stopped = true;                                                    // they stand still until then
+        colony.RunMinutes(24 * 60);
+        Assert.Equal(0, colony.Stocks[carrier.Arms].Count("ration"));
+        Assert.DoesNotContain(work.Jobs, j => j.Id == job.Id);
+        Assert.Null(carrier.Job);
+        Assert.Equal(colony.Stocks.Accounted("ration"), colony.Stocks.Total("ration"));
     }
 }

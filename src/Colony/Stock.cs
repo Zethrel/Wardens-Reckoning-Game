@@ -123,13 +123,15 @@ public sealed class Inventory(InventoryId id, string name, Holder holder, double
     }
 
     // ---- Lots (step 31a, library Review 47) ----------------------------------------------------------------------
-    // Every good here is kept as lots: units with the same share of their life spent. A lot's share is in ten
-    // thousandths: 0 is fresh, LifeSpan (10,000) is the end of its life (Review 47: food spoils; step 31b spends it).
+    // Every good here is kept as lots: units with the same share of their life spent. A lot's share is in millionths:
+    // 0 is fresh, LifeSpan (1,000,000) is the end of its life (Review 47: food spoils; step 31b spends it). Millionths
+    // (not ten thousandths, the 31 review's fix) so that rounding a day's share up costs at most a day, even for food
+    // that keeps for years.
     // A good that does not spoil is always one fresh lot. The units of a good are always the sum of its lots.
     readonly Dictionary<string, SortedDictionary<int, int>> lots = new(StringComparer.Ordinal);
 
-    /// <summary>A lot's whole life, in ten thousandths: a lot that has spent this much is spoiled.</summary>
-    public const int LifeSpan = 10_000;
+    /// <summary>A lot's whole life, in millionths: a lot that has spent this much is spoiled.</summary>
+    public const int LifeSpan = 1_000_000;
 
     /// <summary>The lots of `good` here, the most spent (the first to spoil) first: (life spent, units).</summary>
     public IReadOnlyList<(int Spent, int Count)> Lots(string good) =>
@@ -173,10 +175,16 @@ public sealed class Inventory(InventoryId id, string name, Holder holder, double
     /// <summary>Puts lots of `good` here: each joins the lot with the same life spent, or is a lot of its own.</summary>
     internal void Put(string good, IEnumerable<(int Spent, int Count)> arriving)
     {
-        foreach (var (spent, count) in arriving)
-        {
+        // Checked before anything changes (the 31 review's fix): no lot is odd, and the good's units still fit in a
+        // whole number (int) afterwards, so lots and count never disagree.
+        var lotsIn = arriving.ToList();
+        foreach (var (spent, count) in lotsIn)
             if (count < 0 || spent < 0 || spent > LifeSpan)
                 throw new ArgumentException("a lot of " + count + " " + good + " with " + spent + " of its life spent");
+        if ((long)Count(good) + lotsIn.Sum(l => (long)l.Count) > int.MaxValue)
+            throw new InvalidOperationException(Name + " cannot hold more than " + int.MaxValue + " " + good);
+        foreach (var (spent, count) in lotsIn)
+        {
             if (count == 0)
                 continue;
             if (!lots.TryGetValue(good, out var mine))

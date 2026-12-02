@@ -73,15 +73,16 @@ public static class ColonySave
     // null }) and "left_command" (the need that ended it, or null).
     // 26: directed work (step 29b): each colonist's "directed" (true if their job was given by the player).
     // 27: squads (step 29c): "squads" in "work", each { number, name, members: colonist numbers }.
+    // 31: a lot's life in millionths (the 31 review's fix; was ten thousandths).
     // 30: food that spoils (step 31b, library Review 47): an inventory's "covered" (the founders' carts); the ledger's
     // "Spoiled" lines.
     // 29: food batches (step 31a, library Review 47): an inventory's "lots": for each good that is not one fresh lot,
-    // its lots as [life spent in ten thousandths, units], the first to spoil first, adding up to its count.
+    // its lots as [life spent (in millionths since version 31), units], the first to spoil first, adding up to its count.
     // 28: stockpiles that count (step 30a, library Review 45): "stockpiles", each { number, name, area, accepts,
     // emptying }; each of its tiles an inventory of its own, with "pile": the stockpile's number and its tile as
     // "area"; a stockpile's own "accepts" and "emptying" are its tiles'. An inventory's "loose": a load put down
     // where it was (a store being emptied). A tile holds one good, no liquid, and no more than fits.
-    public const int Version = 30;
+    public const int Version = 31;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()

@@ -8,14 +8,16 @@ spent, 20 fresh".
 Nothing spoils yet; that is step 31b. This step only makes the lots and keeps
 them right through everything that moves goods.
 
-## Life spent, in ten thousandths
+## Life spent, in millionths
 
 ```csharp
-public const int LifeSpan = 10_000;
+public const int LifeSpan = 1_000_000;
 ```
 
-A lot's age is the share of its life it has used up: 0 is fresh and 10,000 is
-the end. Whole numbers are used instead of decimals because they add up
+A lot's age is the share of its life it has used up: 0 is fresh and
+1,000,000 is the end. (It started in ten thousandths; the review found that
+rounding then cut up to five days off the longest keeping times, so it is
+now a hundred times finer.) Whole numbers are used instead of decimals because they add up
 exactly, the same on every machine. That's the same reason the generator
 avoids floating-point surprises with the same seeds.
 
@@ -58,7 +60,9 @@ one fresh lot:
 ```
 
 The save is refused if the lots don't add up to the good's count, if a life
-is listed twice, or if a life is outside 0 to 10,000.
+is listed twice, or if a life is outside 0 to 1,000,000. Since the review,
+`Put` also refuses, before changing anything, to hold more units than a whole
+number (`int`) can count, so the lots and the count can never disagree.
 
 ## Exercise
 

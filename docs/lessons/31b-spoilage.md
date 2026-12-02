@@ -39,12 +39,12 @@ double days = ... keeps.Open ... * content.SeasonKeeps[colony.Now.Season];
 return (int)Math.Ceiling(Inventory.LifeSpan / days - 1e-9);
 ```
 
-A lot's life is 10,000. Flour in the open in spring keeps 14 days, so it
-spends 10,000 / 14 = 714.3 a day, rounded **up** to 715. After 14 mornings it
-has spent 10,010, more than its whole life, so it rots on the 14th morning.
-Rounding up means food never keeps longer than the values say. Sometimes it
-keeps a day less: rations in the carts (168 days) spend 60 a day, so they rot
-on the 167th morning.
+A lot's life is 1,000,000. Flour in the open in spring keeps 14 days, so it
+spends 1,000,000 / 14 = 71,428.6 a day, rounded **up** to 71,429. After 14
+mornings it has spent 1,000,006, more than its whole life, so it rots on the
+14th morning. Rounding up means food never keeps longer than the values say,
+and with a life this finely divided it never keeps more than a day less
+either: rations indoors in winter (672 days) rot on the 672nd morning.
 
 ## Rotting: `Spoil`
 
@@ -53,12 +53,15 @@ end of their life are removed with `Stocks.Spoil`, which writes a ledger line
 `Spoiled`, so `Accounted` (what the ledger says there should be) still matches
 `Total` (what there is). Then the colony is told: "10 flour spoiled at Yard."
 
-Food someone has claimed, for example a colonist on the way to eat it, doesn't
-rot that morning. It rots the next morning if it's still there.
+Spoiled food rots that morning even if someone has claimed it, so nothing
+spoiled is ever eaten or carried. Whoever had claimed it lets go and thinks
+again (`GiveUp`): a colonist on the way to eat goes for other food, and a haul
+waiting for it is dropped and asked for again with what's left. Food that
+rots in someone's arms ends their haul.
 
 ## What you see
 
-- **The inspector**, on a store: "Flour: about 14 more days at the freshest,
+- **The inspector**, on a store: "Flour: the freshest has about 14 days left,
   outdoors in spring; 12 spoil within 3 days".
 - **An alert** the day before food rots: "10 flour will spoil by tomorrow at
   Yard".

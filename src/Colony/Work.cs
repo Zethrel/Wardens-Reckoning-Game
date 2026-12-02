@@ -272,7 +272,7 @@ public sealed class Job
     public TaskId Id { get; init; }
     public JobKind Kind { get; init; }
     public string Good { get; init; } = "";
-    public int Amount { get; init; }
+    public int Amount { get; internal set; }
     public InventoryId From { get; init; }
     public InventoryId To { get; internal set; }
     /// <summary>For a craft: the workshop and the recipe. For a build: the project (in `Site`).</summary>
