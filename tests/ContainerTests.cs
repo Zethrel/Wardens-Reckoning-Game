@@ -228,4 +228,79 @@ public class ContainerTests
             Assert.Throws<ColonySaveException>(() => ColonySave.Opening(save.ToJsonString(), Real, acceptChanged: true));
         }
     }
+
+    [Fact]
+    public void Food_finds_the_best_tile_of_a_stockpile_partly_indoors()
+    {
+        // The 30c review: a stockpile is chosen tile by tile for food. Tiles (12..14, 31); walls round (12, 31) with
+        // a door on (13, 31): (12, 31) is indoors, the others outdoors.
+        var (colony, carts) = Founding.Found(7, Spring, Real, 24, 24);
+        var work = colony.Work!;
+        var pile = work.AddStockpile("Mixed", 12, 31, 3, 1);
+        pile.Accepts.Add("flour");
+        var ground = colony.Ground!;
+        foreach (var (x, y) in new[] { (11, 30), (12, 30), (13, 30), (11, 31), (11, 32), (12, 32), (13, 32) })
+            ground.AddPiece("wall", true, x, y);
+        ground.AddPiece("door", false, 13, 31, closes: true);
+        Assert.True(ground.Indoors(12, 31) && !ground.Indoors(14, 31));
+        var outside = pile.Tiles.Single(t => Ground.TileOf(t.X, t.Y) == (14, 31));
+        var inside = pile.Tiles.Single(t => Ground.TileOf(t.X, t.Y) == (12, 31));
+        Arrive(colony, outside, "flour", 20, spent: 300_000);
+        colony.RunMinutes(6 * 60);
+        // Moved up from the open tile to the indoor one (84 days, not 14), keeping its life.
+        Assert.Equal(20, inside.Count("flour"));
+        Assert.Equal(300_000, inside.Lots("flour").Max(l => l.Spent));
+    }
+
+    [Fact]
+    public void A_save_with_a_switched_barrel_and_food_on_its_way_reloads_the_same()
+    {
+        var (colony, carts) = Founding.Found(7, Spring, Real, 24, 24);
+        var work = colony.Work!;
+        var barrel = TestContent.FoundersWater(colony);
+        work.UseFor(barrel.Id, food: true);
+        foreach (var job in work.Jobs.Where(j => j.To == barrel.Id || j.From == barrel.Id).ToList())
+            work.Cancel(job.Id);
+        var water = colony.Stocks.Reserve(barrel.Id, "water", barrel.Count("water"), "test").Reservation!;
+        colony.Stocks.Make(colony.Ids.Next<OperationId>(), colony.Now.Tick, new[] { water.Id }, barrel.Id, new Dictionary<string, int>());
+        carts.Emptying = true;                                  // its food goes to the barrel, the only store for it
+        Job? Coming() => work.Jobs.FirstOrDefault(j => j.To == barrel.Id && j.Step == Step.Carrying);
+        for (int i = 0; i < 6 * 3600 && Coming() == null; i++)
+            colony.Run(1);
+        Assert.NotNull(Coming());
+        string text = ColonySave.Text(colony);
+        var loaded = ColonySave.Read(text, Real);
+        Assert.Equal(text, ColonySave.Text(loaded));
+        var again = TestContent.FoundersWater(loaded);
+        Assert.True(loaded.Work!.ForFood(again));
+        Assert.Equal(work.RoomIn(barrel, "wheat"), loaded.Work.RoomIn(again, "wheat"));
+        Assert.Equal(0, loaded.Work.RoomIn(again, "water"));
+    }
+
+    [Fact]
+    public void A_container_with_goods_on_their_way_to_it_is_taken_down_only_once_they_are_carried_on()
+    {
+        var (colony, carts) = Founding.Found(7, Spring, Real, 24, 24);
+        var work = colony.Work!;
+        var crate = work.SetUp("crate", 14, 24)!;
+        carts.Emptying = true;
+        Job? Coming() => work.Jobs.FirstOrDefault(j => j.To == crate.Id && j.Step == Step.Carrying);
+        for (int i = 0; i < 6 * 3600 && Coming() == null; i++)
+            colony.Run(1);
+        Assert.NotNull(Coming());
+        var project = work.TakeDown(14, 24).Project!;
+        Assert.Contains("emptied first", work.WhyBuild(project.Id)!.Player);
+        carts.Emptying = false;                                 // somewhere for its food to go
+        colony.RunMinutes(12 * 60, _ =>
+        {
+            // Never taken down while anything is in it or on its way to or from it.
+            if (colony.Ground!.PieceAt(14, 24) == null)
+                Assert.DoesNotContain(work.Jobs, j => j.To == crate.Id || j.From == crate.Id);
+        });
+        Assert.Null(colony.Ground!.PieceAt(14, 24));
+        Assert.DoesNotContain(colony.Stocks.Inventories, i => i.Id == crate.Id);
+        Assert.DoesNotContain(work.Projects, p => p.Id == project.Id);
+        foreach (var good in new[] { "wheat", "ration" })
+            Assert.Equal(colony.Stocks.Accounted(good), colony.Stocks.Total(good));
+    }
 }

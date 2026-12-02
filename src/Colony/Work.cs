@@ -998,7 +998,7 @@ public sealed partial class Work
     Inventory? NearestStore(string good, double x, double y, InventoryId? except = null, int need = 1, int? slower = null)
     {
         var places = Stocks.Inventories.Where(i => i.Pile == null && i.Takes(good) && i.Id != except && RoomIn(i, good) >= need)
-                           .Concat(Stocks.Piles.Select(p => StockpileTile(p, good, x, y, except, need)).OfType<Inventory>());
+                           .Concat(Stocks.Piles.Select(p => StockpileTile(p, good, x, y, except, need, slower)).OfType<Inventory>());
         if (content.Goods[good].Keeps == null)
             return Nearest(places, x, y);
         return places.Select(i => (Place: i, Spend: DailySpend(i, good)))
@@ -1015,11 +1015,22 @@ public sealed partial class Work
     /// those, the nearest to (x, y) in a straight line (the tiles of a stockpile are all open ground, side by side),
     /// the first row by row on a tie.
     /// </summary>
-    Inventory? StockpileTile(Stockpile pile, string good, double x, double y, InventoryId? except = null, int need = 1)
+    Inventory? StockpileTile(Stockpile pile, string good, double x, double y, InventoryId? except = null, int need = 1,
+                             int? slower = null)
     {
         if (pile.Emptying)
             return null;
         var open = pile.Tiles.Where(t => t.Id != except && t.Takes(good) && RoomIn(t, good) >= need).ToList();
+        // A food chooses tile by tile (the 30c review): only the tiles where it keeps longest (a stockpile may lie
+        // partly indoors), and when moving food up, only tiles strictly better than where it lies.
+        if (content.Goods[good].Keeps != null && open.Count > 0)
+        {
+            open = open.Where(t => slower == null || DailySpend(t, good) < slower).ToList();
+            if (open.Count == 0)
+                return null;
+            int best = open.Min(t => DailySpend(t, good));
+            open = open.Where(t => DailySpend(t, good) == best).ToList();
+        }
         var started = open.Where(t => t.Count(good) > 0 || Coming(t.Id).Any()).ToList();
         return (started.Count > 0 ? started : open)
             .OrderBy(t => (t.X - x) * (t.X - x) + (t.Y - y) * (t.Y - y)).ThenBy(t => t.Id.Value).FirstOrDefault();
@@ -1105,16 +1116,28 @@ public sealed partial class Work
                     return;
         // (The best any store with room offers for each food is found once, so only food that could be moved up
         // looks for a way: most minutes, none can.)
+        // (And once a search for a food finds no better store it can reach, that food is left until the next time,
+        // so a better store nobody can reach is not looked for again from every tile: the 30c review.)
+        // Each minute the look starts at another store, so one that never finds a way does not keep the rest from
+        // their turn.
         var best = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var store in stores.Where(i => !i.Emptying))
+        var failed = new HashSet<string>(StringComparer.Ordinal);
+        var kept = stores.Where(i => !i.Emptying).ToList();
+        int start = kept.Count == 0 ? 0 : (int)(colony.Now.Tick / Calendar.TicksPerMinute % kept.Count);
+        foreach (var store in kept.Skip(start).Concat(kept.Take(start)))
             foreach (var (good, _) in store.Goods.Where(g => content.Goods[g.Key].Keeps != null && store.Takes(g.Key)).ToList())
             {
+                if (failed.Contains(good))
+                    continue;
                 if (!best.TryGetValue(good, out int top))
                     best[good] = top = stores.Where(i => i.Takes(good) && RoomIn(i, good) > 0).Select(i => DailySpend(i, good))
                                              .DefaultIfEmpty(int.MaxValue).Min();
                 int spend = DailySpend(store, good);
-                if (top < spend && TidyHaul(store, good, spend))
+                if (top >= spend || Stocks.Free(store.Id, good) == 0)
+                    continue;
+                if (TidyHaul(store, good, spend))
                     return;
+                failed.Add(good);
             }
     }
 

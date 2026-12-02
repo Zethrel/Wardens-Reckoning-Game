@@ -817,6 +817,8 @@ public sealed class Content
                     }
                 else
                     problems.Add("construction.json.containers.food: should be a list of goods");
+                if (co["food"] is JsonArray { Count: 0 })
+                    problems.Add("construction.json.containers.food: should name at least one good (a container of food takes only these)");
             }
             else if (k.ContainsKey("containers"))
                 problems.Add("construction.json.containers: should be a table with \"food\" and \"keeps\"");

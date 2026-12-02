@@ -218,4 +218,29 @@ public class SpoilageTests
                                                    && e.Amount > 0 && e.Amount <= left);
         Assert.Equal(colony.Stocks.Accounted("ration"), colony.Stocks.Total("ration"));
     }
+
+    [Fact]
+    public void Food_that_rots_while_it_is_unloaded_ends_the_haul_and_nothing_is_lost()
+    {
+        // The 30c review: the partly-rotten haul was checked while Carrying; this one rots during Unloading.
+        var (colony, carts, _) = Yard(Spring);
+        var work = colony.Work!;
+        var far = work.AddStockpile("Far", 40, 40, 1, 1).Tiles[0];
+        far.Pile!.Accepts.Add("ration");
+        carts.Emptying = true;
+        Job? Unloading() => work.Jobs.FirstOrDefault(j => j.Kind == JobKind.Haul && j.Step == Step.Unloading && j.Good == "ration");
+        for (int i = 0; i < 12 * 3600 && Unloading() == null; i++)
+            colony.Run(1);
+        var job = Unloading()!;
+        var carrier = work.Workers.Single(w => w.Job == job.Id);
+        carrier.Stopped = true;                                                    // held in the middle of unloading
+        colony.Stocks[carrier.Arms].Spend("ration", Inventory.LifeSpan);
+        colony.RunMinutes(24 * 60);
+        Assert.DoesNotContain(work.Jobs, j => j.Id == job.Id);
+        Assert.Equal(0, colony.Stocks[carrier.Arms].Count("ration"));
+        Assert.Contains(colony.Stocks.Ledger, e => e.Change == Change.Spoiled && e.Good == "ration" && e.From == carrier.Arms);
+        carrier.Stopped = false;
+        colony.RunMinutes(60);
+        Assert.Equal(colony.Stocks.Accounted("ration"), colony.Stocks.Total("ration"));
+    }
 }

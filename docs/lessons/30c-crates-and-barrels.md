@@ -93,6 +93,10 @@ there, smallest first, so the best-keeping store comes first. Among equally
 good stores, the nearest wins. Goods that don't spoil (timber, water) still go
 to the nearest store.
 
+A stockpile is chosen tile by tile (`StockpileTile`): for a food, only its
+tiles where the food keeps longest count, so a stockpile that lies partly
+indoors fills its indoor tiles first.
+
 `slower` is for moving food that is already stored. Only a store where it
 spends **strictly less** a day qualifies, so food never goes back and forth
 between two equally good places.
@@ -106,7 +110,10 @@ When nobody has other work waiting, `Tidy` makes one haul at a time:
 3. It moves food up to a better store with room.
 
 For step 3, the best any store offers is worked out once per food. Most
-minutes nothing is better, and then no walks are measured at all.
+minutes nothing is better, and then no walks are measured at all. If a search
+for a food finds no store it can reach, that food waits until the next
+minute, and each minute the look starts at a different store, so one tile
+cut off from the rest doesn't block the others.
 
 Moving never makes food fresher. `Stocks.Move` takes the lots that spoil
 first, and they keep the life they've spent (step 31a).

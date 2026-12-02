@@ -145,6 +145,7 @@ public class ContentTests
         yield return Case("construction.json", r => Wall(r)["holds_food"] = true, "construction.json.pieces[0]: a piece with holds_litres above 0 holds water or food");
         yield return Case("construction.json", r => r["containers"]!["food"] = new JsonArray("wheat", "water"), "construction.json.containers.food: water is a liquid");
         yield return Case("construction.json", r => r["containers"]!["food"] = new JsonArray("cheese"), "construction.json.containers.food: \"cheese\" is not a good");
+        yield return Case("construction.json", r => r["containers"]!["food"] = new JsonArray(), "construction.json.containers.food: should name at least one good");
         yield return Case("construction.json", r => r["containers"]!["keeps"] = 0.5, "construction.json.containers.keeps: should be 1 or more");
         yield return Case("construction.json", r => Wall(r)["opens_ice"] = "yes", "construction.json.pieces[0].opens_ice: should be true or false");
         yield return Case("needs.json", r => r["needs"]!["hunger"] = 5, "needs.json.needs.hunger: should be an object");
