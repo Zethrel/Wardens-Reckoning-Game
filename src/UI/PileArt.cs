@@ -55,11 +55,19 @@ public sealed class PileArt
         "barrel_water_medium", "barrel_water_large", "barrel_water_full",
     };
 
-    // Batch 1's pictures, by name and size.
+    /// <summary>Art batch 2 (approved 3 Dec 2026, `res://assets/batch-2/`): the everyday pieces, by name, in both
+    /// sizes. A pair (idle and working, open and frozen, empty and with water) shares its canvas.</summary>
+    public static readonly string[] Batch2 =
+    {
+        "bedroll", "well", "wash_basin_empty", "wash_basin_water", "ice_hole", "quern", "quern_working",
+        "sawhorse", "sawhorse_working", "spring", "spring_frozen", "shore_place", "shore_place_frozen",
+    };
+
+    // Batch 1's and batch 2's pictures, by name and size (no name is in both).
     readonly Dictionary<(string Name, bool Fine), Texture2D> batch1 = new();
 
     /// <summary>
-    /// A picture of art batch 1 by name, fine or compact (the other size if one is missing), with its size in tiles;
+    /// A picture of art batch 1 or 2 by name, fine or compact (the other size if one is missing), with its size in tiles;
     /// or null if there is none. Each stands on the middle of its canvas's bottom edge: a rock is one tile wide, up
     /// to 1.25 tall; the crate of food is the empty crate's size with room above it for a heap.
     /// </summary>
@@ -80,10 +88,10 @@ public sealed class PileArt
 
     public PileArt()
     {
-        foreach (string name in Batch1)
+        foreach (var (folder, name) in Batch1.Select(n => ("batch-1", n)).Concat(Batch2.Select(n => ("batch-2", n))))
             foreach (bool fine in new[] { false, true })
             {
-                string file = "res://assets/batch-1/" + (fine ? "fine/" : "compact/") + name + ".png";
+                string file = "res://assets/" + folder + "/" + (fine ? "fine/" : "compact/") + name + ".png";
                 if (ResourceLoader.Exists(file) && GD.Load<Texture2D>(file) is Texture2D picture)
                     batch1[(name, fine)] = picture;
                 else

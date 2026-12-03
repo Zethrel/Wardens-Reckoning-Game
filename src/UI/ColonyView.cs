@@ -409,9 +409,12 @@ public partial class ColonyView : Node2D
         foreach (var inventory in c.Stocks.Inventories.Where(i => i.Holder == Holder.Store && i.Capacity == null && i.Pile == null && !i.Loose))
         {
             var middle = new Vector2((float)inventory.X, (float)inventory.Y);
-            if (springs.Contains(inventory.Id))
+            if (springs.Contains(inventory.Id) && SourcePicture(inventory, work, pixels >= 48))
             {
-                // A water source: a blue round marked W; frozen, a pale one marked I (ice).
+            }
+            else if (springs.Contains(inventory.Id))
+            {
+                // A water source without its picture: a blue round marked W; frozen, a pale one marked I (ice).
                 bool frozen = work.SourceOf(inventory.Id).Frozen;
                 DrawCircle(middle, 0.42f, frozen ? new Color(0.88f, 0.94f, 1f) : new Color(0.55f, 0.8f, 1f));
                 DrawArc(middle, 0.42f, 0, Mathf.Tau, 20, Ink, 0.06f);
@@ -434,7 +437,12 @@ public partial class ColonyView : Node2D
         foreach (var site in work.Sites)
         {
             var middle = new Vector2((float)site.X, (float)site.Y);
-            if (site.Workshop == "sawhorse")
+            // Its picture (art batch 2), idle or working (a job at it under way), standing on its tile's bottom edge.
+            bool working = work.Jobs.Any(j => j.Site == site.Id && j.Step == Step.Working);
+            if (Batch2(site.Workshop + (working ? "_working" : ""), middle + new Vector2(0, 0.5f), pixels))
+            {
+            }
+            else if (site.Workshop == "sawhorse")
                 DrawSawhorse(middle);
             else
             {
@@ -451,6 +459,8 @@ public partial class ColonyView : Node2D
         foreach (var bed in work.Bedrolls)
         {
             var middle = new Vector2((float)bed.X, (float)bed.Y);
+            if (Batch2("bedroll", middle + new Vector2(0, 0.5f), pixels))
+                continue;
             DrawRect(new Rect2(middle - new Vector2(0.3f, 0.42f), new Vector2(0.6f, 0.84f)), new Color(0.75f, 0.35f, 0.3f));
             DrawRect(new Rect2(middle - new Vector2(0.3f, 0.42f), new Vector2(0.6f, 0.84f)), Ink, false, 0.05f);
         }
@@ -796,6 +806,62 @@ public partial class ColonyView : Node2D
         }
     }
 
+    // A picture of art batch 2 by name, standing on `foot` (map units: the middle of its tiles' bottom edge), the fine
+    // one from 48 screen pixels a tile; false if there is none.
+    bool Batch2(string name, Vector2 foot, float pixels)
+    {
+        if (piles.OfBatch1(name, pixels >= 48) is not var (picture, size))
+            return false;
+        DrawTextureRect(picture, new Rect2(foot - new Vector2(size.X / 2, size.Y), size), false);
+        return true;
+    }
+
+    // Whether tile (x, y) is the top left tile of a well (2 x 2): wells stand on free tiles, so a run of well tiles is
+    // whole wells side by side, and a well's top left tile has an even run of well tiles to its left and above it.
+    bool WellCorner(int x, int y)
+    {
+        var ground = colony().Ground!;
+        int Run(int dx, int dy)
+        {
+            int n = 0;
+            for (int k = 1; ground.PieceAt(x + dx * k, y + dy * k) == "well"; k++)
+                n++;
+            return n;
+        }
+        var kind = colony().Content!.Pieces["well"];
+        return Run(-1, 0) % kind.Width == 0 && Run(0, -1) % kind.Height == 0;
+    }
+
+    // Whether the wash basin on tile `at` holds water.
+    bool BasinAt(Vector2 at) =>
+        colony().Stocks.Inventories.Any(i => i.Holder == Holder.Store && i.Capacity != null && i.Goods.Count > 0
+                                             && Ground.TileOf(i.X, i.Y) == ((int)at.X, (int)at.Y));
+
+    // A water source as its picture (art batch 2), false if there is none:
+    // - a well: the well, drawn once over its whole footprint (its source is on its access tile, outside it);
+    // - a spring: the stone-ringed pool;
+    // - a river, a lake or a brook: the place colonists draw from at the water's edge; frozen, the same place in
+    //   frost; in a freezing month with the ice cut (not frozen this morning), the ice hole.
+    bool SourcePicture(Inventory inventory, Work work, bool fine)
+    {
+        var source = work.SourceOf(inventory.Id);
+        var (x, y) = Ground.TileOf(inventory.X, inventory.Y);
+        var foot = new Vector2(x + 0.5f, y + 1);
+        float pixels = fine ? 64 : 32;
+        switch (source.Kind)
+        {
+            case WaterKind.Well:
+                // The well itself is drawn with the pieces; its access tile needs no marker of its own.
+                return piles.OfBatch1("well", fine) != null;
+            case WaterKind.Spring:
+                return Batch2(source.Frozen ? "spring_frozen" : "spring", foot, pixels);
+            default:
+                string name = source.Frozen ? "shore_place_frozen"
+                    : work.Freezing && source.Kind is WaterKind.River or WaterKind.Lake ? "ice_hole" : "shore_place";
+                return Batch2(name, foot, pixels);
+        }
+    }
+
     // Which of the four rock pictures stands on tile (x, y): always the same for a tile, mixed across the map (a
     // hash of the tile, not dice: drawing never changes the world).
     static string RockOn(int x, int y)
@@ -841,6 +907,14 @@ public partial class ColonyView : Node2D
                 DrawCircle(at + new Vector2(0.5f, 0.5f), 0.42f, new Color(0.55f, 0.38f, 0.2f));
                 DrawCircle(at + new Vector2(0.5f, 0.5f), 0.28f, new Color(0.35f, 0.6f, 0.9f));
                 DrawArc(at + new Vector2(0.5f, 0.5f), 0.42f, 0, Mathf.Tau, 20, Ink, 0.05f);
+                break;
+            case "well" when piles.OfBatch1("well", true) != null:
+                // Drawn once, whole, from its top left tile (WellCorner), over its whole footprint.
+                if (WellCorner((int)at.X, (int)at.Y) && colony().Content!.Pieces["well"] is var well)
+                    Batch2("well", at + new Vector2(well.Width / 2f, well.Height), GetViewport().GetCanvasTransform().Scale.X);
+                break;
+            case "wash_basin" when Batch2(BasinAt(at) ? "wash_basin_water" : "wash_basin_empty", at + new Vector2(0.5f, 1),
+                                          GetViewport().GetCanvasTransform().Scale.X):
                 break;
             case "wash_basin":
                 // A basin: a square tub, water inside, a wide rim.
