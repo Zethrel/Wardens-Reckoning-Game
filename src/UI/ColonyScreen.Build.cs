@@ -27,7 +27,8 @@ public partial class ColonyScreen
     enum Shape { Line, Box, Single, Template }
 
     // The tool in hand: what it places ("wall", "small_house"; "stockpile"; "take down") and how.
-    sealed record Tool(string What, string Name, Shape Shape);
+    // A tool and the build panel's section it is listed under (step 32, library Review 49 M1: Build, Zones, Orders).
+    sealed record Tool(string What, string Name, Shape Shape, string Section = "Build");
 
     Tool? tool;
     Command? target;                 // a command waiting for its tile (moving a bedroll), with the tool "target"
@@ -55,8 +56,9 @@ public partial class ColonyScreen
         UpdateGhost();
     }
 
-    /// <summary>Every tool the build panel offers, in its order: the pieces of the content, its templates, then
-    /// stockpiles and taking down.</summary>
+    /// <summary>Every tool the build panel offers, in its order and its three sections (step 32, library Review 49
+    /// M1): Build (the pieces of the content, then its templates), Zones (stockpiles, gathering places) and Orders
+    /// (taking down, felling, leaving trees standing).</summary>
     IEnumerable<Tool> Tools()
     {
         var content = Colony.Content!;
@@ -64,11 +66,11 @@ public partial class ColonyScreen
             yield return new Tool(id, piece.Name, piece.Width > 1 || piece.Height > 1 ? Shape.Single : id == "floor" ? Shape.Box : Shape.Line);
         foreach (var (id, template) in content.Templates)
             yield return new Tool(id, template.Name, Shape.Template);
-        yield return new Tool(Stockpile, "Stockpile", Shape.Box);
-        yield return new Tool(GatheringPlace, "Gathering place", Shape.Box);
-        yield return new Tool(TakeDown, "Take down", Shape.Line);
-        yield return new Tool(FellTrees, "Fell trees", Shape.Box);
-        yield return new Tool(LeaveTrees, "Leave trees standing", Shape.Box);
+        yield return new Tool(Stockpile, "Stockpile", Shape.Box, "Zones");
+        yield return new Tool(GatheringPlace, "Gathering place", Shape.Box, "Zones");
+        yield return new Tool(TakeDown, "Take down", Shape.Line, "Orders");
+        yield return new Tool(FellTrees, "Fell trees", Shape.Box, "Orders");
+        yield return new Tool(LeaveTrees, "Leave trees standing", Shape.Box, "Orders");
     }
 
     /// <summary>Opens or closes the build panel (B): a column of buttons over the map's top left corner, as tall as
@@ -89,8 +91,18 @@ public partial class ColonyScreen
         scroll.AddChild(column);
         column.AddChild(Ui.Label("Build (B)", 16));
         Button? first = null;
+        string? section = null;
         foreach (var t in Tools())
         {
+            // A heading where a section begins. A label takes no focus, so the arrows go from the last button of one
+            // section to the first of the next, as one list.
+            if (t.Section != section)
+            {
+                section = t.Section;
+                var heading = Ui.Label(section, 13);
+                heading.Modulate = new Color(1, 1, 1, 0.7f);
+                column.AddChild(heading);
+            }
             var picked = t;
             var button = new Button { Text = t.Name, Alignment = HorizontalAlignment.Left,
                                       TooltipText = Hint(t) };

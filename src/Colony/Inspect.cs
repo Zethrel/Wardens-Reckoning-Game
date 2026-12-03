@@ -364,6 +364,9 @@ public static class Inspect
             string what = p.Felling ? (p.Cancelled ? "Felled: " + size.Name.ToLowerInvariant() + ", carried away" : "Felling: " + size.Name)
                 : (p.Removing ? "Taking down: " : "Building: ") + size.Name;
             lines.Add(new Line("Project", what + (p.Paused ? " (paused)" : "")));
+            // How far along it is (step 32, library Review 49 P1), paused work included: it keeps its progress.
+            if (!p.Cancelled)
+                lines.Add(new Line("Progress", Percent(work.Progress(p.Id).Share) + " done"));
             if (work!.WhyBuild(p.Id) is Explanation why)
             {
                 lines.Add(new Line("Waiting", why.Player));
@@ -409,6 +412,8 @@ public static class Inspect
                 lines.Add(new Line("At hand", Goods(colony, colony.Stocks[site.Input].Goods, trace)));
             if (colony.Stocks[site.Output].Goods.Count > 0)
                 lines.Add(new Line("Made", Goods(colony, colony.Stocks[site.Output].Goods, trace)));
+            if (work!.Progress(site) is var (share, _))
+                lines.Add(new Line("Progress", Percent(share) + " of the batch done"));
             if (site.Recipe != null && site.Blocked != null)
                 lines.Add(new Line("Waiting", site.Blocked));
         }
@@ -640,4 +645,8 @@ public static class Inspect
     /// <summary>A number with one decimal (72.4), as the trace shows proficiency.</summary>
     static string Number(double value) => value.ToString("0.0", CultureInfo.InvariantCulture);
     static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+
+    /// <summary>A share (0 to 1) as a whole percent, rounded down so 100% means done ("40%").</summary>
+    public static string Percent(double share) =>
+        ((int)Math.Floor(share * 100 + 1e-9)).ToString(CultureInfo.InvariantCulture) + "%";
 }

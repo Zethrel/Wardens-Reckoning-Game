@@ -513,6 +513,15 @@ public partial class ColonyView : Node2D
         // paused one is hollow.
         foreach (var p in work.Projects.Where(p => p.Felling && !p.Cancelled))
             DrawFellMark(new Vector2(p.X + 0.5f, p.Y + 0.75f), p.Paused, pixels);
+        // Progress (step 32, library Review 49 P1), over the leaves too: a bar under whatever someone is working now
+        // (a building, a taking down or a felling, below its tiles; a grinding or a sawing, below its workplace), so
+        // it never crosses the worker standing at it; gone once nobody works it.
+        foreach (var p in work.Projects.Where(p => !p.Cancelled && !p.Paused))
+            if (work.Progress(p.Id) is (var share, true) && work.KindOf(p) is var size)
+                DrawProgress(new Vector2(p.X + Math.Max(1, size.Width) / 2f, p.Y + Math.Max(1, size.Height)), share, pixels);
+        foreach (var site in work.Sites)
+            if (work.Progress(site) is (var done, true))
+                DrawProgress(new Vector2((float)site.X, (float)site.Y + 0.5f), done, pixels);
         if (Cursor is var (kx, ky))
         {
             DrawRect(new Rect2(kx - 0.05f, ky - 0.05f, 1.1f, 1.1f), Ink, false, 0.14f);
@@ -804,6 +813,18 @@ public partial class ColonyView : Node2D
                 DrawLine(at + new Vector2(0.8f, 0.2f), at + new Vector2(0.2f, 0.8f), Ink, 0.08f);
                 break;
         }
+    }
+
+    // A progress bar (step 32, library Review 49 P1): the share done, just under a bottom edge whose middle is `under`
+    // (map units), 32 by 5 screen pixels at every zoom: a dark frame, the done part in brass.
+    void DrawProgress(Vector2 under, double share, float pixels)
+    {
+        var size = new Vector2(32, 5) / pixels;
+        var box = new Rect2(under + new Vector2(-size.X / 2, 3 / pixels), size);
+        DrawRect(box, new Color(0.1f, 0.08f, 0.06f, 0.85f));
+        float inset = 1 / pixels;
+        DrawRect(new Rect2(box.Position + new Vector2(inset, inset), new Vector2((size.X - 2 * inset) * (float)share, size.Y - 2 * inset)),
+                 new Color(0.86f, 0.7f, 0.3f));
     }
 
     // A picture of art batch 2 by name, standing on `foot` (map units: the middle of its tiles' bottom edge), the fine

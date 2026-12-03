@@ -143,7 +143,7 @@ public static class Founding
                 work.AddBedroll(bx + 0.5, by + 0.5, founder.Id);
             }
         }
-        // The workplaces they brought (step 28b: a sawhorse), set up on the open tiles nearest two steps east of the
+        // The workplaces they brought (step 28b: a sawhorse; step 32, library Review 49 Q1: a hand quern), set up on the open tiles nearest two steps east of the
         // carts, out of the way of the founders and their bedrolls.
         foreach (string workshop in content.Founding.Workplaces)
         {

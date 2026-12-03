@@ -134,8 +134,8 @@ public class LumberTests
         var (colony, carts) = Founding.Found(7, Nine, Real, 20, 20);
         Assert.Equal(50, colony.Stocks[carts.Id].Count("timber"));
         Assert.Equal(20, colony.Stocks[carts.Id].Count("lumber"));
-        var sawhorse = Assert.Single(colony.Work!.Sites);
-        Assert.Equal("sawhorse", sawhorse.Workshop);
+        // (With a hand quern since step 32, library Review 49 Q1.)
+        var sawhorse = Assert.Single(colony.Work!.Sites, s => s.Workshop == "sawhorse");
         Assert.True(colony.Ground!.Open(Ground.TileOf(sawhorse.X, sawhorse.Y).X, Ground.TileOf(sawhorse.X, sawhorse.Y).Y));
         Assert.All(colony.Work.Workers, w => Assert.InRange(w.Skills["carpentry"].Proficiency, 5, 65));
     }

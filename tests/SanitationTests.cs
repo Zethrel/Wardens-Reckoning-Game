@@ -612,12 +612,14 @@ public class SanitationTests
     {
         var (colony, carts, brook) = Fouled(Tweaked(illness: 1));
         var work = colony.Work!;
-        Barrel(colony);
         work.SetMark(carts.Id, WaterMark.DoNotDrink);
         var ada = work.Workers.First();
         ada.Needs["thirst"].Level = 70;
         ada.Needs["hygiene"].Level = 70;
         Assert.True(Until(colony, () => ada.Illness != null && work.Told.Count > 0, 120));
+        // The barrel for the boiled water, set up now: set up before, it filled with the brook's fouled water during
+        // the wait, depending on where it stood (step 32: the founders' quern takes a tile beside the carts).
+        Barrel(colony);
         work.SetMark(brook.Id, WaterMark.BoilFirst);
         work.SetMark(carts.Id, WaterMark.None);
         Assert.True(Until(colony, () => work.Jobs.Any(j => j.Kind == JobKind.Boil && j.Step == Step.Working), 120), "never began to boil");

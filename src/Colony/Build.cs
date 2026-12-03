@@ -158,12 +158,38 @@ public sealed partial class Work
     int Minutes(Project p) =>
         p.Removing ? Math.Max(1, KindOf(p).WorkMinutes / 2) : KindOf(p).WorkMinutes;
 
-    /// <summary>What stands on a tile and must stay reachable (for the player), or null.</summary>
+    /// <summary>
+    /// How far along a project is (step 32, library Review 49 P1): the share of its work done (0 to 1), and whether
+    /// someone is working it now. Work a builder put down, or paused, keeps its share; a project nobody has started
+    /// is at 0. A building, a taking down and a felling alike.
+    /// </summary>
+    public (double Share, bool Worked) Progress(BuildingId id)
+    {
+        var project = projects[id.Value];
+        if (BuildJob(project) is not Job job || job.Left <= 0)
+            return (0, false);
+        return (Share(job.Left, Minutes(project)), job.Step == Step.Working && job.Worker != null);
+    }
+
+    /// <summary>How far along a workplace's job is (step 32, library Review 49 P1): the share of the batch done and
+    /// whether someone is working it now; null if no job at it has begun (or none is there).</summary>
+    public (double Share, bool Worked)? Progress(Site site)
+    {
+        if (jobs.Values.FirstOrDefault(j => j.Kind == JobKind.Craft && j.Site == site.Id && j.Left > 0) is not Job job)
+            return null;
+        return (Share(job.Left, content.Recipes[job.Recipe!].WorkMinutes), job.Step == Step.Working && job.Worker != null);
+    }
+
+    // The share of `minutes` of work done with `left` standard seconds still to do, from 0 to 1.
+    static double Share(int left, int minutes) =>
+        Math.Clamp(1 - left / (double)Math.Max(1, minutes * Calendar.TicksPerMinute), 0, 1);
+
     /// <summary>The store of the container (a barrel, a crate, a wash basin) standing on tile (x, y), or null.</summary>
     Inventory? ContainerAt(int x, int y) =>
         Stocks.Inventories.FirstOrDefault(i => i.Holder == Holder.Store && i.Capacity != null && i.Pile == null
                                                && Ground.TileOf(i.X, i.Y) == (x, y));
 
+    /// <summary>What stands on a tile and must stay reachable (for the player), or null.</summary>
     string? StandsOn(int x, int y)
     {
         bool On(double px, double py) => Ground.TileOf(px, py) == (x, y);
