@@ -43,6 +43,7 @@ public partial class ColonyView : Node2D
         ["mud"] = new Color(0.40f, 0.31f, 0.21f),
         ["fresh_water"] = new Color(0.27f, 0.48f, 0.78f),
         ["salt_water"] = new Color(0.15f, 0.30f, 0.52f),
+        ["ice"] = Color.Color8(0xA9, 0xC1, 0xC9),         // frozen fresh water (step 36, art batch 5's far-zoom colour)
         ["road"] = new Color(0.62f, 0.57f, 0.47f),
         ["ground"] = new Color(0.50f, 0.47f, 0.40f),
     };
@@ -152,7 +153,7 @@ public partial class ColonyView : Node2D
             groundArt = new GroundArt(content.Surfaces.Keys);
             foreach (var name in groundArt.Missing)
                 GD.PushWarning("Ground picture missing, the ground stays flat colours: " + name);
-            groundCovered = groundArt.Missing.Count == 0;
+            groundCovered = content.Surfaces.Keys.All(groundArt.Has);
         }
         foreach (var name in piles.Missing)
             GD.PushWarning("Pile picture missing, drawn as a stand-in: " + name);
@@ -182,14 +183,19 @@ public partial class ColonyView : Node2D
     static readonly Color TreeColour = new(0.13f, 0.33f, 0.16f);
     static readonly Color RockColour = new(0.55f, 0.55f, 0.55f);
 
-    // The ground the picture was painted from, and how many obstacle changes it had then (step 28a).
-    (Ground? Ground, int Changes) painted;
+    // The ground the picture was painted from, how many obstacle changes it had then (step 28a), and whether its water
+    // was frozen (step 36).
+    (Ground? Ground, int Changes, bool Freezing) painted;
+
+    // Whether the colony's water is frozen now (a cold biome, a freezing month): fresh water is then drawn as ice.
+    bool Freezing => colony().Work?.Freezing ?? false;
 
     /// <summary>Paints the ground picture again (when another colony is loaded, or a tree is felled).</summary>
     public void PaintGround()
     {
         var ground = colony().Ground!;
-        painted = (ground, ground.ObstacleChanges);
+        bool freezing = Freezing;
+        painted = (ground, ground.ObstacleChanges, freezing);
         var image = Image.CreateEmpty(ground.Width, ground.Height, false, Image.Format.Rgb8);
         for (int y = 0; y < ground.Height; y++)
             for (int x = 0; x < ground.Width; x++)
@@ -197,7 +203,7 @@ public partial class ColonyView : Node2D
                 {
                     "tree" => TreeColour,
                     "rock" => RockColour,
-                    _ => ColourOf(ground.SurfaceAt(x, y).Id),
+                    _ => ColourOf(Ice.DrawnAs(ground.SurfaceAt(x, y).Id, freezing)),
                 });
         groundPicture!.Texture = ImageTexture.CreateFromImage(image);
     }
@@ -281,8 +287,9 @@ public partial class ColonyView : Node2D
 
     public override void _Process(double delta)
     {
-        // A tree felled (step 28a) or another colony loaded: the ground picture is painted again.
-        if (colony().Ground is Ground g && (g != painted.Ground || g.ObstacleChanges != painted.Changes))
+        // A tree felled (step 28a), another colony loaded, or the water freezing or thawing (step 36): the ground
+        // picture is painted again.
+        if (colony().Ground is Ground g && (g != painted.Ground || g.ObstacleChanges != painted.Changes || Freezing != painted.Freezing))
             PaintGround();
         UpdateCanopy(delta);
         QueueRedraw();                      // the colonists move: draw again each frame
@@ -379,7 +386,7 @@ public partial class ColonyView : Node2D
         var painted = new HashSet<(int, int)>();
         if (pictures && groundArt != null && groundCovered)
         {
-            groundArt.NewFrame(ground);
+            groundArt.NewFrame(ground, Freezing);
             int b = GroundArt.Block;
             for (int by = Math.Max(0, (top - 1) / b); by <= Math.Min((ground.Height - 1) / b, (treeBottom + 1) / b); by++)
                 for (int bx = Math.Max(0, (treeLeft - 1) / b); bx <= Math.Min((ground.Width - 1) / b, (treeRight + 1) / b); bx++)
@@ -398,7 +405,7 @@ public partial class ColonyView : Node2D
                 if (!pictured && close && ground.ObstacleAt(x, y) is string thing && thing is "tree" or "rock")
                     DrawRect(new Rect2(at, Vector2.One), ColourOf(ground.SurfaceAt(x, y).Id));
                 if (!pictured && closer && inView)
-                    DrawSymbol(ground.SurfaceAt(x, y).Id, at);
+                    DrawSymbol(Ice.DrawnAs(ground.SurfaceAt(x, y).Id, Freezing), at);
                 if (inView && ground.PieceAt(x, y) is string piece)
                     DrawPiece(piece, at);
             }
@@ -891,7 +898,8 @@ public partial class ColonyView : Node2D
     // - a well: the well, drawn once over its whole footprint (its source is on its access tile, outside it);
     // - a spring: the stone-ringed pool;
     // - a river, a lake or a brook: the place colonists draw from at the water's edge; frozen, the same place in
-    //   frost; in a freezing month with the ice cut (not frozen this morning), the ice hole.
+    //   frost; in a freezing month with the ice cut (not frozen this morning), the frozen place with the ice hole in
+    //   the frozen water beside it (step 36).
     bool SourcePicture(Inventory inventory, Work work, bool fine)
     {
         var source = work.SourceOf(inventory.Id);
@@ -906,9 +914,15 @@ public partial class ColonyView : Node2D
             case WaterKind.Spring:
                 return Batch2(source.Frozen ? "spring_frozen" : "spring", foot, pixels);
             default:
-                string name = source.Frozen ? "shore_place_frozen"
-                    : work.Freezing && source.Kind is WaterKind.River or WaterKind.Lake ? "ice_hole" : "shore_place";
-                return Batch2(name, foot, pixels);
+                // With the ice cut (step 36): the bank keeps its frozen shore place, and the hole is drawn in the ice
+                // beside it (Ice.HoleTile), not on the bank.
+                if (!source.Frozen && work.Freezing && source.Kind is WaterKind.River or WaterKind.Lake)
+                {
+                    var (hx, hy) = Ice.HoleTile(colony().Ground!, x, y);
+                    return Batch2("shore_place_frozen", foot, pixels)
+                         & Batch2("ice_hole", new Vector2(hx + 0.5f, hy + 1), pixels);
+                }
+                return Batch2(source.Frozen ? "shore_place_frozen" : "shore_place", foot, pixels);
         }
     }
 

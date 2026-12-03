@@ -12,8 +12,8 @@ namespace WardensReckoning.UI;
 /// Drawing every tile and edge each frame would be thousands of pictures, so the ground is painted in blocks of 8 x 8
 /// tiles: once, into one picture per block (Godot's Image, on the CPU), which is then drawn as a single texture. Blocks
 /// are made as they come into view, a few a frame, and the oldest are dropped once too many are kept. The ground's
-/// surfaces don't change once a map is made (a road is a piece on top), so a block never needs painting again unless
-/// another ground is shown.
+/// surfaces don't change once a map is made (a road is a piece on top), so a block only needs painting again when
+/// another ground is shown, or when the water freezes or thaws (step 36: fresh water drawn as ice, art batch 5).
 /// </summary>
 public sealed class GroundArt
 {
@@ -28,6 +28,8 @@ public sealed class GroundArt
     const int PaintedPerFrame = 6;
 
     const string Folder = "res://assets/batch-4/";
+    // The ice (step 36, art batch 5): four tiles, like a surface's, drawn in place of fresh water while it is frozen.
+    const string IceFolder = "res://assets/batch-5/";
 
     // The pictures, as Images (they are copied into blocks, not drawn one by one), by name and size.
     readonly Dictionary<(string Name, bool Fine), Image> pictures = new();
@@ -35,6 +37,7 @@ public sealed class GroundArt
     // The painted blocks, by block and size, with the frame each was last drawn in (to drop the oldest).
     readonly Dictionary<(int Bx, int By, bool Fine), (ImageTexture Texture, long Used)> blocks = new();
     Ground? ground;
+    bool freezing;
     long frame;
     int paintedThisFrame;
     // What the blocks drawn in this frame and the last weigh (compact 1, fine 4).
@@ -54,22 +57,44 @@ public sealed class GroundArt
                 foreach (string name in names)
                 {
                     string file = Folder + (fine ? "fine/" : "compact/") + name + ".png";
-                    if (ResourceLoader.Exists(file) && GD.Load<Texture2D>(file)?.GetImage() is Image image)
-                    {
-                        if (image.IsCompressed())
-                            image.Decompress();
-                        image.Convert(Image.Format.Rgba8);
-                        pictures[(name, fine)] = image;
-                    }
-                    else if (!name.Contains("_edge_"))
+                    if (!Load(file, name, fine) && !name.Contains("_edge_"))
                         Missing.Add(file);              // a surface without edges (water, the road) is expected
                 }
             }
+        // Without its ice, frozen water is drawn as open water (DrawnAs), with a warning.
+        foreach (bool fine in new[] { false, true })
+            for (int i = 1; i <= 4; i++)
+            {
+                string file = IceFolder + (fine ? "fine/" : "compact/") + Ice.Drawn + "_" + i + ".png";
+                if (!Load(file, Ice.Drawn + "_" + i, fine))
+                    Missing.Add(file);
+            }
     }
 
-    /// <summary>Begins a frame: blocks may be painted again, and a new ground empties what was kept.</summary>
-    public void NewFrame(Ground shown)
+    // Loads one picture into `pictures`, as plain pixels (Rgba8) that can be copied; false if there is no such file.
+    bool Load(string file, string name, bool fine)
     {
+        if (!ResourceLoader.Exists(file) || GD.Load<Texture2D>(file)?.GetImage() is not Image image)
+            return false;
+        if (image.IsCompressed())
+            image.Decompress();
+        image.Convert(Image.Format.Rgba8);
+        pictures[(name, fine)] = image;
+        return true;
+    }
+
+    /// <summary>Whether a surface's four tiles are all there (else the ground stays flat colours: ColonyView).</summary>
+    public bool Has(string surface) => Enumerable.Range(1, 4).All(i => pictures.ContainsKey((surface + "_" + i, false)) && pictures.ContainsKey((surface + "_" + i, true)));
+
+    /// <summary>Begins a frame: blocks may be painted again, and a new ground, or water freezing or thawing
+    /// (`freezingNow`: Work.Freezing), empties what was kept.</summary>
+    public void NewFrame(Ground shown, bool freezingNow)
+    {
+        if (freezingNow != freezing)
+        {
+            blocks.Clear();
+            freezing = freezingNow;
+        }
         frame++;
         paintedThisFrame = 0;
         shownLastFrame = shownThisFrame;
@@ -103,6 +128,9 @@ public sealed class GroundArt
         return texture;
     }
 
+    // What a tile of `surface` is drawn as: ice for fresh water while freezing (Ice.DrawnAs), if the ice is there.
+    string DrawnAs(string surface) => Ice.DrawnAs(surface, freezing) is var drawn && Has(drawn) ? drawn : surface;
+
     static int Weight(bool fine) => fine ? 4 : 1;
 
     // Drops the blocks drawn longest ago until what is kept fits; never one drawn in this frame.
@@ -134,7 +162,7 @@ public sealed class GroundArt
                 if (!ground.Inside(x, y))
                     continue;
                 var at = new Vector2I(tx * px, ty * px);
-                string surface = ground.SurfaceAt(x, y).Id;
+                string surface = DrawnAs(ground.SurfaceAt(x, y).Id);
                 if (pictures.TryGetValue((surface + "_" + Variant(x, y, 0, 4), fine), out var tile))
                     image.BlitRect(tile, whole, at);
                 string second = Variant(x, y, 7, 2) == 2 ? "_2" : "";
