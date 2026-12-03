@@ -29,7 +29,7 @@ public partial class ColonyScreen
         var size = port.GetVisibleRect().Size;
         var (cx, cy, trees) = DensestView(ground, (int)Math.Ceiling(size.X / 16), (int)Math.Ceiling(size.Y / 16));
         var rows = new List<string>();
-        foreach (var (pixels, seeThrough) in new[] { (16f, false), (16f, true), (32f, false), (40f, false) })
+        foreach (var (pixels, seeThrough) in new[] { (16f, false), (16f, true), (32f, false), (40f, false), (64f, false) })
         {
             camera!.Look(new Vector2(cx, cy), pixels);
             Settings.SeeThroughTrees = seeThrough;

@@ -179,6 +179,9 @@ public class ContentTests
         yield return Case("construction.json", r => Grass(r)["speed"] = 1.2, "construction.json.surfaces[1].speed: should be a number from 0 (cannot be walked on) and at most 1");
         yield return Case("construction.json", r => Grass(r)["speed"] = -0.1, "construction.json.surfaces[1].speed: should be a number from 0 (cannot be walked on) and at most 1");
         yield return Case("construction.json", r => r["surfaces"]!.AsArray().Add(Grass(r).DeepClone()), "construction.json.surfaces[8]: a second surface with the id \"grass\"");
+        // The ground's edge ranks (step 35): a whole number, 0 or more, or null.
+        yield return Case("construction.json", r => Grass(r)["edge_rank"] = -1, "construction.json.surfaces[1].edge_rank");
+        yield return Case("construction.json", r => Grass(r).Remove("edge_rank"), "construction.json.surfaces[1]: \"edge_rank\" is missing");
         yield return Case("construction.json", r => r["test_ground"]!["surface"] = "gravel", "construction.json.test_ground.surface: no surface \"gravel\"");
         yield return Case("construction.json", r => r["test_ground"]!["surface"] = "fresh_water", "construction.json.test_ground.surface: \"fresh_water\" cannot be walked on");
         yield return Case("construction.json", r => r["test_ground"]!["patches"]![0]!["surface"] = "gravel", "construction.json.test_ground.patches[0].surface: no surface \"gravel\"");

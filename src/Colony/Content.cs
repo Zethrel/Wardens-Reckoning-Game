@@ -211,6 +211,13 @@ public sealed record TreeKind(string Id, string Name, IReadOnlyDictionary<string
 /// a road's speed (1 = 100%).</summary>
 public sealed record Surface(string Id, string Name, double Speed)
 {
+    /// <summary>
+    /// How it meets other surfaces as drawn (step 35, library Review 50 G1): a surface with a higher rank reaches a
+    /// ragged edge onto a neighbour with a lower one. Null: it gives and receives no edge, as the road (built, with
+    /// straight sides). Water ranks lowest, so it only receives edges.
+    /// </summary>
+    public int? EdgeRank { get; init; }
+
     /// <summary>Whether the surface can be walked on (and built on): water has a speed of 0 and cannot.</summary>
     public bool CanWalk => Speed > 0;
 }
@@ -824,16 +831,19 @@ public sealed class Content
                 problems.Add("construction.json.containers: should be a table with \"food\" and \"keeps\"");
             foreach (var (item, at) in check.List(k, "construction.json", "surfaces"))
             {
-                check.Keys(item, at, "id", "name", "speed");
+                check.Keys(item, at, "id", "name", "speed", "edge_rank");
                 string? id = check.Id(item, at, IdShape);
                 string? name = check.Text(item, at, "name");
                 double? speed = check.Share(item, at, "speed", zeroAllowed: true);
+                // Its edge rank (step 35): a whole number, 0 or more, or null for none.
+                int? rank = item["edge_rank"] is null ? null : check.Int(item, at, "edge_rank", 0);
+                bool rankOk = item["edge_rank"] is null || rank != null;
                 if (id == null)
                     continue;
                 if (surfaces.ContainsKey(id))
                     problems.Add(at + ": a second surface with the id \"" + id + "\"");
-                else if (name != null && speed != null)
-                    surfaces[id] = new Surface(id, name, speed.Value);
+                else if (name != null && speed != null && rankOk)
+                    surfaces[id] = new Surface(id, name, speed.Value) { EdgeRank = rank };
             }
             foreach (var (item, at) in check.List(k, "construction.json", "pieces"))
             {

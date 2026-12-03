@@ -146,6 +146,14 @@ public partial class ColonyView : Node2D
         LoadTreePictures();
         figures = new StyleIArt(new[] { Appearance.Reference });
         piles = new PileArt();
+        // The ground's pictures (step 35): if any surface lacks its four tiles, the ground stays flat colours.
+        if (colony().Content is Content content)
+        {
+            groundArt = new GroundArt(content.Surfaces.Keys);
+            foreach (var name in groundArt.Missing)
+                GD.PushWarning("Ground picture missing, the ground stays flat colours: " + name);
+            groundCovered = groundArt.Missing.Count == 0;
+        }
         foreach (var name in piles.Missing)
             GD.PushWarning("Pile picture missing, drawn as a stand-in: " + name);
         foreach (var name in figures.Missing)
@@ -166,6 +174,10 @@ public partial class ColonyView : Node2D
             if (ResourceLoader.Exists(folder + art.File) && GD.Load<Texture2D>(folder + art.File) is Texture2D picture)
                 treePictures[art.Kind] = (art, picture);
     }
+
+    // The ground as pictures (step 35), and whether every surface has them.
+    GroundArt? groundArt;
+    bool groundCovered;
 
     static readonly Color TreeColour = new(0.13f, 0.33f, 0.16f);
     static readonly Color RockColour = new(0.55f, 0.55f, 0.55f);
@@ -362,14 +374,30 @@ public partial class ColonyView : Node2D
         //    so whoever is lower stands in front, and a crown covers a colonist behind it;
         // 4. over everything, so the leaves never hide them (O4): the tile marks, the build ghost and cursor, and the
         //    colonists' rings, names and talk.
+        // 0. From the trees' zoom up, the ground as pictures (step 35, art batch 4), in blocks of 8 x 8 tiles over the
+        //    flat ground picture. A block not painted yet stays flat this frame (a few are painted a frame).
+        var painted = new HashSet<(int, int)>();
+        if (pictures && groundArt != null && groundCovered)
+        {
+            groundArt.NewFrame(ground);
+            int b = GroundArt.Block;
+            for (int by = Math.Max(0, (top - 1) / b); by <= Math.Min((ground.Height - 1) / b, (treeBottom + 1) / b); by++)
+                for (int bx = Math.Max(0, (treeLeft - 1) / b); bx <= Math.Min((ground.Width - 1) / b, (treeRight + 1) / b); bx++)
+                    if (groundArt.BlockAt(bx, by, pixels >= 48) is ImageTexture block)
+                    {
+                        DrawTextureRect(block, new Rect2(bx * b, by * b, b, b), false);
+                        painted.Add((bx, by));
+                    }
+        }
         for (int y = top; y <= treeBottom; y++)
             for (int x = treeLeft; x <= treeRight; x++)
             {
                 var at = new Vector2(x, y);
                 bool inView = x >= left && x <= right && y <= bottom;
-                if (close && ground.ObstacleAt(x, y) is string thing && thing is "tree" or "rock")
+                bool pictured = painted.Contains((x / GroundArt.Block, y / GroundArt.Block));
+                if (!pictured && close && ground.ObstacleAt(x, y) is string thing && thing is "tree" or "rock")
                     DrawRect(new Rect2(at, Vector2.One), ColourOf(ground.SurfaceAt(x, y).Id));
-                if (closer && inView)
+                if (!pictured && closer && inView)
                     DrawSymbol(ground.SurfaceAt(x, y).Id, at);
                 if (inView && ground.PieceAt(x, y) is string piece)
                     DrawPiece(piece, at);
