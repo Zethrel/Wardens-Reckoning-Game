@@ -63,11 +63,20 @@ public sealed class PileArt
         "sawhorse", "sawhorse_working", "spring", "spring_frozen", "shore_place", "shore_place_frozen",
     };
 
-    // Batch 1's and batch 2's pictures, by name and size (no name is in both).
+    /// <summary>Art batch 3 (approved 3 Dec 2026, `res://assets/batch-3/`): log walls by their neighbours
+    /// (`wall_00` to `wall_15`, a mask: north 1, east 2, south 4, west 8), doors in an east–west or a north–south wall,
+    /// open or closed, and four plank floor tiles. A wall or door is 1 tile wide and 1.5 tall: its own tile is the
+    /// bottom of the picture, its top raised half a tile above it.</summary>
+    public static readonly string[] Batch3 =
+        Enumerable.Range(0, 16).Select(m => "wall_" + m.ToString("00", System.Globalization.CultureInfo.InvariantCulture))
+                  .Concat(new[] { "door_ew_closed", "door_ew_open", "door_ns_closed", "door_ns_open", "floor_1", "floor_2", "floor_3", "floor_4" })
+                  .ToArray();
+
+    // Batch 1's, 2's and 3's pictures, by name and size (no name is in two).
     readonly Dictionary<(string Name, bool Fine), Texture2D> batch1 = new();
 
     /// <summary>
-    /// A picture of art batch 1 or 2 by name, fine or compact (the other size if one is missing), with its size in tiles;
+    /// A picture of art batch 1, 2 or 3 by name, fine or compact (the other size if one is missing), with its size in tiles;
     /// or null if there is none. Each stands on the middle of its canvas's bottom edge: a rock is one tile wide, up
     /// to 1.25 tall; the crate of food is the empty crate's size with room above it for a heap.
     /// </summary>
@@ -88,7 +97,8 @@ public sealed class PileArt
 
     public PileArt()
     {
-        foreach (var (folder, name) in Batch1.Select(n => ("batch-1", n)).Concat(Batch2.Select(n => ("batch-2", n))))
+        foreach (var (folder, name) in Batch1.Select(n => ("batch-1", n)).Concat(Batch2.Select(n => ("batch-2", n)))
+                                             .Concat(Batch3.Select(n => ("batch-3", n))))
             foreach (bool fine in new[] { false, true })
             {
                 string file = "res://assets/" + folder + "/" + (fine ? "fine/" : "compact/") + name + ".png";

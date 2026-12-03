@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Zethrel. All rights reserved. See LICENSE.
+using System.Globalization;
 using Godot;
 using WardensReckoning.Colony;
 
@@ -883,6 +884,30 @@ public partial class ColonyView : Node2D
         }
     }
 
+    // The wall picture for tile (x, y): its neighbours that are walls or doors, as a mask (north 1, east 2, south 4,
+    // west 8), so runs join and a wall shows its front face only where nothing continues it to the south.
+    string WallName(int x, int y)
+    {
+        var ground = colony().Ground!;
+        bool Joins(int nx, int ny) => ground.PieceAt(nx, ny) is "wall" or "door";
+        int mask = (Joins(x, y - 1) ? 1 : 0) | (Joins(x + 1, y) ? 2 : 0) | (Joins(x, y + 1) ? 4 : 0) | (Joins(x - 1, y) ? 8 : 0);
+        return "wall_" + mask.ToString("00", CultureInfo.InvariantCulture);
+    }
+
+    // The door picture for tile (x, y): in an east–west wall if a wall or door is to its east or west, else in a
+    // north–south one; open while a colonist stands on it.
+    string DoorName(int x, int y)
+    {
+        var c = colony();
+        var ground = c.Ground!;
+        bool eastWest = ground.PieceAt(x - 1, y) is "wall" or "door" || ground.PieceAt(x + 1, y) is "wall" or "door";
+        bool open = c.Work!.Workers.Any(w => Ground.TileOf(w.X, w.Y) == (x, y));
+        return "door_" + (eastWest ? "ew" : "ns") + (open ? "_open" : "_closed");
+    }
+
+    // One of four (1 to 4) for tile (x, y): always the same for a tile, mixed across the map (a hash, as for rocks).
+    static int TileVariant(int x, int y) => RockOn(x, y)[^1] - '0';
+
     // Which of the four rock pictures stands on tile (x, y): always the same for a tile, mixed across the map (a
     // hash of the tile, not dice: drawing never changes the world).
     static string RockOn(int x, int y)
@@ -898,8 +923,18 @@ public partial class ColonyView : Node2D
     void DrawPiece(string piece, Vector2 at)
     {
         var tile = new Rect2(at, Vector2.One);
+        float scale = GetViewport().GetCanvasTransform().Scale.X;
         switch (piece)
         {
+            // Art batch 3 (from the trees' zoom up; flat colours further out): a wall by which of its four neighbours
+            // are walls or doors, a door by the wall it stands in (open while someone stands in it), a floor one of
+            // four by its tile. Each stands on its tile's bottom edge.
+            case "wall" when scale >= TreePictures && Batch2(WallName((int)at.X, (int)at.Y), at + new Vector2(0.5f, 1), scale):
+                break;
+            case "door" when scale >= TreePictures && Batch2(DoorName((int)at.X, (int)at.Y), at + new Vector2(0.5f, 1), scale):
+                break;
+            case "floor" when scale >= TreePictures && Batch2("floor_" + TileVariant((int)at.X, (int)at.Y), at + new Vector2(0.5f, 1), scale):
+                break;
             case "wall":
                 DrawRect(tile, new Color(0.36f, 0.25f, 0.15f));
                 DrawRect(tile, Ink, false, 0.04f);
