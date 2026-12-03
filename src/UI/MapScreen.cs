@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Zethrel. All rights reserved. See LICENSE.
 using Godot;
+using WardensReckoning.Colony;
 using WardensReckoning.Sim;
 using WardensReckoning.World;
 
@@ -294,7 +295,19 @@ public partial class MapScreen : Node
         about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         about.CustomMinimumSize = new Vector2(420, 0);
         column.AddChild(about);
-        var found = Ui.Button("Found a colony here", () => main.FoundColony(world, site.Site));
+        // The season to start in (step 33, library Review 50 S1): spring by default; a winter start is a harder one.
+        var season = new OptionButton();
+        foreach (string name in Calendar.SeasonNames)
+            season.AddItem(name);
+        season.Selected = 0;
+        season.TooltipText = "The season the founders arrive in. A winter start is a harder start.";
+        var seasonRow = new HBoxContainer();
+        seasonRow.AddChild(Ui.Label("Arrive in", 14));
+        seasonRow.AddChild(season);
+        column.AddChild(seasonRow);
+        if (site.Biome != null && main.Content?.Water.ColdBiomes.Contains(site.Biome) == true)
+            column.AddChild(Ui.Label("Its water freezes in winter.", 13));
+        var found = Ui.Button("Found a colony here", () => main.FoundColony(world, site.Site, season.Selected));
         column.AddChild(found);
         column.AddChild(Ui.Button("Not here", CloseSite));
         found.GrabFocus();

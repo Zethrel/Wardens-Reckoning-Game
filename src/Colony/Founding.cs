@@ -20,6 +20,18 @@ public static class Founding
     /// live on the water they brought (founding.json) until they build a well. A colony in a cold biome
     /// (needs.json water.cold_biomes) has its water freeze in the freezing months.
     /// </summary>
+    /// <summary>
+    /// When a colony founded in `season` begins (step 33, library Review 50 S1): 08:00 on the first day of the
+    /// season's first month, in year 1. Seasons are numbered as Calendar.SeasonNames: 0 spring (month 1), 1 summer
+    /// (month 4), 2 autumn (month 7), 3 winter (month 10).
+    /// </summary>
+    public static Moment Start(int season)
+    {
+        if (season is < 0 or >= 4)
+            throw new ArgumentOutOfRangeException(nameof(season), season, "a season is 0 (spring) to 3 (winter)");
+        return new Moment(Calendar.TickOf(1, 1 + season * Calendar.MonthsPerSeason, 1, 8, 0));
+    }
+
     public static (Colony Colony, Inventory Carts) Found(long seed, Moment arrival, Content content, LocalMap map)
     {
         var ground = Ground.FromMap(map, content);

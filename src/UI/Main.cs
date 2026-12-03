@@ -56,8 +56,11 @@ public partial class Main : Node
             offering.CallDeferred(MapScreen.MethodName.OpenSiteNumber, offered);
         // `-- --found <site>` founds a colony at that founding site of the opened world (with --world).
         int found = Array.IndexOf(arguments, "--found");
+        // `-- --season <0 to 3>` with it: the season it starts in (0 spring, 3 winter).
+        int season = Array.IndexOf(arguments, "--season");
+        int starting = season >= 0 && season + 1 < arguments.Length && int.TryParse(arguments[season + 1], out int s) && s is >= 0 and < 4 ? s : 0;
         if (found >= 0 && found + 1 < arguments.Length && screen is MapScreen founding && int.TryParse(arguments[found + 1], out int site))
-            FoundColony(founding.World, site);
+            FoundColony(founding.World, site, starting);
         if (Array.IndexOf(arguments, "--save") >= 0 && screen is ColonyScreen savingColony)
             GD.Print(savingColony.Save());
         // `-- --colony <save>` loads a saved colony.
@@ -186,6 +189,23 @@ public partial class Main : Node
 
     /// <summary>The colony's content (content/*.json in the game's folder), checked; null, with the main menu
     /// showing why, if it has problems.</summary>
+    /// <summary>The colony's content once read without trouble (for screens that show what it says), else null.</summary>
+    public Content? Content => content ??= TryContent();
+    Content? content;
+
+    static Content? TryContent()
+    {
+        try
+        {
+            return Content.Load(ProjectSettings.GlobalizePath("res://content"));
+        }
+        catch (Exception e) when (e is ContentException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The colony's content, or null (and the main menu with the reason) if it can't be read.</summary>
     Content? LoadContent()
     {
         try
@@ -204,7 +224,7 @@ public partial class Main : Node
     /// on the first day of Year 1, with the colony's own seed (drawn at random, or `-- --seed`). Back to the main
     /// menu with the reason if the map cannot be read.
     /// </summary>
-    public void FoundColony(ExportedWorld world, int site)
+    public void FoundColony(ExportedWorld world, int site, int season = 0)
     {
         if (LoadContent() is not Content content)
             return;
@@ -213,7 +233,8 @@ public partial class Main : Node
         {
             var map = world.LocalMap(site);
             long seed = SeedFromArguments() ?? Game.NewSeed();
-            colony = Founding.Found(seed, new Moment(Calendar.TickOf(1, 1, 1, 8, 0)), content, map).Colony;
+            // It begins in the season the player chose (step 33, library Review 50 S1), spring by default.
+            colony = Founding.Found(seed, Founding.Start(season), content, map).Colony;
         }
         catch (Exception e) when (e is WorldFileException or ArgumentException or IOException)
         {
