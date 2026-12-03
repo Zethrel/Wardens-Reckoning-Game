@@ -757,7 +757,8 @@ public partial class ColonyView : Node2D
     }
 
     // A tree: its picture (`pictures`, step 27a), its foot on the middle of the tile's bottom edge, or else a dark
-    // green triangle; a rock: a grey round stone with an outline; anything else: a cross. The ground's colour under
+    // green triangle; a rock: its picture (art batch 1), or else a grey round stone with an outline; anything else: a
+    // cross. The ground's colour under
     // trees and rocks is painted before (in _Draw), over their dark pixel in the ground picture.
     void DrawThing(string thing, Vector2 at, bool pictures)
     {
@@ -779,6 +780,11 @@ public partial class ColonyView : Node2D
                 DrawColoredPolygon(new[] { at + new Vector2(0.5f, 0.08f), at + new Vector2(0.9f, 0.85f), at + new Vector2(0.1f, 0.85f) }, TreeColour);
                 DrawPolyline(new[] { at + new Vector2(0.5f, 0.08f), at + new Vector2(0.9f, 0.85f), at + new Vector2(0.1f, 0.85f), at + new Vector2(0.5f, 0.08f) }, Ink, 0.05f);
                 break;
+            case "rock" when pictures && piles.OfBatch1(RockOn((int)at.X, (int)at.Y), GetViewport().GetCanvasTransform().Scale.X >= 48)
+                              is var (stone, size):
+                // A rock (art batch 1): one of four, by its tile, standing on the middle of the tile's bottom edge.
+                DrawTextureRect(stone, new Rect2(new Vector2(at.X + 0.5f - size.X / 2, at.Y + 1 - size.Y), size), false);
+                break;
             case "rock":
                 DrawCircle(at + new Vector2(0.5f, 0.55f), 0.36f, RockColour);
                 DrawArc(at + new Vector2(0.5f, 0.55f), 0.36f, 0, Mathf.Tau, 16, Ink, 0.05f);
@@ -788,6 +794,17 @@ public partial class ColonyView : Node2D
                 DrawLine(at + new Vector2(0.8f, 0.2f), at + new Vector2(0.2f, 0.8f), Ink, 0.08f);
                 break;
         }
+    }
+
+    // Which of the four rock pictures stands on tile (x, y): always the same for a tile, mixed across the map (a
+    // hash of the tile, not dice: drawing never changes the world).
+    static string RockOn(int x, int y)
+    {
+        uint h = (uint)x * 73856093u ^ (uint)y * 19349663u;
+        h ^= h >> 13;
+        h *= 0x5bd1e995u;
+        h ^= h >> 15;
+        return "rock_0" + (1 + h % 4);
     }
 
     // A finished piece: a wall filled, a door with a gap, a floor and a road flat; the well and others as a box with a letter.
@@ -838,43 +855,27 @@ public partial class ColonyView : Node2D
         }
     }
 
-    // A barrel or a crate as its picture (step 30c), by how full it is (Work.ContainerTier): empty, then three
-    // pictures, fuller and fuller, standing on the middle of its tile's bottom edge. A barrel of water is the empty
-    // barrel with water inside; a crate's food is drawn as sacks inside the empty crate (the crate pictures hold
-    // logs: stand-ins until there are pictures of crates of food). False if there is no picture.
+    // A barrel or a crate as its picture (step 30c), by how full it is (Work.ContainerTier), standing on the middle
+    // of its tile's bottom edge: empty, then three pictures, fuller and fuller. A crate of food and a barrel of water
+    // are art batch 1's (approved 3 Dec 2026); a barrel of food is the resource set's barrel of grain. False if there
+    // is no picture.
     bool DrawContainer(string piece, Vector2 at)
     {
         var c = colony();
-        var work = c.Work!;
         var store = c.Stocks.Inventories.FirstOrDefault(i => i.Holder == Holder.Store && i.Capacity != null && i.Pile == null
                                                              && Ground.TileOf(i.X, i.Y) == ((int)at.X, (int)at.Y));
-        int tier = store == null ? 0 : work.ContainerTier(store);
+        int tier = store == null ? 0 : c.Work!.ContainerTier(store);
         bool water = store != null && store.Goods.Keys.Any(g => c.Content!.Goods[g].Liquid);
-        bool crate = piece == "crate";
-        float pixels = GetViewport().GetCanvasTransform().Scale.X;
-        if (piles.OfContainer(piece, water || crate ? 1 : 1 + tier, pixels >= 48) is not var (picture, size))
+        bool fine = GetViewport().GetCanvasTransform().Scale.X >= 48;
+        string? named = tier == 0 ? null
+            : piece == "crate" ? "crate_food_" + PileArt.Tiers[tier]
+            : water ? "barrel_water_" + PileArt.Tiers[tier] : null;
+        var shown = named != null ? piles.OfBatch1(named, fine) : piles.OfContainer(piece, 1 + tier, fine);
+        if (shown is not var (picture, size))
             return false;
-        var corner = new Vector2(at.X + 0.5f - size.X / 2, at.Y + 1 - size.Y);
-        DrawTextureRect(picture, new Rect2(corner, size), false);
-        // Where things inside are drawn, measured on the fine pictures (64 pixels a tile).
-        Vector2 Px(float x, float y) => corner + new Vector2(x, y) / 64f * (size.X / 1f);
-        if (water && tier > 0)
-            DrawEllipse(Px(32, 21), 20 / 64f, 9 / 64f, new Color(0.35f, 0.6f, 0.9f, 0.9f));
-        if (crate && tier > 0)
-            foreach (float x in new[] { 22f, 42f, 32f }.Take(tier))
-            {
-                DrawEllipse(Px(x, x == 32 ? 26 : 29), 9 / 64f, 7 / 64f, new Color(0.84f, 0.74f, 0.54f));
-                DrawEllipseOutline(Px(x, x == 32 ? 26 : 29), 9 / 64f, 7 / 64f, Ink, 0.02f);
-            }
+        DrawTextureRect(picture, new Rect2(new Vector2(at.X + 0.5f - size.X / 2, at.Y + 1 - size.Y), size), false);
         return true;
     }
-
-    // A filled ellipse, and its outline (Godot draws circles only).
-    void DrawEllipse(Vector2 middle, float rx, float ry, Color colour) =>
-        DrawColoredPolygon(Enumerable.Range(0, 20).Select(k => middle + new Vector2(rx * MathF.Cos(k * MathF.Tau / 20), ry * MathF.Sin(k * MathF.Tau / 20))).ToArray(), colour);
-
-    void DrawEllipseOutline(Vector2 middle, float rx, float ry, Color colour, float width) =>
-        DrawPolyline(Enumerable.Range(0, 21).Select(k => middle + new Vector2(rx * MathF.Cos(k * MathF.Tau / 20), ry * MathF.Sin(k * MathF.Tau / 20))).ToArray(), colour, width);
 
     /// <summary>The letter a store is marked with: its name's last word's first letter ("The founders' carts": C,
     /// "House store": S).</summary>

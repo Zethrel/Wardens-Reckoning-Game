@@ -46,6 +46,32 @@ public sealed class PileArt
         ["crate"] = "crate",
     };
 
+    /// <summary>Art batch 1 (approved 3 Dec 2026, `res://assets/batch-1/`): four rocks, a crate of food and a barrel
+    /// of water at three levels each, by name, in both sizes.</summary>
+    public static readonly string[] Batch1 =
+    {
+        "rock_01", "rock_02", "rock_03", "rock_04",
+        "crate_food_medium", "crate_food_large", "crate_food_full",
+        "barrel_water_medium", "barrel_water_large", "barrel_water_full",
+    };
+
+    // Batch 1's pictures, by name and size.
+    readonly Dictionary<(string Name, bool Fine), Texture2D> batch1 = new();
+
+    /// <summary>
+    /// A picture of art batch 1 by name, fine or compact (the other size if one is missing), with its size in tiles;
+    /// or null if there is none. Each stands on the middle of its canvas's bottom edge: a rock is one tile wide, up
+    /// to 1.25 tall; the crate of food is the empty crate's size with room above it for a heap.
+    /// </summary>
+    public (Texture2D Picture, Vector2 Size)? OfBatch1(string name, bool fine)
+    {
+        if (!batch1.TryGetValue((name, fine), out var picture) && !batch1.TryGetValue((name, !fine), out picture))
+            return null;
+        bool isFine = batch1.ContainsKey((name, fine)) ? fine : !fine;
+        float perTile = isFine ? 64f : 32f;
+        return (picture, new Vector2(picture.GetWidth() / perTile, picture.GetHeight() / perTile));
+    }
+
     // The cart's pictures, by state and size.
     readonly Dictionary<(string State, bool Fine), Texture2D> carts = new();
 
@@ -54,6 +80,15 @@ public sealed class PileArt
 
     public PileArt()
     {
+        foreach (string name in Batch1)
+            foreach (bool fine in new[] { false, true })
+            {
+                string file = "res://assets/batch-1/" + (fine ? "fine/" : "compact/") + name + ".png";
+                if (ResourceLoader.Exists(file) && GD.Load<Texture2D>(file) is Texture2D picture)
+                    batch1[(name, fine)] = picture;
+                else
+                    Missing.Add(file);
+            }
         foreach (string state in CartStates)
             foreach (bool fine in new[] { false, true })
             {
