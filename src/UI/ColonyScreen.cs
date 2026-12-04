@@ -161,7 +161,7 @@ public partial class ColonyScreen : Node
         row.AddThemeConstantOverride("v_separation", 4);
         bar.AddChild(row);
         pause = Bar(row, "Pause", "Pause or play (Space)", TogglePause);
-        // The speeds (library Review 41): at 1x a day lasts an hour.
+        // The speeds (library Review 41; 10x and 20x Review 53): at 1x a day lasts an hour, at 20x three minutes.
         for (int i = 0; i < Pacer.Speeds.Length; i++)
         {
             var speed = Pacer.Speeds[i];
@@ -253,6 +253,7 @@ public partial class ColonyScreen : Node
             refresh = 0.25;
             ShowInspection();
             ShowAlerts();
+            ShowReached();
             ShowTooltip();
         }
     }
@@ -289,6 +290,19 @@ public partial class ColonyScreen : Node
         for (int i = 0; i < speeds.Length; i++)
             speeds[i].ButtonPressed = !paused && session.Speed == Pacer.Speeds[i];
         pause.TooltipText = paused ? "Paused: play at " + (int)lastSpeed + "x (Space)" : "Playing at " + (int)session.Speed + "x: pause (Space)";
+    }
+
+    // When the computer can't keep up (Review 53), the chosen speed's button says the speed reached: "20x (14x)".
+    void ShowReached()
+    {
+        for (int i = 0; i < speeds.Length; i++)
+        {
+            var speed = Pacer.Speeds[i];
+            bool behind = session.Speed == speed && session.Pacer.Behind;
+            speeds[i].Text = (int)speed + "x" + (behind ? " (" + Math.Round(session.Pacer.Reached) + "x)" : "");
+            speeds[i].TooltipText = SpeedText(speed) + " (key " + (i + 1) + ")"
+                + (behind ? "\nThis computer keeps up about " + Math.Round(session.Pacer.Reached) + "x here." : "");
+        }
     }
 
     // ---- Inspecting ------------------------------------------------------------------------------------------------
@@ -611,7 +625,7 @@ public partial class ColonyScreen : Node
             case Key.Space:
                 TogglePause();
                 break;
-            case >= Key.Key1 and <= Key.Key4:
+            case >= Key.Key1 and <= Key.Key6:
                 SetSpeed(Pacer.Speeds[(int)(key.Keycode - Key.Key1)]);
                 break;
             case Key.Tab:

@@ -111,7 +111,7 @@ public class ColonyTests
 
     [Fact]
     public void The_speeds_are_the_libraries_in_order() =>
-        Assert.Equal(new[] { 1, 2, 3, 5 }, Pacer.Speeds.Select(s => (int)s));
+        Assert.Equal(new[] { 1, 2, 3, 5, 10, 20 }, Pacer.Speeds.Select(s => (int)s));
 
     [Theory]
     [InlineData(Speed.Paused, 0)]
@@ -119,6 +119,8 @@ public class ColonyTests
     [InlineData(Speed.X2, 48)]
     [InlineData(Speed.X3, 72)]
     [InlineData(Speed.X5, 120)]
+    [InlineData(Speed.X10, 240)]
+    [InlineData(Speed.X20, 480)]
     public void Each_speed_runs_its_ticks_a_second(Speed speed, int perSecond)
     {
         var pacer = new Pacer { Speed = speed };
@@ -138,13 +140,47 @@ public class ColonyTests
     }
 
     [Fact]
-    public void A_stalled_frame_runs_at_most_a_second_at_5x_and_drops_the_rest()
+    public void A_stalled_frame_runs_at_most_a_second_at_20x_and_drops_the_rest()
     {
-        // Review 41: catch-up is bounded; the game slows down instead.
-        var pacer = new Pacer { Speed = Speed.X5 };
-        Assert.Equal(120, Pacer.MostTicksAFrame);
-        Assert.Equal(Pacer.MostTicksAFrame, pacer.TicksFor(60.0));   // 7,200 owed
-        Assert.Equal(120, pacer.TicksFor(1.0));                       // the rest was not saved up
+        // Review 41: catch-up is bounded; the game slows down instead. Review 53: the bound is a real second of 20x.
+        Assert.Equal(480, Pacer.MostTicksAFrame);
+        var pacer = new Pacer { Speed = Speed.X20 };
+        Assert.Equal(480, pacer.TicksFor(60.0));                      // 28,800 owed
+        Assert.Equal(480, pacer.TicksFor(1.0));                       // the rest was not saved up
+        var slower = new Pacer { Speed = Speed.X5 };
+        Assert.Equal(480, slower.TicksFor(60.0));                     // at 5x a stall of four seconds or more is cut too
+        Assert.Equal(120, slower.TicksFor(1.0));
+    }
+
+    [Fact]
+    public void The_speed_reached_is_measured_each_real_second()
+    {
+        // Review 53: the speed bar shows the speed reached when the computer can't keep up.
+        var pacer = new Pacer { Speed = Speed.X20 };
+        Assert.Equal(0, pacer.Reached);                               // nothing measured yet
+        for (int i = 0; i < 60; i++)
+            pacer.TicksFor(1.0 / 60);                                 // a real second at 60 frames: keeps up
+        Assert.Equal(20, pacer.Reached, 6);
+        Assert.False(pacer.Behind);
+        pacer.TicksFor(1.5);                                          // one frame of 1.5 s: 720 asked, 480 run
+        Assert.Equal(480 / (1.5 * 24), pacer.Reached, 6);             // about 13x
+        Assert.True(pacer.Behind);
+    }
+
+    [Fact]
+    public void Pausing_or_changing_speed_starts_the_measure_again()
+    {
+        var pacer = new Pacer { Speed = Speed.X20 };
+        pacer.TicksFor(2.0);
+        Assert.True(pacer.Behind);
+        pacer.Speed = Speed.X10;
+        Assert.Equal(0, pacer.Reached);
+        Assert.False(pacer.Behind);
+        pacer.TicksFor(1.0);
+        pacer.Speed = Speed.Paused;
+        pacer.TicksFor(1.0);
+        Assert.Equal(0, pacer.Reached);
+        Assert.False(pacer.Behind);
     }
 
     [Fact]

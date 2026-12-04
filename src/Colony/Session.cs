@@ -25,7 +25,7 @@ public sealed class Session
     public string Autosaves { get; }
     public Pacer Pacer { get; } = new();
 
-    /// <summary>The speed the player chose (paused, ×1, ×2, ×3 or ×5: library Review 41).</summary>
+    /// <summary>The speed the player chose (paused, ×1, ×2, ×3, ×5, ×10 or ×20: library Reviews 41 and 53).</summary>
     public Speed Speed
     {
         get => Pacer.Speed;

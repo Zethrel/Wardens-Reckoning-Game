@@ -110,6 +110,11 @@ public partial class Main : Node
         int bench = Array.IndexOf(arguments, "--bench");
         if (bench >= 0 && screen is ColonyScreen measuring)
             measuring.Bench(bench + 1 < arguments.Length && !arguments[bench + 1].StartsWith("--") ? arguments[bench + 1] : "bench-colony.md");
+        // `-- --speed-bench [file]` measures how fast the colony really runs at 5x, 10x and 20x and quits (step 39,
+        // library Review 53; ColonyScreen.SpeedBench.cs; with --found or --colony).
+        int speedBench = Array.IndexOf(arguments, "--speed-bench");
+        if (speedBench >= 0 && screen is ColonyScreen racing)
+            racing.SpeedBench(speedBench + 1 < arguments.Length && !arguments[speedBench + 1].StartsWith("--") ? arguments[speedBench + 1] : "bench-speed.md");
         // `-- --screenshot <file.png>` saves what is on screen after a few frames and quits (for testing).
         int shot = Array.IndexOf(arguments, "--screenshot");
         if (shot >= 0 && shot + 1 < arguments.Length)
