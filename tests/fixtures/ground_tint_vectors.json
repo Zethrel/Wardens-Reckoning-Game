@@ -1,0 +1,3026 @@
+[
+  {
+    "surface": "grass",
+    "season": "spring",
+    "input_rgb": [
+      92,
+      120,
+      58
+    ],
+    "expected_rgb": [
+      98,
+      135,
+      56
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "spring",
+    "input_rgb": [
+      95,
+      123,
+      61
+    ],
+    "expected_rgb": [
+      101,
+      138,
+      59
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "spring",
+    "input_rgb": [
+      98,
+      126,
+      64
+    ],
+    "expected_rgb": [
+      104,
+      142,
+      62
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "spring",
+    "input_rgb": [
+      101,
+      129,
+      67
+    ],
+    "expected_rgb": [
+      108,
+      145,
+      65
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "spring",
+    "input_rgb": [
+      104,
+      132,
+      70
+    ],
+    "expected_rgb": [
+      111,
+      148,
+      68
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "spring",
+    "input_rgb": [
+      107,
+      135,
+      73
+    ],
+    "expected_rgb": [
+      114,
+      152,
+      71
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "spring",
+    "input_rgb": [
+      110,
+      138,
+      76
+    ],
+    "expected_rgb": [
+      117,
+      155,
+      74
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "spring",
+    "input_rgb": [
+      113,
+      141,
+      79
+    ],
+    "expected_rgb": [
+      121,
+      158,
+      77
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "spring",
+    "input_rgb": [
+      116,
+      144,
+      82
+    ],
+    "expected_rgb": [
+      124,
+      162,
+      80
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "summer",
+    "input_rgb": [
+      92,
+      120,
+      58
+    ],
+    "expected_rgb": [
+      92,
+      120,
+      58
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "summer",
+    "input_rgb": [
+      95,
+      123,
+      61
+    ],
+    "expected_rgb": [
+      95,
+      123,
+      61
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "summer",
+    "input_rgb": [
+      98,
+      126,
+      64
+    ],
+    "expected_rgb": [
+      98,
+      126,
+      64
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "summer",
+    "input_rgb": [
+      101,
+      129,
+      67
+    ],
+    "expected_rgb": [
+      101,
+      129,
+      67
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "summer",
+    "input_rgb": [
+      104,
+      132,
+      70
+    ],
+    "expected_rgb": [
+      104,
+      132,
+      70
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "summer",
+    "input_rgb": [
+      107,
+      135,
+      73
+    ],
+    "expected_rgb": [
+      107,
+      135,
+      73
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "summer",
+    "input_rgb": [
+      110,
+      138,
+      76
+    ],
+    "expected_rgb": [
+      110,
+      138,
+      76
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "summer",
+    "input_rgb": [
+      113,
+      141,
+      79
+    ],
+    "expected_rgb": [
+      113,
+      141,
+      79
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "summer",
+    "input_rgb": [
+      116,
+      144,
+      82
+    ],
+    "expected_rgb": [
+      116,
+      144,
+      82
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "autumn",
+    "input_rgb": [
+      92,
+      120,
+      58
+    ],
+    "expected_rgb": [
+      143,
+      138,
+      55
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "autumn",
+    "input_rgb": [
+      95,
+      123,
+      61
+    ],
+    "expected_rgb": [
+      148,
+      142,
+      57
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "autumn",
+    "input_rgb": [
+      98,
+      126,
+      64
+    ],
+    "expected_rgb": [
+      152,
+      145,
+      60
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "autumn",
+    "input_rgb": [
+      101,
+      129,
+      67
+    ],
+    "expected_rgb": [
+      157,
+      149,
+      63
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "autumn",
+    "input_rgb": [
+      104,
+      132,
+      70
+    ],
+    "expected_rgb": [
+      162,
+      152,
+      65
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "autumn",
+    "input_rgb": [
+      107,
+      135,
+      73
+    ],
+    "expected_rgb": [
+      166,
+      156,
+      68
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "autumn",
+    "input_rgb": [
+      110,
+      138,
+      76
+    ],
+    "expected_rgb": [
+      171,
+      159,
+      71
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "autumn",
+    "input_rgb": [
+      113,
+      141,
+      79
+    ],
+    "expected_rgb": [
+      175,
+      163,
+      74
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "autumn",
+    "input_rgb": [
+      116,
+      144,
+      82
+    ],
+    "expected_rgb": [
+      180,
+      166,
+      76
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "winter",
+    "input_rgb": [
+      92,
+      120,
+      58
+    ],
+    "expected_rgb": [
+      94,
+      102,
+      78
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "winter",
+    "input_rgb": [
+      95,
+      123,
+      61
+    ],
+    "expected_rgb": [
+      97,
+      105,
+      81
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "winter",
+    "input_rgb": [
+      98,
+      126,
+      64
+    ],
+    "expected_rgb": [
+      99,
+      108,
+      84
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "winter",
+    "input_rgb": [
+      101,
+      129,
+      67
+    ],
+    "expected_rgb": [
+      102,
+      111,
+      86
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "winter",
+    "input_rgb": [
+      104,
+      132,
+      70
+    ],
+    "expected_rgb": [
+      105,
+      113,
+      89
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "winter",
+    "input_rgb": [
+      107,
+      135,
+      73
+    ],
+    "expected_rgb": [
+      108,
+      116,
+      92
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "winter",
+    "input_rgb": [
+      110,
+      138,
+      76
+    ],
+    "expected_rgb": [
+      110,
+      119,
+      94
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "winter",
+    "input_rgb": [
+      113,
+      141,
+      79
+    ],
+    "expected_rgb": [
+      113,
+      121,
+      97
+    ]
+  },
+  {
+    "surface": "grass",
+    "season": "winter",
+    "input_rgb": [
+      116,
+      144,
+      82
+    ],
+    "expected_rgb": [
+      116,
+      124,
+      100
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "spring",
+    "input_rgb": [
+      114,
+      107,
+      90
+    ],
+    "expected_rgb": [
+      115,
+      111,
+      87
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "spring",
+    "input_rgb": [
+      117,
+      110,
+      93
+    ],
+    "expected_rgb": [
+      118,
+      114,
+      90
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "spring",
+    "input_rgb": [
+      120,
+      113,
+      96
+    ],
+    "expected_rgb": [
+      121,
+      118,
+      93
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "spring",
+    "input_rgb": [
+      123,
+      116,
+      99
+    ],
+    "expected_rgb": [
+      124,
+      121,
+      96
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "spring",
+    "input_rgb": [
+      126,
+      119,
+      102
+    ],
+    "expected_rgb": [
+      127,
+      124,
+      99
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "spring",
+    "input_rgb": [
+      129,
+      122,
+      105
+    ],
+    "expected_rgb": [
+      130,
+      127,
+      102
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "spring",
+    "input_rgb": [
+      132,
+      125,
+      108
+    ],
+    "expected_rgb": [
+      133,
+      130,
+      105
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "spring",
+    "input_rgb": [
+      135,
+      128,
+      111
+    ],
+    "expected_rgb": [
+      136,
+      133,
+      108
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "spring",
+    "input_rgb": [
+      138,
+      131,
+      114
+    ],
+    "expected_rgb": [
+      139,
+      136,
+      111
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "summer",
+    "input_rgb": [
+      114,
+      107,
+      90
+    ],
+    "expected_rgb": [
+      114,
+      107,
+      90
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "summer",
+    "input_rgb": [
+      117,
+      110,
+      93
+    ],
+    "expected_rgb": [
+      117,
+      110,
+      93
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "summer",
+    "input_rgb": [
+      120,
+      113,
+      96
+    ],
+    "expected_rgb": [
+      120,
+      113,
+      96
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "summer",
+    "input_rgb": [
+      123,
+      116,
+      99
+    ],
+    "expected_rgb": [
+      123,
+      116,
+      99
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "summer",
+    "input_rgb": [
+      126,
+      119,
+      102
+    ],
+    "expected_rgb": [
+      126,
+      119,
+      102
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "summer",
+    "input_rgb": [
+      129,
+      122,
+      105
+    ],
+    "expected_rgb": [
+      129,
+      122,
+      105
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "summer",
+    "input_rgb": [
+      132,
+      125,
+      108
+    ],
+    "expected_rgb": [
+      132,
+      125,
+      108
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "summer",
+    "input_rgb": [
+      135,
+      128,
+      111
+    ],
+    "expected_rgb": [
+      135,
+      128,
+      111
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "summer",
+    "input_rgb": [
+      138,
+      131,
+      114
+    ],
+    "expected_rgb": [
+      138,
+      131,
+      114
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "autumn",
+    "input_rgb": [
+      114,
+      107,
+      90
+    ],
+    "expected_rgb": [
+      110,
+      106,
+      96
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "autumn",
+    "input_rgb": [
+      117,
+      110,
+      93
+    ],
+    "expected_rgb": [
+      113,
+      109,
+      99
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "autumn",
+    "input_rgb": [
+      120,
+      113,
+      96
+    ],
+    "expected_rgb": [
+      116,
+      112,
+      102
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "autumn",
+    "input_rgb": [
+      123,
+      116,
+      99
+    ],
+    "expected_rgb": [
+      119,
+      115,
+      105
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "autumn",
+    "input_rgb": [
+      126,
+      119,
+      102
+    ],
+    "expected_rgb": [
+      122,
+      118,
+      108
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "autumn",
+    "input_rgb": [
+      129,
+      122,
+      105
+    ],
+    "expected_rgb": [
+      124,
+      121,
+      111
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "autumn",
+    "input_rgb": [
+      132,
+      125,
+      108
+    ],
+    "expected_rgb": [
+      127,
+      124,
+      114
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "autumn",
+    "input_rgb": [
+      135,
+      128,
+      111
+    ],
+    "expected_rgb": [
+      130,
+      127,
+      117
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "autumn",
+    "input_rgb": [
+      138,
+      131,
+      114
+    ],
+    "expected_rgb": [
+      133,
+      130,
+      120
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "winter",
+    "input_rgb": [
+      114,
+      107,
+      90
+    ],
+    "expected_rgb": [
+      102,
+      100,
+      94
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "winter",
+    "input_rgb": [
+      117,
+      110,
+      93
+    ],
+    "expected_rgb": [
+      105,
+      103,
+      97
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "winter",
+    "input_rgb": [
+      120,
+      113,
+      96
+    ],
+    "expected_rgb": [
+      108,
+      106,
+      100
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "winter",
+    "input_rgb": [
+      123,
+      116,
+      99
+    ],
+    "expected_rgb": [
+      110,
+      109,
+      103
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "winter",
+    "input_rgb": [
+      126,
+      119,
+      102
+    ],
+    "expected_rgb": [
+      113,
+      112,
+      105
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "winter",
+    "input_rgb": [
+      129,
+      122,
+      105
+    ],
+    "expected_rgb": [
+      116,
+      115,
+      108
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "winter",
+    "input_rgb": [
+      132,
+      125,
+      108
+    ],
+    "expected_rgb": [
+      119,
+      117,
+      111
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "winter",
+    "input_rgb": [
+      135,
+      128,
+      111
+    ],
+    "expected_rgb": [
+      121,
+      120,
+      114
+    ]
+  },
+  {
+    "surface": "rough",
+    "season": "winter",
+    "input_rgb": [
+      138,
+      131,
+      114
+    ],
+    "expected_rgb": [
+      124,
+      123,
+      117
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "spring",
+    "input_rgb": [
+      172,
+      151,
+      105
+    ],
+    "expected_rgb": [
+      174,
+      153,
+      104
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "spring",
+    "input_rgb": [
+      175,
+      154,
+      108
+    ],
+    "expected_rgb": [
+      177,
+      156,
+      107
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "spring",
+    "input_rgb": [
+      178,
+      157,
+      111
+    ],
+    "expected_rgb": [
+      180,
+      159,
+      110
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "spring",
+    "input_rgb": [
+      181,
+      160,
+      114
+    ],
+    "expected_rgb": [
+      183,
+      162,
+      113
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "spring",
+    "input_rgb": [
+      184,
+      163,
+      117
+    ],
+    "expected_rgb": [
+      186,
+      165,
+      116
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "spring",
+    "input_rgb": [
+      187,
+      166,
+      120
+    ],
+    "expected_rgb": [
+      189,
+      168,
+      119
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "spring",
+    "input_rgb": [
+      190,
+      169,
+      123
+    ],
+    "expected_rgb": [
+      192,
+      171,
+      122
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "spring",
+    "input_rgb": [
+      193,
+      172,
+      126
+    ],
+    "expected_rgb": [
+      195,
+      174,
+      125
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "spring",
+    "input_rgb": [
+      196,
+      175,
+      129
+    ],
+    "expected_rgb": [
+      198,
+      177,
+      128
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "summer",
+    "input_rgb": [
+      172,
+      151,
+      105
+    ],
+    "expected_rgb": [
+      172,
+      151,
+      105
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "summer",
+    "input_rgb": [
+      175,
+      154,
+      108
+    ],
+    "expected_rgb": [
+      175,
+      154,
+      108
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "summer",
+    "input_rgb": [
+      178,
+      157,
+      111
+    ],
+    "expected_rgb": [
+      178,
+      157,
+      111
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "summer",
+    "input_rgb": [
+      181,
+      160,
+      114
+    ],
+    "expected_rgb": [
+      181,
+      160,
+      114
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "summer",
+    "input_rgb": [
+      184,
+      163,
+      117
+    ],
+    "expected_rgb": [
+      184,
+      163,
+      117
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "summer",
+    "input_rgb": [
+      187,
+      166,
+      120
+    ],
+    "expected_rgb": [
+      187,
+      166,
+      120
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "summer",
+    "input_rgb": [
+      190,
+      169,
+      123
+    ],
+    "expected_rgb": [
+      190,
+      169,
+      123
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "summer",
+    "input_rgb": [
+      193,
+      172,
+      126
+    ],
+    "expected_rgb": [
+      193,
+      172,
+      126
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "summer",
+    "input_rgb": [
+      196,
+      175,
+      129
+    ],
+    "expected_rgb": [
+      196,
+      175,
+      129
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "autumn",
+    "input_rgb": [
+      172,
+      151,
+      105
+    ],
+    "expected_rgb": [
+      174,
+      149,
+      100
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "autumn",
+    "input_rgb": [
+      175,
+      154,
+      108
+    ],
+    "expected_rgb": [
+      177,
+      152,
+      103
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "autumn",
+    "input_rgb": [
+      178,
+      157,
+      111
+    ],
+    "expected_rgb": [
+      180,
+      155,
+      105
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "autumn",
+    "input_rgb": [
+      181,
+      160,
+      114
+    ],
+    "expected_rgb": [
+      183,
+      158,
+      108
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "autumn",
+    "input_rgb": [
+      184,
+      163,
+      117
+    ],
+    "expected_rgb": [
+      186,
+      161,
+      111
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "autumn",
+    "input_rgb": [
+      187,
+      166,
+      120
+    ],
+    "expected_rgb": [
+      189,
+      164,
+      114
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "autumn",
+    "input_rgb": [
+      190,
+      169,
+      123
+    ],
+    "expected_rgb": [
+      192,
+      167,
+      117
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "autumn",
+    "input_rgb": [
+      193,
+      172,
+      126
+    ],
+    "expected_rgb": [
+      195,
+      170,
+      120
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "autumn",
+    "input_rgb": [
+      196,
+      175,
+      129
+    ],
+    "expected_rgb": [
+      198,
+      173,
+      122
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "winter",
+    "input_rgb": [
+      172,
+      151,
+      105
+    ],
+    "expected_rgb": [
+      163,
+      147,
+      108
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "winter",
+    "input_rgb": [
+      175,
+      154,
+      108
+    ],
+    "expected_rgb": [
+      166,
+      150,
+      111
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "winter",
+    "input_rgb": [
+      178,
+      157,
+      111
+    ],
+    "expected_rgb": [
+      169,
+      152,
+      114
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "winter",
+    "input_rgb": [
+      181,
+      160,
+      114
+    ],
+    "expected_rgb": [
+      172,
+      155,
+      117
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "winter",
+    "input_rgb": [
+      184,
+      163,
+      117
+    ],
+    "expected_rgb": [
+      175,
+      158,
+      120
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "winter",
+    "input_rgb": [
+      187,
+      166,
+      120
+    ],
+    "expected_rgb": [
+      177,
+      161,
+      123
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "winter",
+    "input_rgb": [
+      190,
+      169,
+      123
+    ],
+    "expected_rgb": [
+      180,
+      164,
+      126
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "winter",
+    "input_rgb": [
+      193,
+      172,
+      126
+    ],
+    "expected_rgb": [
+      183,
+      167,
+      129
+    ]
+  },
+  {
+    "surface": "sand",
+    "season": "winter",
+    "input_rgb": [
+      196,
+      175,
+      129
+    ],
+    "expected_rgb": [
+      186,
+      170,
+      132
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "spring",
+    "input_rgb": [
+      86,
+      69,
+      53
+    ],
+    "expected_rgb": [
+      81,
+      67,
+      50
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "spring",
+    "input_rgb": [
+      89,
+      72,
+      56
+    ],
+    "expected_rgb": [
+      84,
+      70,
+      53
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "spring",
+    "input_rgb": [
+      92,
+      75,
+      59
+    ],
+    "expected_rgb": [
+      87,
+      73,
+      56
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "spring",
+    "input_rgb": [
+      95,
+      78,
+      62
+    ],
+    "expected_rgb": [
+      89,
+      76,
+      58
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "spring",
+    "input_rgb": [
+      98,
+      81,
+      65
+    ],
+    "expected_rgb": [
+      92,
+      79,
+      61
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "spring",
+    "input_rgb": [
+      101,
+      84,
+      68
+    ],
+    "expected_rgb": [
+      95,
+      81,
+      64
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "spring",
+    "input_rgb": [
+      104,
+      87,
+      71
+    ],
+    "expected_rgb": [
+      98,
+      84,
+      67
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "spring",
+    "input_rgb": [
+      107,
+      90,
+      74
+    ],
+    "expected_rgb": [
+      101,
+      87,
+      70
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "spring",
+    "input_rgb": [
+      110,
+      93,
+      77
+    ],
+    "expected_rgb": [
+      103,
+      90,
+      72
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "summer",
+    "input_rgb": [
+      86,
+      69,
+      53
+    ],
+    "expected_rgb": [
+      86,
+      69,
+      53
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "summer",
+    "input_rgb": [
+      89,
+      72,
+      56
+    ],
+    "expected_rgb": [
+      89,
+      72,
+      56
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "summer",
+    "input_rgb": [
+      92,
+      75,
+      59
+    ],
+    "expected_rgb": [
+      92,
+      75,
+      59
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "summer",
+    "input_rgb": [
+      95,
+      78,
+      62
+    ],
+    "expected_rgb": [
+      95,
+      78,
+      62
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "summer",
+    "input_rgb": [
+      98,
+      81,
+      65
+    ],
+    "expected_rgb": [
+      98,
+      81,
+      65
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "summer",
+    "input_rgb": [
+      101,
+      84,
+      68
+    ],
+    "expected_rgb": [
+      101,
+      84,
+      68
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "summer",
+    "input_rgb": [
+      104,
+      87,
+      71
+    ],
+    "expected_rgb": [
+      104,
+      87,
+      71
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "summer",
+    "input_rgb": [
+      107,
+      90,
+      74
+    ],
+    "expected_rgb": [
+      107,
+      90,
+      74
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "summer",
+    "input_rgb": [
+      110,
+      93,
+      77
+    ],
+    "expected_rgb": [
+      110,
+      93,
+      77
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "autumn",
+    "input_rgb": [
+      86,
+      69,
+      53
+    ],
+    "expected_rgb": [
+      86,
+      66,
+      49
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "autumn",
+    "input_rgb": [
+      89,
+      72,
+      56
+    ],
+    "expected_rgb": [
+      89,
+      69,
+      52
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "autumn",
+    "input_rgb": [
+      92,
+      75,
+      59
+    ],
+    "expected_rgb": [
+      92,
+      72,
+      54
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "autumn",
+    "input_rgb": [
+      95,
+      78,
+      62
+    ],
+    "expected_rgb": [
+      95,
+      75,
+      57
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "autumn",
+    "input_rgb": [
+      98,
+      81,
+      65
+    ],
+    "expected_rgb": [
+      98,
+      78,
+      60
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "autumn",
+    "input_rgb": [
+      101,
+      84,
+      68
+    ],
+    "expected_rgb": [
+      101,
+      81,
+      63
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "autumn",
+    "input_rgb": [
+      104,
+      87,
+      71
+    ],
+    "expected_rgb": [
+      104,
+      84,
+      65
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "autumn",
+    "input_rgb": [
+      107,
+      90,
+      74
+    ],
+    "expected_rgb": [
+      107,
+      86,
+      68
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "autumn",
+    "input_rgb": [
+      110,
+      93,
+      77
+    ],
+    "expected_rgb": [
+      110,
+      89,
+      71
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "winter",
+    "input_rgb": [
+      86,
+      69,
+      53
+    ],
+    "expected_rgb": [
+      78,
+      66,
+      55
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "winter",
+    "input_rgb": [
+      89,
+      72,
+      56
+    ],
+    "expected_rgb": [
+      81,
+      69,
+      58
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "winter",
+    "input_rgb": [
+      92,
+      75,
+      59
+    ],
+    "expected_rgb": [
+      84,
+      72,
+      60
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "winter",
+    "input_rgb": [
+      95,
+      78,
+      62
+    ],
+    "expected_rgb": [
+      87,
+      75,
+      63
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "winter",
+    "input_rgb": [
+      98,
+      81,
+      65
+    ],
+    "expected_rgb": [
+      90,
+      77,
+      66
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "winter",
+    "input_rgb": [
+      101,
+      84,
+      68
+    ],
+    "expected_rgb": [
+      92,
+      80,
+      69
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "winter",
+    "input_rgb": [
+      104,
+      87,
+      71
+    ],
+    "expected_rgb": [
+      95,
+      83,
+      72
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "winter",
+    "input_rgb": [
+      107,
+      90,
+      74
+    ],
+    "expected_rgb": [
+      98,
+      86,
+      75
+    ]
+  },
+  {
+    "surface": "mud",
+    "season": "winter",
+    "input_rgb": [
+      110,
+      93,
+      77
+    ],
+    "expected_rgb": [
+      101,
+      89,
+      78
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "spring",
+    "input_rgb": [
+      205,
+      214,
+      212
+    ],
+    "expected_rgb": [
+      205,
+      214,
+      212
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "spring",
+    "input_rgb": [
+      208,
+      217,
+      215
+    ],
+    "expected_rgb": [
+      208,
+      217,
+      215
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "spring",
+    "input_rgb": [
+      211,
+      220,
+      218
+    ],
+    "expected_rgb": [
+      211,
+      220,
+      218
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "spring",
+    "input_rgb": [
+      214,
+      223,
+      221
+    ],
+    "expected_rgb": [
+      214,
+      223,
+      221
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "spring",
+    "input_rgb": [
+      217,
+      226,
+      224
+    ],
+    "expected_rgb": [
+      217,
+      226,
+      224
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "spring",
+    "input_rgb": [
+      220,
+      229,
+      227
+    ],
+    "expected_rgb": [
+      220,
+      229,
+      227
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "spring",
+    "input_rgb": [
+      223,
+      232,
+      230
+    ],
+    "expected_rgb": [
+      223,
+      232,
+      230
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "spring",
+    "input_rgb": [
+      226,
+      235,
+      233
+    ],
+    "expected_rgb": [
+      226,
+      235,
+      233
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "spring",
+    "input_rgb": [
+      229,
+      238,
+      236
+    ],
+    "expected_rgb": [
+      229,
+      238,
+      236
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "summer",
+    "input_rgb": [
+      205,
+      214,
+      212
+    ],
+    "expected_rgb": [
+      205,
+      214,
+      212
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "summer",
+    "input_rgb": [
+      208,
+      217,
+      215
+    ],
+    "expected_rgb": [
+      208,
+      217,
+      215
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "summer",
+    "input_rgb": [
+      211,
+      220,
+      218
+    ],
+    "expected_rgb": [
+      211,
+      220,
+      218
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "summer",
+    "input_rgb": [
+      214,
+      223,
+      221
+    ],
+    "expected_rgb": [
+      214,
+      223,
+      221
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "summer",
+    "input_rgb": [
+      217,
+      226,
+      224
+    ],
+    "expected_rgb": [
+      217,
+      226,
+      224
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "summer",
+    "input_rgb": [
+      220,
+      229,
+      227
+    ],
+    "expected_rgb": [
+      220,
+      229,
+      227
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "summer",
+    "input_rgb": [
+      223,
+      232,
+      230
+    ],
+    "expected_rgb": [
+      223,
+      232,
+      230
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "summer",
+    "input_rgb": [
+      226,
+      235,
+      233
+    ],
+    "expected_rgb": [
+      226,
+      235,
+      233
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "summer",
+    "input_rgb": [
+      229,
+      238,
+      236
+    ],
+    "expected_rgb": [
+      229,
+      238,
+      236
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "autumn",
+    "input_rgb": [
+      205,
+      214,
+      212
+    ],
+    "expected_rgb": [
+      205,
+      214,
+      212
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "autumn",
+    "input_rgb": [
+      208,
+      217,
+      215
+    ],
+    "expected_rgb": [
+      208,
+      217,
+      215
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "autumn",
+    "input_rgb": [
+      211,
+      220,
+      218
+    ],
+    "expected_rgb": [
+      211,
+      220,
+      218
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "autumn",
+    "input_rgb": [
+      214,
+      223,
+      221
+    ],
+    "expected_rgb": [
+      214,
+      223,
+      221
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "autumn",
+    "input_rgb": [
+      217,
+      226,
+      224
+    ],
+    "expected_rgb": [
+      217,
+      226,
+      224
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "autumn",
+    "input_rgb": [
+      220,
+      229,
+      227
+    ],
+    "expected_rgb": [
+      220,
+      229,
+      227
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "autumn",
+    "input_rgb": [
+      223,
+      232,
+      230
+    ],
+    "expected_rgb": [
+      223,
+      232,
+      230
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "autumn",
+    "input_rgb": [
+      226,
+      235,
+      233
+    ],
+    "expected_rgb": [
+      226,
+      235,
+      233
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "autumn",
+    "input_rgb": [
+      229,
+      238,
+      236
+    ],
+    "expected_rgb": [
+      229,
+      238,
+      236
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "winter",
+    "input_rgb": [
+      205,
+      214,
+      212
+    ],
+    "expected_rgb": [
+      205,
+      214,
+      212
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "winter",
+    "input_rgb": [
+      208,
+      217,
+      215
+    ],
+    "expected_rgb": [
+      208,
+      217,
+      215
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "winter",
+    "input_rgb": [
+      211,
+      220,
+      218
+    ],
+    "expected_rgb": [
+      211,
+      220,
+      218
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "winter",
+    "input_rgb": [
+      214,
+      223,
+      221
+    ],
+    "expected_rgb": [
+      214,
+      223,
+      221
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "winter",
+    "input_rgb": [
+      217,
+      226,
+      224
+    ],
+    "expected_rgb": [
+      217,
+      226,
+      224
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "winter",
+    "input_rgb": [
+      220,
+      229,
+      227
+    ],
+    "expected_rgb": [
+      220,
+      229,
+      227
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "winter",
+    "input_rgb": [
+      223,
+      232,
+      230
+    ],
+    "expected_rgb": [
+      223,
+      232,
+      230
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "winter",
+    "input_rgb": [
+      226,
+      235,
+      233
+    ],
+    "expected_rgb": [
+      226,
+      235,
+      233
+    ]
+  },
+  {
+    "surface": "snow",
+    "season": "winter",
+    "input_rgb": [
+      229,
+      238,
+      236
+    ],
+    "expected_rgb": [
+      229,
+      238,
+      236
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "spring",
+    "input_rgb": [
+      125,
+      99,
+      66
+    ],
+    "expected_rgb": [
+      121,
+      98,
+      63
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "spring",
+    "input_rgb": [
+      128,
+      102,
+      69
+    ],
+    "expected_rgb": [
+      124,
+      101,
+      66
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "spring",
+    "input_rgb": [
+      131,
+      105,
+      72
+    ],
+    "expected_rgb": [
+      127,
+      104,
+      69
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "spring",
+    "input_rgb": [
+      134,
+      108,
+      75
+    ],
+    "expected_rgb": [
+      130,
+      107,
+      72
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "spring",
+    "input_rgb": [
+      137,
+      111,
+      78
+    ],
+    "expected_rgb": [
+      133,
+      110,
+      75
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "spring",
+    "input_rgb": [
+      140,
+      114,
+      81
+    ],
+    "expected_rgb": [
+      136,
+      113,
+      78
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "spring",
+    "input_rgb": [
+      143,
+      117,
+      84
+    ],
+    "expected_rgb": [
+      139,
+      116,
+      81
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "spring",
+    "input_rgb": [
+      146,
+      120,
+      87
+    ],
+    "expected_rgb": [
+      142,
+      119,
+      84
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "spring",
+    "input_rgb": [
+      149,
+      123,
+      90
+    ],
+    "expected_rgb": [
+      145,
+      122,
+      86
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "summer",
+    "input_rgb": [
+      125,
+      99,
+      66
+    ],
+    "expected_rgb": [
+      125,
+      99,
+      66
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "summer",
+    "input_rgb": [
+      128,
+      102,
+      69
+    ],
+    "expected_rgb": [
+      128,
+      102,
+      69
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "summer",
+    "input_rgb": [
+      131,
+      105,
+      72
+    ],
+    "expected_rgb": [
+      131,
+      105,
+      72
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "summer",
+    "input_rgb": [
+      134,
+      108,
+      75
+    ],
+    "expected_rgb": [
+      134,
+      108,
+      75
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "summer",
+    "input_rgb": [
+      137,
+      111,
+      78
+    ],
+    "expected_rgb": [
+      137,
+      111,
+      78
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "summer",
+    "input_rgb": [
+      140,
+      114,
+      81
+    ],
+    "expected_rgb": [
+      140,
+      114,
+      81
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "summer",
+    "input_rgb": [
+      143,
+      117,
+      84
+    ],
+    "expected_rgb": [
+      143,
+      117,
+      84
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "summer",
+    "input_rgb": [
+      146,
+      120,
+      87
+    ],
+    "expected_rgb": [
+      146,
+      120,
+      87
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "summer",
+    "input_rgb": [
+      149,
+      123,
+      90
+    ],
+    "expected_rgb": [
+      149,
+      123,
+      90
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "autumn",
+    "input_rgb": [
+      125,
+      99,
+      66
+    ],
+    "expected_rgb": [
+      126,
+      97,
+      62
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "autumn",
+    "input_rgb": [
+      128,
+      102,
+      69
+    ],
+    "expected_rgb": [
+      129,
+      100,
+      65
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "autumn",
+    "input_rgb": [
+      131,
+      105,
+      72
+    ],
+    "expected_rgb": [
+      132,
+      103,
+      68
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "autumn",
+    "input_rgb": [
+      134,
+      108,
+      75
+    ],
+    "expected_rgb": [
+      135,
+      106,
+      70
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "autumn",
+    "input_rgb": [
+      137,
+      111,
+      78
+    ],
+    "expected_rgb": [
+      138,
+      109,
+      73
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "autumn",
+    "input_rgb": [
+      140,
+      114,
+      81
+    ],
+    "expected_rgb": [
+      141,
+      112,
+      76
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "autumn",
+    "input_rgb": [
+      143,
+      117,
+      84
+    ],
+    "expected_rgb": [
+      144,
+      115,
+      79
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "autumn",
+    "input_rgb": [
+      146,
+      120,
+      87
+    ],
+    "expected_rgb": [
+      147,
+      118,
+      82
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "autumn",
+    "input_rgb": [
+      149,
+      123,
+      90
+    ],
+    "expected_rgb": [
+      150,
+      121,
+      85
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "winter",
+    "input_rgb": [
+      125,
+      99,
+      66
+    ],
+    "expected_rgb": [
+      116,
+      96,
+      70
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "winter",
+    "input_rgb": [
+      128,
+      102,
+      69
+    ],
+    "expected_rgb": [
+      119,
+      98,
+      73
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "winter",
+    "input_rgb": [
+      131,
+      105,
+      72
+    ],
+    "expected_rgb": [
+      121,
+      101,
+      76
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "winter",
+    "input_rgb": [
+      134,
+      108,
+      75
+    ],
+    "expected_rgb": [
+      124,
+      104,
+      78
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "winter",
+    "input_rgb": [
+      137,
+      111,
+      78
+    ],
+    "expected_rgb": [
+      127,
+      107,
+      81
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "winter",
+    "input_rgb": [
+      140,
+      114,
+      81
+    ],
+    "expected_rgb": [
+      130,
+      110,
+      84
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "winter",
+    "input_rgb": [
+      143,
+      117,
+      84
+    ],
+    "expected_rgb": [
+      133,
+      113,
+      87
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "winter",
+    "input_rgb": [
+      146,
+      120,
+      87
+    ],
+    "expected_rgb": [
+      136,
+      116,
+      90
+    ]
+  },
+  {
+    "surface": "road",
+    "season": "winter",
+    "input_rgb": [
+      149,
+      123,
+      90
+    ],
+    "expected_rgb": [
+      139,
+      119,
+      93
+    ]
+  }
+]

@@ -182,6 +182,13 @@ public class ContentTests
         // The ground's edge ranks (step 35): a whole number, 0 or more, or null.
         yield return Case("construction.json", r => Grass(r)["edge_rank"] = -1, "construction.json.surfaces[1].edge_rank");
         yield return Case("construction.json", r => Grass(r).Remove("edge_rank"), "construction.json.surfaces[1]: \"edge_rank\" is missing");
+        // The seasons on the land (step 37): surfaces that exist and are land, the four seasons, sound tints.
+        yield return Case("construction.json", r => r["ground_seasons"]!["change_days"] = 0, "construction.json.ground_seasons.change_days");
+        yield return Case("construction.json", r => r["ground_seasons"]!["tints"]!["gravel"] = new JsonObject(), "construction.json.ground_seasons.tints.gravel: not a surface");
+        yield return Case("construction.json", r => r["ground_seasons"]!["tints"]!["fresh_water"] = new JsonObject(), "construction.json.ground_seasons.tints.fresh_water: water does not change with the seasons");
+        yield return Case("construction.json", r => r["ground_seasons"]!["tints"]!["grass"]!["monsoon"] = r["ground_seasons"]!["tints"]!["grass"]!["summer"]!.DeepClone(), "construction.json.ground_seasons.tints.grass.monsoon: not a season");
+        yield return Case("construction.json", r => r["ground_seasons"]!["tints"]!["grass"]!["autumn"]!["multiply"] = new JsonArray(1, 1), "construction.json.ground_seasons.tints.grass.autumn.multiply: should be three numbers");
+        yield return Case("construction.json", r => r["ground_seasons"]!["tints"]!["grass"]!["autumn"]!["brightness"] = -1, "construction.json.ground_seasons.tints.grass.autumn.brightness");
         yield return Case("construction.json", r => r["test_ground"]!["surface"] = "gravel", "construction.json.test_ground.surface: no surface \"gravel\"");
         yield return Case("construction.json", r => r["test_ground"]!["surface"] = "fresh_water", "construction.json.test_ground.surface: \"fresh_water\" cannot be walked on");
         yield return Case("construction.json", r => r["test_ground"]!["patches"]![0]!["surface"] = "gravel", "construction.json.test_ground.patches[0].surface: no surface \"gravel\"");

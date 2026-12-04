@@ -13,7 +13,13 @@ namespace WardensReckoning.UI;
 /// tiles: once, into one picture per block (Godot's Image, on the CPU), which is then drawn as a single texture. Blocks
 /// are made as they come into view, a few a frame, and the oldest are dropped once too many are kept. The ground's
 /// surfaces don't change once a map is made (a road is a piece on top), so a block only needs painting again when
-/// another ground is shown, or when the water freezes or thaws (step 36: fresh water drawn as ice, art batch 5).
+/// another ground is shown, when the water freezes or thaws (step 36: fresh water drawn as ice, art batch 5), or when
+/// the land's look changes (step 37: the seasons, spreading over the first days of each, and snow in a cold winter;
+/// GroundLook.Stamp says when).
+///
+/// The seasons (step 37, library Review 51 W3 to W5, W7): a land tile's pictures are recoloured by its surface's tint
+/// for the season the tile shows (GroundSeasons, art batch 5 revision 2), edges by their own surface's tint; a tile
+/// under snow is drawn as snow, whose edges then reach over every tile still free of it.
 /// </summary>
 public sealed class GroundArt
 {
@@ -33,11 +39,20 @@ public sealed class GroundArt
 
     // The pictures, as Images (they are copied into blocks, not drawn one by one), by name and size.
     readonly Dictionary<(string Name, bool Fine), Image> pictures = new();
+    // The pictures recoloured for a season, made the first time they are needed (step 37).
+    readonly Dictionary<(string Name, bool Fine, int Season), Image> tinted = new();
+    readonly GroundSeasons seasons;
 
     // The painted blocks, by block and size, with the frame each was last drawn in (to drop the oldest).
     readonly Dictionary<(int Bx, int By, bool Fine), (ImageTexture Texture, long Used)> blocks = new();
     Ground? ground;
     bool freezing;
+    // The land's look (step 37): the day, whether the colony's biome is cold, its freezing months, and the stamp of
+    // what the land shows today.
+    Moment now;
+    bool cold;
+    IReadOnlySet<int> freezingMonths = new HashSet<int>();
+    string stamp = "";
     long frame;
     int paintedThisFrame;
     // What the blocks drawn in this frame and the last weigh (compact 1, fine 4).
@@ -46,8 +61,9 @@ public sealed class GroundArt
     /// <summary>Pictures that could not be found, for a warning.</summary>
     public List<string> Missing { get; } = new();
 
-    public GroundArt(IEnumerable<string> surfaces)
+    public GroundArt(IEnumerable<string> surfaces, GroundSeasons seasons)
     {
+        this.seasons = seasons;
         foreach (string surface in surfaces)
             foreach (bool fine in new[] { false, true })
             {
@@ -86,15 +102,21 @@ public sealed class GroundArt
     /// <summary>Whether a surface's four tiles are all there (else the ground stays flat colours: ColonyView).</summary>
     public bool Has(string surface) => Enumerable.Range(1, 4).All(i => pictures.ContainsKey((surface + "_" + i, false)) && pictures.ContainsKey((surface + "_" + i, true)));
 
-    /// <summary>Begins a frame: blocks may be painted again, and a new ground, or water freezing or thawing
-    /// (`freezingNow`: Work.Freezing), empties what was kept.</summary>
-    public void NewFrame(Ground shown, bool freezingNow)
+    /// <summary>Begins a frame: blocks may be painted again, and a new ground, water freezing or thawing
+    /// (`freezingNow`: Work.Freezing) or the land's look changing (step 37: `today`, `coldBiome`, `freezing`) empties
+    /// what was kept.</summary>
+    public void NewFrame(Ground shown, bool freezingNow, Moment today, bool coldBiome, IReadOnlySet<int> freezing)
     {
-        if (freezingNow != freezing)
+        string look = GroundLook.Stamp(today, seasons.ChangeDays, coldBiome, freezing);
+        if (freezingNow != this.freezing || look != stamp)
         {
             blocks.Clear();
-            freezing = freezingNow;
+            this.freezing = freezingNow;
+            stamp = look;
         }
+        now = today;
+        cold = coldBiome;
+        freezingMonths = freezing;
         frame++;
         paintedThisFrame = 0;
         shownLastFrame = shownThisFrame;
@@ -128,8 +150,51 @@ public sealed class GroundArt
         return texture;
     }
 
-    // What a tile of `surface` is drawn as: ice for fresh water while freezing (Ice.DrawnAs), if the ice is there.
-    string DrawnAs(string surface) => Ice.DrawnAs(surface, freezing) is var drawn && Has(drawn) ? drawn : surface;
+    // Snow lying on the land outranks every surface, so its edges reach over every tile still free of it.
+    const int SnowRank = 1000;
+
+    /// <summary>
+    /// What tile (x, y) of `ground` is drawn as, its edge rank as drawn, and the season it shows: ice for fresh water
+    /// while freezing (Ice.DrawnAs), snow for land under snow (GroundLook), else its own surface; each only if its
+    /// pictures are there.
+    /// </summary>
+    (string Id, int? Rank, int Season) DrawnAt(Ground ground, int x, int y)
+    {
+        var surface = ground.SurfaceAt(x, y);
+        if (surface.EdgeRank is 0)                                  // water: no seasons, frozen or not
+            return (Ice.DrawnAs(surface.Id, freezing) is var water && Has(water) ? water : surface.Id, 0, 0);
+        var (season, snow) = GroundLook.At(now, x, y, seasons.ChangeDays, cold, freezingMonths);
+        if (snow && Has("snow"))
+            return ("snow", SnowRank, season);
+        if (surface.EdgeRank is not int rank)
+            return (surface.Id, null, season);                      // the road: no edges
+        // While a season spreads, a tile already in the new season is drawn as its own kind of that surface, a step
+        // above the tiles still in the old one, so its edge reaches over them: the change spreads in ragged patches,
+        // not square tiles. ("grass" in autumn is "grass#2"; every land rank is doubled to make room for the step.)
+        return (surface.Id + "#" + season, rank * 2 + (season == now.Season ? 1 : 0), season);
+    }
+
+    // The surface a drawn id is a kind of: "grass#2" is grass.
+    static string SurfaceOf(string drawn) => drawn.IndexOf('#') is int hash and >= 0 ? drawn[..hash] : drawn;
+
+    // A picture recoloured for a season (step 37): the original when its surface has no tint then.
+    Image? Picture(string name, string surface, bool fine, int season)
+    {
+        if (!pictures.TryGetValue((name, fine), out var original))
+            return null;
+        var tint = seasons.TintOf(surface, season);
+        if (tint == GroundTint.None)
+            return original;
+        if (tinted.TryGetValue((name, fine, season), out var done))
+            return done;
+        // Every pixel's colour through the tint, its see-through part kept exactly (Rgba8: four bytes a pixel).
+        byte[] data = original.GetData();
+        for (int i = 0; i < data.Length; i += 4)
+            (data[i], data[i + 1], data[i + 2]) = tint.Apply(data[i], data[i + 1], data[i + 2]);
+        var image = Image.CreateFromData(original.GetWidth(), original.GetHeight(), false, Image.Format.Rgba8, data);
+        tinted[(name, fine, season)] = image;
+        return image;
+    }
 
     static int Weight(bool fine) => fine ? 4 : 1;
 
@@ -149,12 +214,24 @@ public sealed class GroundArt
         }
     }
 
-    // Paints one block: each tile's own picture, then its edges in their order (GroundEdges.At).
+    // Paints one block: each tile's own picture, then its edges in their order (GroundEdges.At), each in the look of
+    // the tile it belongs to.
     Image Paint(Ground ground, int bx, int by, bool fine)
     {
         int px = fine ? 64 : 32;
         var image = Image.CreateEmpty(Block * px, Block * px, false, Image.Format.Rgba8);
         var whole = new Rect2I(0, 0, px, px);
+        // How the block's tiles and the ring around it are drawn, worked out once (edges ask about every neighbour).
+        var drawn = new (string Id, int? Rank, int Season)[Block + 2, Block + 2];
+        for (int ty = -1; ty <= Block; ty++)
+            for (int tx = -1; tx <= Block; tx++)
+                if (ground.Inside(bx * Block + tx, by * Block + ty))
+                    drawn[tx + 1, ty + 1] = DrawnAt(ground, bx * Block + tx, by * Block + ty);
+        (string Id, int? Rank) Look(int x, int y)
+        {
+            var d = drawn[x - bx * Block + 1, y - by * Block + 1];
+            return (d.Id, d.Rank);
+        }
         for (int ty = 0; ty < Block; ty++)
             for (int tx = 0; tx < Block; tx++)
             {
@@ -162,14 +239,19 @@ public sealed class GroundArt
                 if (!ground.Inside(x, y))
                     continue;
                 var at = new Vector2I(tx * px, ty * px);
-                string surface = DrawnAs(ground.SurfaceAt(x, y).Id);
-                if (pictures.TryGetValue((surface + "_" + Variant(x, y, 0, 4), fine), out var tile))
+                var (kind, _, season) = drawn[tx + 1, ty + 1];
+                string surface = SurfaceOf(kind);
+                if (Picture(surface + "_" + Variant(x, y, 0, 4), surface, fine, season) is Image tile)
                     image.BlitRect(tile, whole, at);
                 string second = Variant(x, y, 7, 2) == 2 ? "_2" : "";
-                foreach (var (over, piece) in GroundEdges.At(ground, x, y))
-                    if (pictures.TryGetValue((over + "_edge_" + piece + second, fine), out var edge)
-                        || pictures.TryGetValue((over + "_edge_" + piece, fine), out edge))
+                foreach (var (overKind, piece, dx, dy) in GroundEdges.At(ground.Width, ground.Height, x, y, Look))
+                {
+                    string over = SurfaceOf(overKind);
+                    int from = drawn[tx + dx + 1, ty + dy + 1].Season;      // the season of the tile it reaches from
+                    if ((Picture(over + "_edge_" + piece + second, over, fine, from)
+                         ?? Picture(over + "_edge_" + piece, over, fine, from)) is Image edge)
                         image.BlendRect(edge, whole, at);
+                }
             }
         return image;
     }

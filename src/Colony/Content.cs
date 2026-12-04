@@ -388,6 +388,9 @@ public sealed class Content
     /// Review 48 C6: 2; construction.json "containers.keeps").</summary>
     public double ContainerKeeps { get; private init; } = 1;
 
+    /// <summary>The seasons on the land (step 37, library Review 51; construction.json "ground_seasons").</summary>
+    public GroundSeasons GroundSeasons { get; private init; } = GroundSeasons.None;
+
     /// <summary>How much longer food keeps in each season than in spring and autumn (step 31b, library Review 47),
     /// by season number (0 spring to 3 winter): winter 2, summer two thirds.</summary>
     public IReadOnlyList<double> SeasonKeeps { get; private init; } = new double[] { 1, 1, 1, 1 };
@@ -778,7 +781,8 @@ public sealed class Content
         var tiers = new List<double>();
         var containerFood = new List<string>();
         double containerKeeps = 1;
-        if (Open("construction.json", "stockpiles", "containers", "surfaces", "pieces", "trees", "templates", "test_ground") is JsonObject k)
+        var groundSeasons = GroundSeasons.None;
+        if (Open("construction.json", "stockpiles", "containers", "surfaces", "ground_seasons", "pieces", "trees", "templates", "test_ground") is JsonObject k)
         {
             // What one open stockpile tile holds (step 30a, library Review 45: 1,000 L, by volume).
             if (k["stockpiles"] is JsonObject sp)
@@ -845,6 +849,60 @@ public sealed class Content
                 else if (name != null && speed != null && rankOk)
                     surfaces[id] = new Surface(id, name, speed.Value) { EdgeRank = rank };
             }
+            // The seasons on the land (step 37, library Review 51 W3, W7): how many days a season takes to spread, and
+            // each surface's tint for each season (art batch 5 revision 2). Optional: without it the land looks the
+            // same all year.
+            if (k["ground_seasons"] is JsonObject gs)
+            {
+                const string at = "construction.json.ground_seasons";
+                check.Keys(gs, at, "change_days", "tints");
+                int changeDays = check.Int(gs, at, "change_days", 1) ?? 1;
+                var tints = new Dictionary<(string, int), GroundTint>();
+                if (gs["tints"] is JsonObject bySurface)
+                    foreach (var (surface, seasonsNode) in bySurface)
+                    {
+                        string where = at + ".tints." + surface;
+                        if (!surfaces.TryGetValue(surface, out var known))
+                            problems.Add(where + ": not a surface");
+                        else if (known.EdgeRank is 0)
+                            problems.Add(where + ": water does not change with the seasons (frozen water is drawn as ice)");
+                        if (seasonsNode is not JsonObject bySeason)
+                        {
+                            problems.Add(where + ": should be a table of seasons");
+                            continue;
+                        }
+                        foreach (var (seasonName, tintNode) in bySeason)
+                        {
+                            int season = Array.FindIndex(Calendar.SeasonNames, n => n.Equals(seasonName, StringComparison.OrdinalIgnoreCase));
+                            string here = where + "." + seasonName;
+                            if (season < 0)
+                            {
+                                problems.Add(here + ": not a season (spring, summer, autumn or winter)");
+                                continue;
+                            }
+                            if (tintNode is not JsonObject tint)
+                            {
+                                problems.Add(here + ": should be a table with \"multiply\", \"brightness\" and \"saturation\"");
+                                continue;
+                            }
+                            check.Keys(tint, here, "multiply", "brightness", "saturation");
+                            double? brightness = check.NotNegative(tint, here, "brightness");
+                            double? saturation = check.NotNegative(tint, here, "saturation");
+                            double[]? multiply = tint["multiply"] is JsonArray { Count: 3 } m
+                                && m.All(v => v is JsonValue jv && jv.TryGetValue(out double d) && d >= 0)
+                                ? m.Select(v => v!.GetValue<double>()).ToArray() : null;
+                            if (multiply == null)
+                                problems.Add(here + ".multiply: should be three numbers, 0 or more (red, green, blue)");
+                            if (multiply != null && brightness != null && saturation != null)
+                                tints[(surface, season)] = new GroundTint(multiply[0], multiply[1], multiply[2], brightness.Value, saturation.Value);
+                        }
+                    }
+                else
+                    problems.Add(at + ".tints: should be a table of surfaces");
+                groundSeasons = new GroundSeasons(changeDays, tints);
+            }
+            else if (k.ContainsKey("ground_seasons"))
+                problems.Add("construction.json.ground_seasons: should be a table with \"change_days\" and \"tints\"");
             foreach (var (item, at) in check.List(k, "construction.json", "pieces"))
             {
                 check.Keys(item, at, "id", "name", "materials", "work_minutes", "blocks", "encloses", "speed", "size", "access", "water_per_day",
@@ -1586,7 +1644,7 @@ public sealed class Content
         return new Content(goods, workshops, recipes, carry, walk, pickup, drop)
         {
             Needs = needs, Eat = eat!, Drink = drink!, Wash = wash!, Water = waterRules!, Sanitation = sanitation!, UpsetStomach = stomach!, BedrollPerHour = bedroll, GroundPerHour = ground, SpringPerDay = spring, CommandLimit = commandLimit,
-            Schedules = schedules, DefaultSchedule = defaultSchedule!, Pieces = pieces, Trees = trees, StockpileTileLitres = stockpileLitres, ContainerFood = containerFood, ContainerKeeps = containerKeeps, SeasonKeeps = seasonKeeps, PileTiers = tiers.Count > 0 && !tiers.Any(double.IsNaN) ? tiers : new[] { 1.0 }, TestGround = testGround!,
+            Schedules = schedules, DefaultSchedule = defaultSchedule!, Pieces = pieces, Trees = trees, StockpileTileLitres = stockpileLitres, ContainerFood = containerFood, ContainerKeeps = containerKeeps, GroundSeasons = groundSeasons, SeasonKeeps = seasonKeeps, PileTiers = tiers.Count > 0 && !tiers.Any(double.IsNaN) ? tiers : new[] { 1.0 }, TestGround = testGround!,
             Templates = templates, Founding = founding!, Surfaces = surfaces,
             ThinkFrom = think!.Value.Item1, ThinkTo = think.Value.Item2,
             Skills = skills, SkillFor = skillFor, Ranks = ranks, SkillSpeed = paces, StandardProficiency = standard!.Value,

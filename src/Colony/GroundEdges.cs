@@ -18,26 +18,36 @@ public static class GroundEdges
 
     /// <summary>The edge pieces drawn on tile (x, y), in the order they are drawn: each higher surface's, lowest rank
     /// first (on a tie, by id), its sides then its corners.</summary>
-    public static IEnumerable<(string Surface, string Piece)> At(Ground ground, int x, int y)
+    public static IEnumerable<(string Surface, string Piece)> At(Ground ground, int x, int y) =>
+        At(ground.Width, ground.Height, x, y, (tx, ty) => (ground.SurfaceAt(tx, ty).Id, ground.SurfaceAt(tx, ty).EdgeRank))
+            .Select(e => (e.Surface, e.Piece));
+
+    /// <summary>
+    /// The same for the ground as it is drawn (step 37): `drawn` gives each tile's drawn surface and its rank, which
+    /// may differ from the ground's (snow lying on the land, ice on frozen water). Each piece comes with the step
+    /// (`Dx`, `Dy`) to the neighbour it reaches from, so the picture can take that tile's look (its season).
+    /// </summary>
+    public static IEnumerable<(string Surface, string Piece, int Dx, int Dy)> At(int width, int height, int x, int y,
+                                                                                 Func<int, int, (string Id, int? Rank)> drawn)
     {
-        if (ground.SurfaceAt(x, y).EdgeRank is not int own)
+        bool Inside(int tx, int ty) => tx >= 0 && ty >= 0 && tx < width && ty < height;
+        if (drawn(x, y).Rank is not int own)
             yield break;
         // The surfaces around it that rank higher, with a rank.
         var higher = new SortedSet<(int Rank, string Id)>();
         for (int dy = -1; dy <= 1; dy++)
             for (int dx = -1; dx <= 1; dx++)
-                if ((dx, dy) != (0, 0) && ground.Inside(x + dx, y + dy)
-                    && ground.SurfaceAt(x + dx, y + dy) is { EdgeRank: int rank } other && rank > own)
-                    higher.Add((rank, other.Id));
+                if ((dx, dy) != (0, 0) && Inside(x + dx, y + dy) && drawn(x + dx, y + dy) is (var other, int rank) && rank > own)
+                    higher.Add((rank, other));
         foreach (var (_, id) in higher)
         {
-            bool Is(int dx, int dy) => ground.Inside(x + dx, y + dy) && ground.SurfaceAt(x + dx, y + dy).Id == id;
+            bool Is(int dx, int dy) => Inside(x + dx, y + dy) && drawn(x + dx, y + dy).Id == id;
             foreach (var (piece, dx, dy) in Sides)
                 if (Is(dx, dy))
-                    yield return (id, piece);
+                    yield return (id, piece, dx, dy);
             foreach (var (piece, dx, dy) in Corners)
                 if (Is(dx, dy) && !Is(dx, 0) && !Is(0, dy))
-                    yield return (id, piece);
+                    yield return (id, piece, dx, dy);
         }
     }
 }

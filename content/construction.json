@@ -12,6 +12,47 @@
     { "id": "fresh_water", "name": "Fresh water", "speed": 0, "edge_rank": 0 },
     { "id": "salt_water", "name": "Salt water", "speed": 0, "edge_rank": 0 }
   ],
+  "ground_seasons": {
+    "change_days": 10,
+    "tints": {
+      "grass": {
+        "spring": { "multiply": [0.96, 1, 0.9], "brightness": 1.12, "saturation": 1.04 },
+        "summer": { "multiply": [1, 1, 1], "brightness": 1, "saturation": 1 },
+        "autumn": { "multiply": [1, 0.74, 0.56], "brightness": 1.56, "saturation": 0.95 },
+        "winter": { "multiply": [0.96, 0.9, 0.92], "brightness": 0.99, "saturation": 0.45 }
+      },
+      "rough": {
+        "spring": { "multiply": [0.97, 1, 0.94], "brightness": 1.04, "saturation": 1.03 },
+        "summer": { "multiply": [1, 1, 1], "brightness": 1, "saturation": 1 },
+        "autumn": { "multiply": [0.98, 0.99, 1], "brightness": 1, "saturation": 0.65 },
+        "winter": { "multiply": [0.95, 0.98, 1], "brightness": 0.96, "saturation": 0.45 }
+      },
+      "sand": {
+        "spring": { "multiply": [1, 1, 0.98], "brightness": 1.01, "saturation": 1 },
+        "summer": { "multiply": [1, 1, 1], "brightness": 1, "saturation": 1 },
+        "autumn": { "multiply": [1, 0.98, 0.94], "brightness": 1.01, "saturation": 1 },
+        "winter": { "multiply": [0.98, 0.99, 1], "brightness": 0.98, "saturation": 0.88 }
+      },
+      "mud": {
+        "spring": { "multiply": [0.97, 1, 0.97], "brightness": 0.97, "saturation": 1 },
+        "summer": { "multiply": [1, 1, 1], "brightness": 1, "saturation": 1 },
+        "autumn": { "multiply": [1, 0.96, 0.92], "brightness": 1, "saturation": 1 },
+        "winter": { "multiply": [0.97, 0.98, 1], "brightness": 0.97, "saturation": 0.8 }
+      },
+      "snow": {
+        "spring": { "multiply": [1, 1, 1], "brightness": 1, "saturation": 1 },
+        "summer": { "multiply": [1, 1, 1], "brightness": 1, "saturation": 1 },
+        "autumn": { "multiply": [1, 1, 1], "brightness": 1, "saturation": 1 },
+        "winter": { "multiply": [1, 1, 1], "brightness": 1, "saturation": 1 }
+      },
+      "road": {
+        "spring": { "multiply": [0.98, 1, 0.97], "brightness": 0.99, "saturation": 1 },
+        "summer": { "multiply": [1, 1, 1], "brightness": 1, "saturation": 1 },
+        "autumn": { "multiply": [1, 0.97, 0.93], "brightness": 1.01, "saturation": 1 },
+        "winter": { "multiply": [0.97, 0.98, 1], "brightness": 0.98, "saturation": 0.85 }
+      }
+    }
+  },
   "pieces": [
     { "id": "wall", "name": "Timber wall", "materials": { "timber": 2 }, "work_minutes": 30, "blocks": true, "encloses": true,
       "speed": null, "size": [1, 1], "access": null, "water_per_day": 0, "holds_litres": 0, "holds_water": false, "holds_food": false, "wash_place": false, "opens_ice": false },

@@ -150,7 +150,7 @@ public partial class ColonyView : Node2D
         // The ground's pictures (step 35): if any surface lacks its four tiles, the ground stays flat colours.
         if (colony().Content is Content content)
         {
-            groundArt = new GroundArt(content.Surfaces.Keys);
+            groundArt = new GroundArt(content.Surfaces.Keys, content.GroundSeasons);
             foreach (var name in groundArt.Missing)
                 GD.PushWarning("Ground picture missing, the ground stays flat colours: " + name);
             groundCovered = content.Surfaces.Keys.All(groundArt.Has);
@@ -185,17 +185,24 @@ public partial class ColonyView : Node2D
 
     // The ground the picture was painted from, how many obstacle changes it had then (step 28a), and whether its water
     // was frozen (step 36).
-    (Ground? Ground, int Changes, bool Freezing) painted;
+    (Ground? Ground, int Changes, bool Freezing, string Look) painted;
 
     // Whether the colony's water is frozen now (a cold biome, a freezing month): fresh water is then drawn as ice.
     bool Freezing => colony().Work?.Freezing ?? false;
+
+    // What the land shows today (step 37): changes only in the first days of a season or a freezing spell.
+    string LandLook => colony() is var c && c.Content != null
+        ? GroundLook.Stamp(c.Now, c.Content.GroundSeasons.ChangeDays, c.Work?.Cold ?? false, c.Content.Water.FreezingMonths) : "";
 
     /// <summary>Paints the ground picture again (when another colony is loaded, or a tree is felled).</summary>
     public void PaintGround()
     {
         var ground = colony().Ground!;
         bool freezing = Freezing;
-        painted = (ground, ground.ObstacleChanges, freezing);
+        painted = (ground, ground.ObstacleChanges, freezing, LandLook);
+        var c = colony();
+        var seasons = c.Content!.GroundSeasons;
+        bool cold = c.Work?.Cold ?? false;
         var image = Image.CreateEmpty(ground.Width, ground.Height, false, Image.Format.Rgb8);
         for (int y = 0; y < ground.Height; y++)
             for (int x = 0; x < ground.Width; x++)
@@ -203,9 +210,23 @@ public partial class ColonyView : Node2D
                 {
                     "tree" => TreeColour,
                     "rock" => RockColour,
-                    _ => ColourOf(Ice.DrawnAs(ground.SurfaceAt(x, y).Id, freezing)),
+                    _ => FlatColour(ground.SurfaceAt(x, y), x, y),
                 });
         groundPicture!.Texture = ImageTexture.CreateFromImage(image);
+
+        // A tile's flat colour (step 37): water as it is or ice; land under snow as snow; other land its colour
+        // recoloured for the season it shows, as its pictures are.
+        Color FlatColour(Surface surface, int x, int y)
+        {
+            if (surface.EdgeRank is 0)
+                return ColourOf(Ice.DrawnAs(surface.Id, freezing));
+            var (season, snow) = GroundLook.At(c.Now, x, y, seasons.ChangeDays, cold, c.Content.Water.FreezingMonths);
+            if (snow)
+                return ColourOf("snow");
+            var colour = ColourOf(surface.Id);
+            var (r, g, b) = seasons.TintOf(surface.Id, season).Apply((byte)colour.R8, (byte)colour.G8, (byte)colour.B8);
+            return Color.Color8(r, g, b);
+        }
     }
 
     /// <summary>The colour a surface is painted.</summary>
@@ -289,7 +310,7 @@ public partial class ColonyView : Node2D
     {
         // A tree felled (step 28a), another colony loaded, or the water freezing or thawing (step 36): the ground
         // picture is painted again.
-        if (colony().Ground is Ground g && (g != painted.Ground || g.ObstacleChanges != painted.Changes || Freezing != painted.Freezing))
+        if (colony().Ground is Ground g && (g != painted.Ground || g.ObstacleChanges != painted.Changes || Freezing != painted.Freezing || LandLook != painted.Look))
             PaintGround();
         UpdateCanopy(delta);
         QueueRedraw();                      // the colonists move: draw again each frame
@@ -388,7 +409,7 @@ public partial class ColonyView : Node2D
         var painted = new HashSet<(int, int)>();
         if (pictures && groundArt != null && groundCovered)
         {
-            groundArt.NewFrame(ground, Freezing);
+            groundArt.NewFrame(ground, Freezing, c.Now, c.Work?.Cold ?? false, c.Content!.Water.FreezingMonths);
             int b = GroundArt.Block;
             for (int by = Math.Max(0, (top - 1) / b); by <= Math.Min((ground.Height - 1) / b, (treeBottom + 1) / b); by++)
                 for (int bx = Math.Max(0, (treeLeft - 1) / b); bx <= Math.Min((ground.Width - 1) / b, (treeRight + 1) / b); bx++)
