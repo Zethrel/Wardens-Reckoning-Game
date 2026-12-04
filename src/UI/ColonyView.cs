@@ -355,6 +355,7 @@ public partial class ColonyView : Node2D
 
     void DrawEverything()
     {
+        upright.Clear();
         var c = colony();
         var ground = c.Ground!;
         // Only the tiles on screen are drawn: the camera's view, in map units.
@@ -377,7 +378,8 @@ public partial class ColonyView : Node2D
         // 1. what lies flat on the ground: each tile's ground (under a tree or rock, its surface's colour over its
         //    dark pixel in the ground picture), symbol and piece;
         // 2. the markers on the ground: buildings under way, gathering places, stores, bedrolls;
-        // 3. what stands up, by depth: trees, rocks and colonists, the one whose foot is higher on the screen first,
+        // 3. what stands up, by depth: trees, rocks, colonists and the standing pieces, stores and workplaces gathered
+        //    in passes 1 and 2 (step 39b), the one whose foot is higher on the screen first,
         //    so whoever is lower stands in front, and a crown covers a colonist behind it;
         // 4. over everything, so the leaves never hide them (O4): the tile marks, the build ghost and cursor, and the
         //    colonists' rings, names and talk.
@@ -407,7 +409,12 @@ public partial class ColonyView : Node2D
                 if (!pictured && closer && inView)
                     DrawSymbol(Ice.DrawnAs(ground.SurfaceAt(x, y).Id, Freezing), at);
                 if (inView && ground.PieceAt(x, y) is string piece)
-                    DrawPiece(piece, at);
+                {
+                    if (piece is "floor" or "road")
+                        DrawPiece(piece, at);                           // flat: under everything
+                    else
+                        Upright(y + 1, () => DrawPiece(piece, at));     // standing (step 39b): by depth, in pass 3
+                }
             }
 
         var work = c.Work!;
@@ -442,52 +449,12 @@ public partial class ColonyView : Node2D
         // A load put down loose (step 30a fix): a stand-in pile where it lies.
         foreach (var loose in c.Stocks.Inventories.Where(i => i.Loose && i.Goods.Count > 0))
             DrawPile(loose, new Vector2((float)loose.X, (float)loose.Y));
+        // Stores (carts, water sources) and workplaces stand up (step 39b): drawn by depth in pass 3, on their tile's
+        // bottom edge.
         foreach (var inventory in c.Stocks.Inventories.Where(i => i.Holder == Holder.Store && i.Capacity == null && i.Pile == null && !i.Loose))
-        {
-            var middle = new Vector2((float)inventory.X, (float)inventory.Y);
-            if (springs.Contains(inventory.Id) && SourcePicture(inventory, work, pixels >= 48))
-            {
-            }
-            else if (springs.Contains(inventory.Id))
-            {
-                // A water source without its picture: a blue round marked W; frozen, a pale one marked I (ice).
-                bool frozen = work.SourceOf(inventory.Id).Frozen;
-                DrawCircle(middle, 0.42f, frozen ? new Color(0.88f, 0.94f, 1f) : new Color(0.55f, 0.8f, 1f));
-                DrawArc(middle, 0.42f, 0, Mathf.Tau, 20, Ink, 0.06f);
-                Letter(font, frozen ? "I" : "W", middle, pixels);
-            }
-            else if (inventory.Covered && piles.OfCart("covered", pixels >= 48) is var (cart, size))
-            {
-                // The founders' carts (approved art, 3 Dec 2026): the covered cart, 2.5 tiles wide with its pole,
-                // standing on the middle of the bottom edge of the carts' tile.
-                DrawTextureRect(cart, new Rect2(middle + new Vector2(-size.X / 2, 0.5f - size.Y), size), false);
-            }
-            else
-            {
-                DrawRect(new Rect2(middle - new Vector2(0.45f, 0.35f), new Vector2(0.9f, 0.7f)), new Color(0.6f, 0.42f, 0.25f));
-                DrawRect(new Rect2(middle - new Vector2(0.45f, 0.35f), new Vector2(0.9f, 0.7f)), Ink, false, 0.06f);
-                Letter(font, Initial(inventory.Name), middle, pixels);
-            }
-        }
-        // Workplaces (step 28b): a sawhorse as two crossed legs under a beam; any other as a box with its first letter.
+            Upright((float)inventory.Y + 0.5f, () => DrawStore(inventory, springs, work, pixels, font));
         foreach (var site in work.Sites)
-        {
-            var middle = new Vector2((float)site.X, (float)site.Y);
-            // Its picture (art batch 2), idle or working (a job at it under way), standing on its tile's bottom edge.
-            bool working = work.Jobs.Any(j => j.Site == site.Id && j.Step == Step.Working);
-            if (Batch2(site.Workshop + (working ? "_working" : ""), middle + new Vector2(0, 0.5f), pixels))
-            {
-            }
-            else if (site.Workshop == "sawhorse")
-                DrawSawhorse(middle);
-            else
-            {
-                var box = new Rect2(middle - new Vector2(0.4f, 0.4f), new Vector2(0.8f, 0.8f));
-                DrawRect(box, new Color(0.55f, 0.5f, 0.42f));
-                DrawRect(box, Ink, false, 0.06f);
-                Letter(font, Initial(c.Content!.Workshops[site.Workshop].Name), middle, pixels);
-            }
-        }
+            Upright((float)site.Y + 0.5f, () => DrawSite(site, work, pixels, font));
         // Goods lying on the ground (step 28a): a felled tree's timber, or materials brought to a building, as a
         // stand-in pile until the pile pictures exist (Review 45).
         foreach (var lying in c.Stocks.Inventories.Where(i => i.Holder == Holder.Construction && i.Goods.Count > 0))
@@ -506,17 +473,24 @@ public partial class ColonyView : Node2D
         bool asFigures = pictures && figures is { Complete: true };      // colonists as figures (step A4)
         var standing = work.Workers.Select(w => (Worker: w, At: DrawnAt(w))).OrderBy(s => s.At.Y).ToList();
         int nextColonist = 0;
+        var pieces = upright.OrderBy(u => u.Foot).ToList();     // OrderBy keeps equal feet in the order added
+        int nextPiece = 0;
         crownsShown.Clear();
         for (int y = top; y <= treeBottom; y++)
         {
             for (; nextColonist < standing.Count && standing[nextColonist].At.Y < y + 1; nextColonist++)
                 DrawColonistBody(standing[nextColonist].Worker, standing[nextColonist].At, radius, asFigures);
+            for (; nextPiece < pieces.Count && pieces[nextPiece].Foot <= y + 1; nextPiece++)
+                pieces[nextPiece].Draw();
             for (int x = treeLeft; x <= treeRight; x++)
                 if (close && ground.ObstacleAt(x, y) is string thing && (pictures || (x >= left && x <= right && y <= bottom)))
                     DrawThing(thing, new Vector2(x, y), pictures);
         }
+        for (; nextPiece < pieces.Count; nextPiece++)
+            pieces[nextPiece].Draw();
         for (; nextColonist < standing.Count; nextColonist++)
             DrawColonistBody(standing[nextColonist].Worker, standing[nextColonist].At, radius, asFigures);
+        upright.Clear();
         lastPictures = pictures;
         lastRadius = radius;
         Figures = asFigures;
@@ -549,6 +523,15 @@ public partial class ColonyView : Node2D
         // paused one is hollow.
         foreach (var p in work.Projects.Where(p => p.Felling && !p.Cancelled))
             DrawFellMark(new Vector2(p.X + 0.5f, p.Y + 0.75f), p.Paused, pixels);
+        // A piece being taken down: its red outline again, over the piece, which now stands in pass 3 (step 39b).
+        foreach (var p in work.Projects.Where(p => p.Removing && !p.Felling && !p.Cancelled))
+        {
+            var kind = work.KindOf(p);
+            var box = new Rect2(p.X + 0.1f, p.Y + 0.1f, Math.Max(1, kind.Width) - 0.2f, Math.Max(1, kind.Height) - 0.2f);
+            DrawRect(box, new Color(0.85f, 0.3f, 0.2f), false, 0.08f);
+            if (p.Paused)
+                DrawLine(box.Position, box.End, Ink, 0.08f);
+        }
         // Progress (step 32, library Review 49 P1), over the leaves too: a bar under whatever someone is working now
         // (a building, a taking down or a felling, below its tiles; a grinding or a sawing, below its workplace), so
         // it never crosses the worker standing at it; gone once nobody works it.
@@ -848,6 +831,64 @@ public partial class ColonyView : Node2D
                 DrawLine(at + new Vector2(0.2f, 0.2f), at + new Vector2(0.8f, 0.8f), Ink, 0.08f);
                 DrawLine(at + new Vector2(0.8f, 0.2f), at + new Vector2(0.2f, 0.8f), Ink, 0.08f);
                 break;
+        }
+    }
+
+    // Things that stand up, gathered in passes 1 and 2 and drawn by depth in pass 3 (step 39b): the screen row their
+    // foot is on (map units), and how to draw them. Walls, doors, wells, basins, barrels, crates, carts, water
+    // sources and workplaces: before, they were drawn under the trees, rocks and colonists, so a rock behind a wall
+    // was drawn over the wall's top (the maintainer, 4 Dec 2026).
+    readonly List<(float Foot, Action Draw)> upright = new();
+
+    void Upright(float foot, Action draw) => upright.Add((foot, draw));
+
+    // A store: a water source, the founders' cart, or another store as a box with its first letter.
+    void DrawStore(Inventory inventory, HashSet<InventoryId> springs, Work work, float pixels, Font font)
+    {
+        var middle = new Vector2((float)inventory.X, (float)inventory.Y);
+        if (springs.Contains(inventory.Id) && SourcePicture(inventory, work, pixels >= 48))
+        {
+        }
+        else if (springs.Contains(inventory.Id))
+        {
+            // A water source without its picture: a blue round marked W; frozen, a pale one marked I (ice).
+            bool frozen = work.SourceOf(inventory.Id).Frozen;
+            DrawCircle(middle, 0.42f, frozen ? new Color(0.88f, 0.94f, 1f) : new Color(0.55f, 0.8f, 1f));
+            DrawArc(middle, 0.42f, 0, Mathf.Tau, 20, Ink, 0.06f);
+            Letter(font, frozen ? "I" : "W", middle, pixels);
+        }
+        else if (inventory.Covered && piles.OfCart("covered", pixels >= 48) is var (cart, size))
+        {
+            // The founders' carts (approved art, 3 Dec 2026): the covered cart, 2.5 tiles wide with its pole,
+            // standing on the middle of the bottom edge of the carts' tile.
+            DrawTextureRect(cart, new Rect2(middle + new Vector2(-size.X / 2, 0.5f - size.Y), size), false);
+        }
+        else
+        {
+            DrawRect(new Rect2(middle - new Vector2(0.45f, 0.35f), new Vector2(0.9f, 0.7f)), new Color(0.6f, 0.42f, 0.25f));
+            DrawRect(new Rect2(middle - new Vector2(0.45f, 0.35f), new Vector2(0.9f, 0.7f)), Ink, false, 0.06f);
+            Letter(font, Initial(inventory.Name), middle, pixels);
+        }
+    }
+
+    // A workplace (step 28b): its picture (art batch 2); without it, a sawhorse as two crossed legs under a beam, any
+    // other as a box with its first letter.
+    void DrawSite(Site site, Work work, float pixels, Font font)
+    {
+        var middle = new Vector2((float)site.X, (float)site.Y);
+        // Its picture (art batch 2), idle or working (a job at it under way), standing on its tile's bottom edge.
+        bool working = work.Jobs.Any(j => j.Site == site.Id && j.Step == Step.Working);
+        if (Batch2(site.Workshop + (working ? "_working" : ""), middle + new Vector2(0, 0.5f), pixels))
+        {
+        }
+        else if (site.Workshop == "sawhorse")
+            DrawSawhorse(middle);
+        else
+        {
+            var box = new Rect2(middle - new Vector2(0.4f, 0.4f), new Vector2(0.8f, 0.8f));
+            DrawRect(box, new Color(0.55f, 0.5f, 0.42f));
+            DrawRect(box, Ink, false, 0.06f);
+            Letter(font, Initial(colony().Content!.Workshops[site.Workshop].Name), middle, pixels);
         }
     }
 
