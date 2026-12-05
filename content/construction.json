@@ -14,6 +14,10 @@
   ],
   "ground_seasons": {
     "change_days": 10,
+    "tree_tints": {
+      "deciduous": { "spring": { "multiply": [0.98, 1, 0.94], "brightness": 1.1, "saturation": 1.02 } },
+      "conifer": { "spring": { "multiply": [0.99, 1, 0.98], "brightness": 1.04, "saturation": 1 } }
+    },
     "tints": {
       "grass": {
         "spring": { "multiply": [0.96, 1, 0.9], "brightness": 1.12, "saturation": 1.04 },

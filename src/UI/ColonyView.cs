@@ -61,6 +61,9 @@ public partial class ColonyView : Node2D
     // The tree pictures by kind ("deciduous", "conifer"), with what the manifest says about each; empty if they
     // couldn't be loaded (then trees are triangles at every zoom).
     readonly Dictionary<string, (TreeArt Art, Texture2D Picture)> treePictures = new();
+    // The seasonal pictures (step 40, art batch 6, library Review 54) by kind and season ("autumn", "bare",
+    // "bare_snow", "snow"), and the summer pictures recoloured for spring ("spring"), made when first needed.
+    readonly Dictionary<(string Kind, string Season), Texture2D> seasonalTrees = new();
     // The colonists' figures (step A4), loaded in _Ready; in their own skin only.
     StyleIArt? figures;
 
@@ -173,7 +176,57 @@ public partial class ColonyView : Node2D
             return;
         foreach (var art in TreeArts.Read(Godot.FileAccess.GetFileAsString(folder + "manifest.json")))
             if (ResourceLoader.Exists(folder + art.File) && GD.Load<Texture2D>(folder + art.File) is Texture2D picture)
-                treePictures[art.Kind] = (art, picture);
+            {
+                if (art.Season == null)
+                    treePictures[art.Kind] = (art, picture);
+                else
+                    seasonalTrees[(art.Kind, art.Season)] = picture;
+            }
+    }
+
+    /// <summary>
+    /// The picture tree tile (x, y) shows now (step 40, library Review 54): its kind's picture for the season its tile
+    /// shows (GroundLook, the same day the ground under it turns), the summer one recoloured in spring, or the summer
+    /// one if a seasonal picture is missing. Every seasonal picture has the summer one's geometry (`art`).
+    /// </summary>
+    bool TreePicture(int x, int y, out TreeArt art, out Texture2D picture)
+    {
+        art = null!;
+        picture = null!;
+        string kind = TreeArts.KindAt(x, y);
+        if (!treePictures.TryGetValue(kind, out var summer))
+            return false;
+        (art, picture) = summer;
+        var c = colony();
+        if (c.Content is not Content content)
+            return true;
+        var seasons = content.GroundSeasons;
+        var (season, snow) = GroundLook.At(c.Now, x, y, seasons.ChangeDays, c.Work?.Cold ?? false, content.Water.FreezingMonths);
+        if (TreeArts.SeasonPicture(kind, season, snow) is string key)
+        {
+            if (seasonalTrees.TryGetValue((kind, key), out var seasonal))
+                picture = seasonal;
+            return true;
+        }
+        var tint = seasons.TreeTintOf(kind, season);
+        if (tint == GroundTint.None)
+            return true;
+        string name = WardensReckoning.Colony.Calendar.SeasonNames[season].ToLowerInvariant();
+        if (!seasonalTrees.TryGetValue((kind, name), out var tinted))
+        {
+            // The summer picture's pixels through the tint, see-through kept (as the ground's: GroundArt.Picture).
+            var image = summer.Picture.GetImage();
+            if (image.IsCompressed())
+                image.Decompress();
+            image.Convert(Image.Format.Rgba8);
+            byte[] data = image.GetData();
+            for (int i = 0; i < data.Length; i += 4)
+                (data[i], data[i + 1], data[i + 2]) = tint.Apply(data[i], data[i + 1], data[i + 2]);
+            tinted = ImageTexture.CreateFromImage(Image.CreateFromData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, data));
+            seasonalTrees[(kind, name)] = tinted;
+        }
+        picture = tinted;
+        return true;
     }
 
     // The ground as pictures (step 35), and whether every surface has them.
@@ -823,9 +876,9 @@ public partial class ColonyView : Node2D
     {
         switch (thing)
         {
-            case "tree" when pictures && treePictures.TryGetValue(TreeArts.KindAt((int)at.X, (int)at.Y), out var tree):
+            case "tree" when pictures && TreePicture((int)at.X, (int)at.Y, out var art, out var picture):
                 // The crown (the rows above the crown line) at its fade now (step 27b), then the trunk, always solid.
-                var (art, picture) = tree;
+                // The picture is the season's (step 40).
                 var box = art.Picture(at.X + 0.5, at.Y + 1);
                 int crown = (int)at.Y * colony().Ground!.Width + (int)at.X;
                 crownsShown.Add(crown);

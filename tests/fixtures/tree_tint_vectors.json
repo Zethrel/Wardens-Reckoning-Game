@@ -1,0 +1,834 @@
+[
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      4,
+      14,
+      17
+    ],
+    "expected_rgb": [
+      4,
+      15,
+      18
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      5,
+      28,
+      24
+    ],
+    "expected_rgb": [
+      5,
+      31,
+      25
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      8,
+      29,
+      24
+    ],
+    "expected_rgb": [
+      8,
+      32,
+      25
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      9,
+      38,
+      28
+    ],
+    "expected_rgb": [
+      9,
+      42,
+      29
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      10,
+      21,
+      19
+    ],
+    "expected_rgb": [
+      11,
+      23,
+      20
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      12,
+      41,
+      28
+    ],
+    "expected_rgb": [
+      12,
+      45,
+      29
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      16,
+      49,
+      30
+    ],
+    "expected_rgb": [
+      17,
+      54,
+      31
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      17,
+      42,
+      25
+    ],
+    "expected_rgb": [
+      18,
+      46,
+      26
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      18,
+      28,
+      21
+    ],
+    "expected_rgb": [
+      19,
+      31,
+      22
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      18,
+      55,
+      33
+    ],
+    "expected_rgb": [
+      19,
+      61,
+      34
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      22,
+      56,
+      31
+    ],
+    "expected_rgb": [
+      23,
+      62,
+      32
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      29,
+      59,
+      28
+    ],
+    "expected_rgb": [
+      31,
+      65,
+      28
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      29,
+      71,
+      35
+    ],
+    "expected_rgb": [
+      31,
+      78,
+      36
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      36,
+      76,
+      34
+    ],
+    "expected_rgb": [
+      38,
+      84,
+      34
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      42,
+      30,
+      20
+    ],
+    "expected_rgb": [
+      45,
+      33,
+      20
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      45,
+      80,
+      31
+    ],
+    "expected_rgb": [
+      48,
+      88,
+      31
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      48,
+      94,
+      37
+    ],
+    "expected_rgb": [
+      51,
+      104,
+      37
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      52,
+      36,
+      23
+    ],
+    "expected_rgb": [
+      56,
+      40,
+      23
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      62,
+      99,
+      32
+    ],
+    "expected_rgb": [
+      66,
+      109,
+      32
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      65,
+      43,
+      25
+    ],
+    "expected_rgb": [
+      70,
+      47,
+      25
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      67,
+      109,
+      35
+    ],
+    "expected_rgb": [
+      72,
+      120,
+      35
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      80,
+      50,
+      28
+    ],
+    "expected_rgb": [
+      87,
+      55,
+      28
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      80,
+      124,
+      38
+    ],
+    "expected_rgb": [
+      86,
+      137,
+      38
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      94,
+      60,
+      31
+    ],
+    "expected_rgb": [
+      102,
+      66,
+      31
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      107,
+      142,
+      37
+    ],
+    "expected_rgb": [
+      115,
+      157,
+      36
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      116,
+      70,
+      35
+    ],
+    "expected_rgb": [
+      126,
+      77,
+      35
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      129,
+      162,
+      39
+    ],
+    "expected_rgb": [
+      139,
+      179,
+      38
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      141,
+      87,
+      42
+    ],
+    "expected_rgb": [
+      153,
+      96,
+      42
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      153,
+      177,
+      41
+    ],
+    "expected_rgb": [
+      165,
+      195,
+      40
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      178,
+      196,
+      46
+    ],
+    "expected_rgb": [
+      192,
+      216,
+      45
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      195,
+      128,
+      61
+    ],
+    "expected_rgb": [
+      211,
+      141,
+      61
+    ]
+  },
+  {
+    "kind": "deciduous",
+    "input_rgb": [
+      223,
+      226,
+      65
+    ],
+    "expected_rgb": [
+      241,
+      249,
+      64
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      4,
+      14,
+      17
+    ],
+    "expected_rgb": [
+      4,
+      15,
+      17
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      5,
+      28,
+      24
+    ],
+    "expected_rgb": [
+      5,
+      29,
+      24
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      8,
+      29,
+      24
+    ],
+    "expected_rgb": [
+      8,
+      30,
+      24
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      9,
+      38,
+      28
+    ],
+    "expected_rgb": [
+      9,
+      40,
+      29
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      10,
+      21,
+      19
+    ],
+    "expected_rgb": [
+      10,
+      22,
+      19
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      12,
+      41,
+      28
+    ],
+    "expected_rgb": [
+      12,
+      43,
+      29
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      16,
+      49,
+      30
+    ],
+    "expected_rgb": [
+      16,
+      51,
+      31
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      17,
+      42,
+      25
+    ],
+    "expected_rgb": [
+      18,
+      44,
+      25
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      18,
+      28,
+      21
+    ],
+    "expected_rgb": [
+      19,
+      29,
+      21
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      18,
+      55,
+      33
+    ],
+    "expected_rgb": [
+      19,
+      57,
+      34
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      22,
+      56,
+      31
+    ],
+    "expected_rgb": [
+      23,
+      58,
+      32
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      29,
+      59,
+      28
+    ],
+    "expected_rgb": [
+      30,
+      61,
+      29
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      29,
+      71,
+      35
+    ],
+    "expected_rgb": [
+      30,
+      74,
+      36
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      36,
+      76,
+      34
+    ],
+    "expected_rgb": [
+      37,
+      79,
+      35
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      42,
+      30,
+      20
+    ],
+    "expected_rgb": [
+      43,
+      31,
+      20
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      45,
+      80,
+      31
+    ],
+    "expected_rgb": [
+      46,
+      83,
+      32
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      48,
+      94,
+      37
+    ],
+    "expected_rgb": [
+      49,
+      98,
+      38
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      52,
+      36,
+      23
+    ],
+    "expected_rgb": [
+      54,
+      37,
+      23
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      62,
+      99,
+      32
+    ],
+    "expected_rgb": [
+      64,
+      103,
+      33
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      65,
+      43,
+      25
+    ],
+    "expected_rgb": [
+      67,
+      45,
+      25
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      67,
+      109,
+      35
+    ],
+    "expected_rgb": [
+      69,
+      113,
+      36
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      80,
+      50,
+      28
+    ],
+    "expected_rgb": [
+      82,
+      52,
+      29
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      80,
+      124,
+      38
+    ],
+    "expected_rgb": [
+      82,
+      129,
+      39
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      94,
+      60,
+      31
+    ],
+    "expected_rgb": [
+      97,
+      62,
+      32
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      107,
+      142,
+      37
+    ],
+    "expected_rgb": [
+      110,
+      148,
+      38
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      116,
+      70,
+      35
+    ],
+    "expected_rgb": [
+      119,
+      73,
+      36
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      129,
+      162,
+      39
+    ],
+    "expected_rgb": [
+      133,
+      168,
+      40
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      141,
+      87,
+      42
+    ],
+    "expected_rgb": [
+      145,
+      90,
+      43
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      153,
+      177,
+      41
+    ],
+    "expected_rgb": [
+      158,
+      184,
+      42
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      178,
+      196,
+      46
+    ],
+    "expected_rgb": [
+      183,
+      204,
+      47
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      195,
+      128,
+      61
+    ],
+    "expected_rgb": [
+      201,
+      133,
+      62
+    ]
+  },
+  {
+    "kind": "conifer",
+    "input_rgb": [
+      223,
+      226,
+      65
+    ],
+    "expected_rgb": [
+      230,
+      235,
+      66
+    ]
+  }
+]

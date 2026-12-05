@@ -189,6 +189,9 @@ public class ContentTests
         yield return Case("construction.json", r => r["ground_seasons"]!["tints"]!["grass"]!["monsoon"] = r["ground_seasons"]!["tints"]!["grass"]!["summer"]!.DeepClone(), "construction.json.ground_seasons.tints.grass.monsoon: not a season");
         yield return Case("construction.json", r => r["ground_seasons"]!["tints"]!["grass"]!["autumn"]!["multiply"] = new JsonArray(1, 1), "construction.json.ground_seasons.tints.grass.autumn.multiply: should be three numbers");
         yield return Case("construction.json", r => r["ground_seasons"]!["tints"]!["grass"]!["autumn"]!["brightness"] = -1, "construction.json.ground_seasons.tints.grass.autumn.brightness");
+        // The trees' spring tints (step 40): a kind of tree picture and a season.
+        yield return Case("construction.json", r => r["ground_seasons"]!["tree_tints"]!["oak"] = new JsonObject(), "construction.json.ground_seasons.tree_tints.oak: not a kind of tree picture");
+        yield return Case("construction.json", r => r["ground_seasons"]!["tree_tints"]!["conifer"]!["spring"]!["saturation"] = -0.5, "construction.json.ground_seasons.tree_tints.conifer.spring.saturation");
         yield return Case("construction.json", r => r["test_ground"]!["surface"] = "gravel", "construction.json.test_ground.surface: no surface \"gravel\"");
         yield return Case("construction.json", r => r["test_ground"]!["surface"] = "fresh_water", "construction.json.test_ground.surface: \"fresh_water\" cannot be walked on");
         yield return Case("construction.json", r => r["test_ground"]!["patches"]![0]!["surface"] = "gravel", "construction.json.test_ground.patches[0].surface: no surface \"gravel\"");

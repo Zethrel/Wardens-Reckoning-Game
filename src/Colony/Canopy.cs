@@ -7,10 +7,12 @@ namespace WardensReckoning.Colony;
 /// A tree's picture (step 27a, Vegetation Art Standard v1.1): which kind it is, its file, its size in picture pixels,
 /// the foot (the pixel placed on the middle of the tree tile's bottom edge), the crown line (the first row of the
 /// trunk: the rows above it are the crown, the part that fades) and the crown's bounds (the box, in picture pixels,
-/// used to tell which crowns cover a colonist). All of it comes from `assets/vegetation/manifest.json`.
+/// used to tell which crowns cover a colonist). All of it comes from `assets/vegetation/manifest.json`. `Season` (step
+/// 40, Vegetation Art Standard v1.2) names a seasonal picture ("autumn", "bare", "bare_snow", "snow"), or is null for
+/// the summer one.
 /// </summary>
 public sealed record TreeArt(string Kind, string File, int Width, int Height, int FootX, int FootY, int CrownLine,
-                             int CrownX, int CrownY, int CrownWidth, int CrownHeight)
+                             int CrownX, int CrownY, int CrownWidth, int CrownHeight, string? Season = null)
 {
     /// <summary>The whole picture, in tiles, for a tree whose foot is at (`footX`, `footY`) (tiles), with `pixels`
     /// picture pixels to a tile (32). The foot pixel's left edge and its bottom row's bottom edge are the foot: for
@@ -55,7 +57,8 @@ public static class TreeArts
             arts.Add(new TreeArt(a.GetProperty("kind").GetString()!, a.GetProperty("file").GetString()!,
                                  a.GetProperty("width").GetInt32(), a.GetProperty("height").GetInt32(),
                                  foot[0].GetInt32(), foot[1].GetInt32(), a.GetProperty("crown_line").GetInt32(),
-                                 crown[0].GetInt32(), crown[1].GetInt32(), crown[2].GetInt32(), crown[3].GetInt32()));
+                                 crown[0].GetInt32(), crown[1].GetInt32(), crown[2].GetInt32(), crown[3].GetInt32(),
+                                 a.TryGetProperty("season", out var season) ? season.GetString() : null));
         }
         return arts;
     }
@@ -66,6 +69,21 @@ public static class TreeArts
     /// fixed sum of the tile's numbers, so the same tile always shows the same tree, in every game and on every PC.
     /// (C#'s own GetHashCode can't be used: it gives different numbers each time the game runs.)
     /// </summary>
+    /// <summary>
+    /// Which of a kind's pictures a tree shows (step 40, library Review 54): `season` (0 spring to 3 winter) and `snow`
+    /// as its tile shows them (GroundLook, so a tree turns on the same day as the ground under it). A leaf tree is
+    /// "autumn" in autumn, "bare" in winter, "bare_snow" under snow; a conifer is "snow" under snow; anything else is
+    /// the summer picture (null), in spring recoloured (ground_seasons.tree_tints).
+    /// </summary>
+    public static string? SeasonPicture(string kind, int season, bool snow) => kind switch
+    {
+        "deciduous" when snow => "bare_snow",
+        "deciduous" when season == 3 => "bare",
+        "deciduous" when season == 2 => "autumn",
+        "conifer" when snow => "snow",
+        _ => null,
+    };
+
     public static string KindAt(int x, int y)
     {
         uint h = unchecked((uint)x * 73856093u ^ (uint)y * 19349663u);

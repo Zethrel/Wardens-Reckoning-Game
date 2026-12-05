@@ -35,10 +35,16 @@ public sealed record GroundTint(double R, double G, double B, double Brightness,
 /// The seasons on the land (construction.json "ground_seasons"): how many days a new season takes to spread over the
 /// land (`ChangeDays`, library Review 51 W7: 10), and each surface's tint for each season (0 spring to 3 winter).
 /// </summary>
-public sealed record GroundSeasons(int ChangeDays, IReadOnlyDictionary<(string Surface, int Season), GroundTint> Tints)
+public sealed record GroundSeasons(int ChangeDays, IReadOnlyDictionary<(string Surface, int Season), GroundTint> Tints,
+                                   IReadOnlyDictionary<(string Kind, int Season), GroundTint>? TreeTints = null)
 {
     /// <summary>None: the land looks the same all year (a content without "ground_seasons").</summary>
     public static readonly GroundSeasons None = new(1, new Dictionary<(string, int), GroundTint>());
+
+    /// <summary>A kind of tree's tint in a season (step 40: spring, library Review 54 T1), or no change. Only the
+    /// summer picture is tinted; the other seasons have pictures of their own.</summary>
+    public GroundTint TreeTintOf(string kind, int season) =>
+        TreeTints != null && TreeTints.TryGetValue((kind, season), out var tint) ? tint : GroundTint.None;
 
     /// <summary>A surface's tint in a season, or no change.</summary>
     public GroundTint TintOf(string surface, int season) => Tints.TryGetValue((surface, season), out var tint) ? tint : GroundTint.None;

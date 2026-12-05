@@ -855,51 +855,65 @@ public sealed class Content
             if (k["ground_seasons"] is JsonObject gs)
             {
                 const string at = "construction.json.ground_seasons";
-                check.Keys(gs, at, "change_days", "tints");
+                check.Keys(gs, at, "change_days", "tints", "tree_tints");
                 int changeDays = check.Int(gs, at, "change_days", 1) ?? 1;
-                var tints = new Dictionary<(string, int), GroundTint>();
-                if (gs["tints"] is JsonObject bySurface)
-                    foreach (var (surface, seasonsNode) in bySurface)
+                // Each name's tints by season: {"grass": {"spring": {"multiply": [r, g, b], ...}, ...}, ...}. `whatIs`
+                // says what is wrong with a name, or null if it is fine.
+                Dictionary<(string, int), GroundTint> Tints(JsonNode? node, string where, Func<string, string?> whatIs)
+                {
+                    var tints = new Dictionary<(string, int), GroundTint>();
+                    if (node is not JsonObject byName)
                     {
-                        string where = at + ".tints." + surface;
-                        if (!surfaces.TryGetValue(surface, out var known))
-                            problems.Add(where + ": not a surface");
-                        else if (known.EdgeRank is 0)
-                            problems.Add(where + ": water does not change with the seasons (frozen water is drawn as ice)");
+                        problems.Add(where + ": should be a table of names, each with its seasons");
+                        return tints;
+                    }
+                    foreach (var (name, seasonsNode) in byName)
+                    {
+                        string here = where + "." + name;
+                        if (whatIs(name) is string wrong)
+                            problems.Add(here + ": " + wrong);
                         if (seasonsNode is not JsonObject bySeason)
                         {
-                            problems.Add(where + ": should be a table of seasons");
+                            problems.Add(here + ": should be a table of seasons");
                             continue;
                         }
                         foreach (var (seasonName, tintNode) in bySeason)
                         {
                             int season = Array.FindIndex(Calendar.SeasonNames, n => n.Equals(seasonName, StringComparison.OrdinalIgnoreCase));
-                            string here = where + "." + seasonName;
+                            string there = here + "." + seasonName;
                             if (season < 0)
                             {
-                                problems.Add(here + ": not a season (spring, summer, autumn or winter)");
+                                problems.Add(there + ": not a season (spring, summer, autumn or winter)");
                                 continue;
                             }
                             if (tintNode is not JsonObject tint)
                             {
-                                problems.Add(here + ": should be a table with \"multiply\", \"brightness\" and \"saturation\"");
+                                problems.Add(there + ": should be a table with \"multiply\", \"brightness\" and \"saturation\"");
                                 continue;
                             }
-                            check.Keys(tint, here, "multiply", "brightness", "saturation");
-                            double? brightness = check.NotNegative(tint, here, "brightness");
-                            double? saturation = check.NotNegative(tint, here, "saturation");
+                            check.Keys(tint, there, "multiply", "brightness", "saturation");
+                            double? brightness = check.NotNegative(tint, there, "brightness");
+                            double? saturation = check.NotNegative(tint, there, "saturation");
                             double[]? multiply = tint["multiply"] is JsonArray { Count: 3 } m
                                 && m.All(v => v is JsonValue jv && jv.TryGetValue(out double d) && d >= 0)
                                 ? m.Select(v => v!.GetValue<double>()).ToArray() : null;
                             if (multiply == null)
-                                problems.Add(here + ".multiply: should be three numbers, 0 or more (red, green, blue)");
+                                problems.Add(there + ".multiply: should be three numbers, 0 or more (red, green, blue)");
                             if (multiply != null && brightness != null && saturation != null)
-                                tints[(surface, season)] = new GroundTint(multiply[0], multiply[1], multiply[2], brightness.Value, saturation.Value);
+                                tints[(name, season)] = new GroundTint(multiply[0], multiply[1], multiply[2], brightness.Value, saturation.Value);
                         }
                     }
-                else
-                    problems.Add(at + ".tints: should be a table of surfaces");
-                groundSeasons = new GroundSeasons(changeDays, tints);
+                    return tints;
+                }
+                var groundTints = Tints(gs["tints"], at + ".tints", name =>
+                    !surfaces.TryGetValue(name, out var known) ? "not a surface"
+                    : known.EdgeRank is 0 ? "water does not change with the seasons (frozen water is drawn as ice)" : null);
+                // The trees' tints (step 40, library Review 54 T1): by kind of tree picture, only the summer picture is
+                // recoloured; its other seasons have pictures of their own.
+                var treeTints = gs.ContainsKey("tree_tints")
+                    ? Tints(gs["tree_tints"], at + ".tree_tints", name => name is "deciduous" or "conifer" ? null : "not a kind of tree picture (deciduous or conifer)")
+                    : new Dictionary<(string, int), GroundTint>();
+                groundSeasons = new GroundSeasons(changeDays, groundTints, treeTints);
             }
             else if (k.ContainsKey("ground_seasons"))
                 problems.Add("construction.json.ground_seasons: should be a table with \"change_days\" and \"tints\"");

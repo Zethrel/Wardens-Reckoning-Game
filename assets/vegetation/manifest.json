@@ -1,7 +1,7 @@
 {
-  "version": "v3 compact (Vegetation Art Standard v1.1, adopted 14-11-2026)",
+  "version": "v3 compact (Vegetation Art Standard v1.1, adopted 14-11-2026); seasonal variants: art batch 6 revision 3 (Vegetation Art Standard v1.2, adopted 05-12-2026)",
   "source": "Wardens_Reckoning_High_Detail_Vegetation_Experiment_v3_14-11-2026.zip: tree_mature_*_hd_v3_compact.png",
-  "notes": "Pixel coordinates in the picture, (0, 0) at its top left. foot: the point placed on the middle of the tree tile's bottom edge. crown_line: the first row of the trunk; the rows above it are the crown, which fades (Forest Visibility specification v1.3, O3). crown_bounds: [x, y, width, height] of the crown, used to find which crowns cover a colonist (O9, O11).",
+  "notes": "Pixel coordinates in the picture, (0, 0) at its top left. foot: the point placed on the middle of the tree tile's bottom edge. crown_line: the first row of the trunk; the rows above it are the crown, which fades (Forest Visibility specification v1.3, O3). crown_bounds: [x, y, width, height] of the crown, used to find which crowns cover a colonist (O9, O11). season: which season's picture (none: the summer picture, also spring's, recoloured in code: construction.json ground_seasons.tree_tints). autumn and bare (a mild winter) for leaf trees; bare_snow (leaf trees) and snow (conifers) in a cold biome's freezing months. Every seasonal picture has its summer original's foot, crown line and crown bounds.",
   "assets": [
     {
       "kind": "deciduous",
@@ -10,9 +10,17 @@
       "height": 96,
       "mode": "RGBA",
       "sha256": "bb300bbae9bc7a399c686b2ee0afe1e021e955becd5403aacb01775916a9f74d",
-      "foot": [32, 95],
+      "foot": [
+        32,
+        95
+      ],
       "crown_line": 76,
-      "crown_bounds": [1, 12, 62, 64]
+      "crown_bounds": [
+        1,
+        12,
+        62,
+        64
+      ]
     },
     {
       "kind": "conifer",
@@ -21,9 +29,97 @@
       "height": 96,
       "mode": "RGBA",
       "sha256": "7f3a8f85937d45fd7c7f1609622491a23c7fe384aff2779f54dd2e10757db8df",
-      "foot": [16, 95],
+      "foot": [
+        16,
+        95
+      ],
       "crown_line": 89,
-      "crown_bounds": [1, 7, 30, 82]
+      "crown_bounds": [
+        1,
+        7,
+        30,
+        82
+      ]
+    },
+    {
+      "kind": "deciduous",
+      "season": "autumn",
+      "file": "tree_mature_deciduous_autumn.png",
+      "width": 64,
+      "height": 96,
+      "mode": "RGBA",
+      "sha256": "f86c141f0152b59bd33718dfcba7eb18697527aa00b3818e62661e4c498a05f5",
+      "foot": [
+        32,
+        95
+      ],
+      "crown_line": 76,
+      "crown_bounds": [
+        1,
+        12,
+        62,
+        64
+      ]
+    },
+    {
+      "kind": "deciduous",
+      "season": "bare",
+      "file": "tree_mature_deciduous_bare.png",
+      "width": 64,
+      "height": 96,
+      "mode": "RGBA",
+      "sha256": "b4bdcad1e49b5fd3e2ebced83eebc67fc4fb870086d3d866e8a4decb7544c1b7",
+      "foot": [
+        32,
+        95
+      ],
+      "crown_line": 76,
+      "crown_bounds": [
+        1,
+        12,
+        62,
+        64
+      ]
+    },
+    {
+      "kind": "deciduous",
+      "season": "bare_snow",
+      "file": "tree_mature_deciduous_bare_snow.png",
+      "width": 64,
+      "height": 96,
+      "mode": "RGBA",
+      "sha256": "3bc501db060f9033dab6821712f03466a6eda850f0f72f7b9162a928587aa880",
+      "foot": [
+        32,
+        95
+      ],
+      "crown_line": 76,
+      "crown_bounds": [
+        1,
+        12,
+        62,
+        64
+      ]
+    },
+    {
+      "kind": "conifer",
+      "season": "snow",
+      "file": "tree_mature_conifer_snow.png",
+      "width": 32,
+      "height": 96,
+      "mode": "RGBA",
+      "sha256": "41da82d49292aa8776d87875219c2c54e3a8312788d9fbcdf0bb9e7579847016",
+      "foot": [
+        16,
+        95
+      ],
+      "crown_line": 89,
+      "crown_bounds": [
+        1,
+        7,
+        30,
+        82
+      ]
     }
   ]
 }

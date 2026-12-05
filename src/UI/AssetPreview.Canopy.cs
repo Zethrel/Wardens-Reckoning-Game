@@ -49,7 +49,8 @@ public partial class AssetPreview
             missing.Add("vegetation/manifest.json");
             return;
         }
-        foreach (var art in TreeArts.Read(Godot.FileAccess.GetFileAsString(folder + "manifest.json")))
+        // Only the summer pictures: the seasonal ones (step 40) are the colony's.
+        foreach (var art in TreeArts.Read(Godot.FileAccess.GetFileAsString(folder + "manifest.json")).Where(a => a.Season == null))
             if (ResourceLoader.Exists(folder + art.File) && GD.Load<Texture2D>(folder + art.File) is Texture2D picture)
                 colonyTrees[art.Kind] = (art, picture);
             else

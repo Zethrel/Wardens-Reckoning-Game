@@ -13,7 +13,8 @@ public class CanopyTests
     const double Cap = 0.45;
 
     static IReadOnlyList<TreeArt> Arts() =>
-        TreeArts.Read(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "assets", "vegetation", "manifest.json")));
+        TreeArts.Read(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "assets", "vegetation", "manifest.json")))
+            .Where(a => a.Season == null).ToList();                       // the summer pictures (step 40 adds the seasons')
 
     [Fact]
     public void The_manifest_holds_both_v3_compact_trees()
