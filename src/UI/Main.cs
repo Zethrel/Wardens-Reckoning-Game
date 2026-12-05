@@ -59,8 +59,23 @@ public partial class Main : Node
         // `-- --season <0 to 3>` with it: the season it starts in (0 spring, 3 winter).
         int season = Array.IndexOf(arguments, "--season");
         int starting = season >= 0 && season + 1 < arguments.Length && int.TryParse(arguments[season + 1], out int s) && s is >= 0 and < 4 ? s : 0;
+        // `-- --arrive <month>,<day>,<hour>,<minute>` with it: the founders arrive at that moment of the colony's first
+        // year instead (for testing; e.g. 12,28,23,50 to see the world's new year ten game minutes later, step 43b).
+        int arrive = Array.IndexOf(arguments, "--arrive");
+        Moment? arrival = null;
+        if (arrive >= 0 && arrive + 1 < arguments.Length)
+            try
+            {
+                arrival = arguments[arrive + 1].Split(',').Select(int.Parse).ToArray() is [var month, var day, var hour, var minute]
+                    ? new Moment(Calendar.TickOf(1, month, day, hour, minute))
+                    : throw new FormatException("four numbers are needed");
+            }
+            catch (Exception e) when (e is FormatException or OverflowException or ArgumentOutOfRangeException)
+            {
+                GD.PrintErr("--arrive " + arguments[arrive + 1] + " is ignored: " + e.Message);
+            }
         if (found >= 0 && found + 1 < arguments.Length && screen is MapScreen founding && int.TryParse(arguments[found + 1], out int site))
-            FoundColony(founding.World, founding.Game, site, starting, WholeWorldAsked);
+            FoundColony(founding.World, founding.Game, site, starting, WholeWorldAsked, arrival);
         if (Array.IndexOf(arguments, "--save") >= 0 && screen is ColonyScreen savingColony)
             GD.Print(savingColony.Save());
         // `-- --colony <save>` loads a saved colony.
@@ -235,7 +250,7 @@ public partial class Main : Node
     /// the world's last, and the world runs on beside it; with no game (a world that cannot run on), the world
     /// stands still. Back to the main menu with the reason if the map cannot be read.
     /// </summary>
-    public void FoundColony(ExportedWorld world, Game? game, int site, int season = 0, bool whole = false)
+    public void FoundColony(ExportedWorld world, Game? game, int site, int season = 0, bool whole = false, Moment? arrival = null)
     {
         if (LoadContent() is not Content content)
             return;
@@ -245,7 +260,8 @@ public partial class Main : Node
             var map = world.LocalMap(site);
             long seed = SeedFromArguments() ?? Game.NewSeed();
             // It begins in the season the player chose (step 33, library Review 50 S1), spring by default.
-            colony = Founding.Found(seed, Founding.Start(season), content, map).Colony;
+            // (`arrival`: another moment of the first year, for testing; `-- --arrive`.)
+            colony = Founding.Found(seed, arrival ?? Founding.Start(season), content, map).Colony;
             // What it knows of the world (step 38): the whole world only if the game shows it.
             colony.Knowledge = new WorldKnowledge(whole);
             // Its years follow the world's (step 42).
