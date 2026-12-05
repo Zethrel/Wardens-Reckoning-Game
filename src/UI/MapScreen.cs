@@ -13,6 +13,11 @@ namespace WardensReckoning.UI;
 /// after another. Without one (an older export), the world can only be looked at.
 /// The export's founding sites (step 18a) are on the map as numbered diamonds and listed on the right; picking one
 /// shows what it is like and offers to found a colony there.
+///
+/// The hidden world (step 38, library Review 52, adopted 3 Dec 2026): unless the game shows the whole world, the
+/// founders know only the land. The map shows the terrain and the founding sites, without borders or towns; the
+/// year bar and the factions' list are gone; the book holds only the rumours (Rumours.Of), which the founding offer
+/// lists too. With "Show the whole world" everything is as before.
 /// </summary>
 public partial class MapScreen : Node
 {
@@ -20,6 +25,9 @@ public partial class MapScreen : Node
     readonly ExportedWorld world;
     readonly Game? game;
     readonly string note;
+    // Whether the whole world is shown (step 38); else only the land, the sites and the rumours.
+    readonly bool whole;
+    readonly List<Rumour> rumours;
     MapView? map;
     HSlider? slider;
     Label? yearLabel;
@@ -37,15 +45,18 @@ public partial class MapScreen : Node
     /// <summary>The world shown.</summary>
     public ExportedWorld World => world;
 
-    public MapScreen() : this(null!, null!, null, "") { }
+    public MapScreen() : this(null!, null!, null, "", true) { }
 
-    /// <summary>`game` is null when the world cannot be played on; `note` then says why.</summary>
-    public MapScreen(Main main, ExportedWorld world, Game? game, string note = "")
+    /// <summary>`game` is null when the world cannot be played on; `note` then says why. `whole`: whether the whole
+    /// world is shown, or only what the founders know (step 38).</summary>
+    public MapScreen(Main main, ExportedWorld world, Game? game, string note, bool whole)
     {
         this.main = main;
         this.world = world;
         this.game = game;
         this.note = note;
+        this.whole = whole;
+        rumours = world == null || whole ? new List<Rumour>() : Rumours.Of(world);
     }
 
     public override void _Ready()
@@ -66,7 +77,8 @@ public partial class MapScreen : Node
         screen.AddChild(middle);
 
         // The book, on the left: the whole book or one faction's history (BookPanel.cs).
-        book = new BookPanel(world, () => game?.BookEntries ?? (exportBook ??= Book.FromExport(world)));
+        book = new BookPanel(world, () => game?.BookEntries ?? (exportBook ??= Book.FromExport(world)),
+                             whole ? null : rumours.Select(r => r.Text).ToList());
         middle.AddChild(book);
 
         var frame = new SubViewportContainer { Stretch = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
@@ -74,8 +86,8 @@ public partial class MapScreen : Node
         middle.AddChild(frame);
         var view = new SubViewport { HandleInputLocally = true };
         frame.AddChild(view);
-        map = new MapView(world);
-        map.TownClicked += town => { if (town.Faction is int f) OpenFaction(f); };
+        map = new MapView(world) { Hidden = !whole };
+        map.TownClicked += town => { if (whole && town.Faction is int f) OpenFaction(f); };
         map.SiteClicked += OpenSite;
         view.AddChild(map);
         view.AddChild(new MapCamera(world.Size));
@@ -115,6 +127,17 @@ public partial class MapScreen : Node
         slider.ValueChanged += value => wanted = (int)value;
         row.AddChild(slider);
         row.AddChild(new Label { Text = Title(), VerticalAlignment = VerticalAlignment.Center });
+        if (!whole)
+        {
+            // The hidden world (step 38): no years to run or look back on, only the book of rumours.
+            play.Visible = next.Visible = yearLabel.Visible = false;
+            slider.Visible = false;
+            bookButton.Text = "Rumours";
+            bookButton.TooltipText = "What the founders heard before setting out (B)";
+            // The title takes the room the slider left, so it stays at the right.
+            row.GetChild<Label>(row.GetChildCount() - 1).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            row.GetChild<Label>(row.GetChildCount() - 1).HorizontalAlignment = HorizontalAlignment.Right;
+        }
 
         var menuLayer = new CanvasLayer { Layer = 10 };
         AddChild(menuLayer);
@@ -201,7 +224,7 @@ public partial class MapScreen : Node
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (game == null)
+        if (game == null || !whole)
             return;
         if (key.Keycode == Key.Space)
             TogglePlay();
@@ -307,7 +330,19 @@ public partial class MapScreen : Node
         column.AddChild(seasonRow);
         if (site.Biome != null && main.Content?.Water.ColdBiomes.Contains(site.Biome) == true)
             column.AddChild(Ui.Label("Its water freezes in winter.", 13));
-        var found = Ui.Button("Found a colony here", () => main.FoundColony(world, site.Site, season.Selected));
+        // The rumours (step 38, library Review 52 K2): the same for every site, all the founders know of the world.
+        if (!whole && rumours.Count > 0)
+        {
+            column.AddChild(Ui.Label("Rumours heard before setting out", 15));
+            foreach (var rumour in rumours)
+            {
+                var said = Ui.Label("\u2022 " + rumour.Text, 13);
+                said.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                said.CustomMinimumSize = new Vector2(420, 0);
+                column.AddChild(said);
+            }
+        }
+        var found = Ui.Button("Found a colony here", () => main.FoundColony(world, site.Site, season.Selected, whole));
         column.AddChild(found);
         column.AddChild(Ui.Button("Not here", CloseSite));
         found.GrabFocus();
@@ -334,6 +369,15 @@ public partial class MapScreen : Node
             legend.AddChild(why);
         }
         ShowSites();
+        if (!whole)
+        {
+            // The hidden world (step 38): no factions to list; who lives out there is for the rumours to tell.
+            var unknown = new Label { Text = "Beyond your sites the world is unknown. Rumours (B) tell what the founders heard.",
+                                      AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            unknown.AddThemeFontSizeOverride("font_size", 12);
+            legend.AddChild(unknown);
+            return;
+        }
         foreach (var (faction, people) in MapYear.Alive(world, map.Year))
         {
             var info = world.Factions[faction];

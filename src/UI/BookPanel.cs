@@ -16,6 +16,8 @@ public partial class BookPanel : PanelContainer
 
     readonly ExportedWorld world;
     readonly Func<IReadOnlyList<BookEntry>> entries;
+    // The hidden world (step 38, library Review 52): the rumours, the only thing the book holds; null for the whole book.
+    readonly IReadOnlyList<string>? rumours;
     Label? title;
     VBoxContainer? card;
     RichTextLabel? text;
@@ -28,11 +30,13 @@ public partial class BookPanel : PanelContainer
 
     public BookPanel() : this(null!, null!) { }
 
-    /// <summary>`entries` gives the book as it stands (the game adds to it as the years run).</summary>
-    public BookPanel(ExportedWorld world, Func<IReadOnlyList<BookEntry>> entries)
+    /// <summary>`entries` gives the book as it stands (the game adds to it as the years run). With `rumours` (the
+    /// hidden world, step 38), the book holds only those, marked as rumours.</summary>
+    public BookPanel(ExportedWorld world, Func<IReadOnlyList<BookEntry>> entries, IReadOnlyList<string>? rumours = null)
     {
         this.world = world;
         this.entries = entries;
+        this.rumours = rumours;
     }
 
     public override void _Ready()
@@ -81,6 +85,8 @@ public partial class BookPanel : PanelContainer
                                    SizeFlagsVertical = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
         text.AddThemeFontSizeOverride("normal_font_size", 13);
         column.AddChild(text);
+        if (rumours != null)
+            all.Visible = chronicleOnly.Visible = search.Visible = false;      // nothing else to read yet
     }
 
     /// <summary>Opens the book: for `faction`'s history, or the whole book if null.</summary>
@@ -122,6 +128,15 @@ public partial class BookPanel : PanelContainer
     {
         if (text == null)
             return;
+        if (rumours != null)
+        {
+            title!.Text = "Rumours";
+            title.RemoveThemeColorOverride("font_color");
+            text.Text = "What the founders heard before setting out. Rumours, not knowledge: they may be out of date.\n\n"
+                + string.Join("\n\n", rumours.Select(r => "\u2022 " + r))
+                + (rumours.Count == 0 ? "No word of anyone." : "");
+            return;
+        }
         foreach (var child in card!.GetChildren())
             child.QueueFree();
         if (Faction is int f)

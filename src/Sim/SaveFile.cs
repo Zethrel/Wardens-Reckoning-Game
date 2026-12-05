@@ -24,7 +24,8 @@ public static class SaveFile
     // 7: migration (the towns the game founded, who farms each region, the new routes, the free land left, the own
     // site scores worked out, the names given). 8: attunement (every patch's mark and what the marks have done; the
     // rift names used; and each war's great rituals; 8c and 9a add parts that an older save of version 8 lacks and
-    // reads as none: the founded paths and founders, the hidden metal, the signs, the mines found).
+    // reads as none: the founded paths and founders, the hidden metal, the signs, the mines found; step 38 adds
+    // "whole_world", which a save without it reads as true: it was started when the whole world was always shown).
     public const int Version = 8;
 
     public static void Write(string path, Game game)
@@ -75,6 +76,7 @@ public static class SaveFile
             ["history_seed"] = world.HistorySeed,
             ["export_years"] = world.ExportYears,
             ["seed"] = game.Seed,
+            ["whole_world"] = game.WholeWorld,
             ["year"] = game.Year,
             ["towns"] = new JsonArray(game.Towns.Select(t => (JsonNode)new JsonObject
             {
@@ -283,7 +285,7 @@ public static class SaveFile
             throw new WorldFileException("the world at " + worldPath + " is not the one this game was played on " +
                                          "(it was exported again with other seeds or years)");
 
-        var game = new Game(world, (long)save["seed"]!);
+        var game = new Game(world, (long)save["seed"]!) { WholeWorld = (bool?)save["whole_world"] ?? true };
         var regions = world.Borders(world.Years);
         foreach (var node in save["years"]!.AsArray())
         {

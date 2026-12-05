@@ -16,6 +16,10 @@ public static class Settings
 
     public static bool Fullscreen { get; set; }
 
+    /// <summary>"Show the whole world" (step 38, library Review 52 K3): a new game shows every faction, town and the
+    /// whole book from the start, as before Review 52. Off by default: the world is hidden until discovered.</summary>
+    public static bool ShowWholeWorld { get; set; }
+
     /// <summary>How strongly the borders are coloured over the land, from 0 (not at all) to 255 (solid).
     /// The first value is the history atlas's, 105.</summary>
     public static int BorderAlpha { get; set; } = 105;
@@ -48,6 +52,7 @@ public static class Settings
         if (config.Load(File) != Error.Ok)
             return;                             // the first time there is no file yet
         LastWorld = config.GetValue("game", "last_world", "").AsString();
+        ShowWholeWorld = config.GetValue("game", "show_whole_world", false).AsBool();
         Fullscreen = config.GetValue("display", "fullscreen", false).AsBool();
         BorderAlpha = Math.Clamp(config.GetValue("map", "border_alpha", 105).AsInt32(), 0, 255);
         YearsPerSecond = Math.Clamp(config.GetValue("game", "years_per_second", 2.0).AsDouble(), 0.5, 20);
@@ -62,6 +67,7 @@ public static class Settings
     {
         var config = new ConfigFile();
         config.SetValue("game", "last_world", LastWorld);
+        config.SetValue("game", "show_whole_world", ShowWholeWorld);
         config.SetValue("display", "fullscreen", Fullscreen);
         config.SetValue("map", "border_alpha", BorderAlpha);
         config.SetValue("game", "years_per_second", YearsPerSecond);

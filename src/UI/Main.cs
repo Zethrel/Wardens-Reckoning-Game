@@ -60,7 +60,7 @@ public partial class Main : Node
         int season = Array.IndexOf(arguments, "--season");
         int starting = season >= 0 && season + 1 < arguments.Length && int.TryParse(arguments[season + 1], out int s) && s is >= 0 and < 4 ? s : 0;
         if (found >= 0 && found + 1 < arguments.Length && screen is MapScreen founding && int.TryParse(arguments[found + 1], out int site))
-            FoundColony(founding.World, site, starting);
+            FoundColony(founding.World, site, starting, WholeWorldAsked);
         if (Array.IndexOf(arguments, "--save") >= 0 && screen is ColonyScreen savingColony)
             GD.Print(savingColony.Save());
         // `-- --colony <save>` loads a saved colony.
@@ -166,14 +166,18 @@ public partial class Main : Node
         string note = "";
         try
         {
-            game = new Game(world, SeedFromArguments() ?? Game.NewSeed());
+            game = new Game(world, SeedFromArguments() ?? Game.NewSeed()) { WholeWorld = WholeWorldAsked };
         }
         catch (WorldFileException e)
         {
             note = "Only to look at: " + e.Message;
         }
-        Show(new MapScreen(this, world, game, note));
+        Show(new MapScreen(this, world, game, note, game?.WholeWorld ?? WholeWorldAsked));
     }
+
+    /// <summary>Whether a new game shows the whole world (step 38, library Review 52 K3): the main menu's "Show the
+    /// whole world", or `-- --whole-world` for testing.</summary>
+    static bool WholeWorldAsked => Settings.ShowWholeWorld || Array.IndexOf(OS.GetCmdlineUserArgs(), "--whole-world") >= 0;
 
     /// <summary>Loads a saved game; back to the main menu with the reason if it cannot.</summary>
     public void LoadGame(string path)
@@ -189,7 +193,7 @@ public partial class Main : Node
             return;
         }
         GetTree().Paused = false;
-        Show(new MapScreen(this, game.World, game));
+        Show(new MapScreen(this, game.World, game, "", game.WholeWorld));
     }
 
     /// <summary>The colony's content (content/*.json in the game's folder), checked; null, with the main menu
@@ -229,7 +233,7 @@ public partial class Main : Node
     /// on the first day of Year 1, with the colony's own seed (drawn at random, or `-- --seed`). Back to the main
     /// menu with the reason if the map cannot be read.
     /// </summary>
-    public void FoundColony(ExportedWorld world, int site, int season = 0)
+    public void FoundColony(ExportedWorld world, int site, int season = 0, bool whole = false)
     {
         if (LoadContent() is not Content content)
             return;
@@ -240,6 +244,8 @@ public partial class Main : Node
             long seed = SeedFromArguments() ?? Game.NewSeed();
             // It begins in the season the player chose (step 33, library Review 50 S1), spring by default.
             colony = Founding.Found(seed, Founding.Start(season), content, map).Colony;
+            // What it knows of the world (step 38): the whole world only if the game shows it.
+            colony.Knowledge = new WorldKnowledge(whole);
         }
         catch (Exception e) when (e is WorldFileException or ArgumentException or IOException)
         {

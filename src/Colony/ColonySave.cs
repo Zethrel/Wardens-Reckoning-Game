@@ -85,7 +85,9 @@ public static class ColonySave
     // emptying }; each of its tiles an inventory of its own, with "pile": the stockpile's number and its tile as
     // "area"; a stockpile's own "accepts" and "emptying" are its tiles'. An inventory's "loose": a load put down
     // where it was (a store being emptied). A tile holds one good, no liquid, and no more than fits.
-    public const int Version = 32;
+    // 33 (step 38, library Review 52): "knowledge": what the colony knows of the world beyond it: "whole" (the game
+    // shows the whole world), and the "factions" and "towns" it knows of, by number (none yet: nothing discovers).
+    public const int Version = 33;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -97,6 +99,12 @@ public static class ColonySave
         ["seed"] = colony.Seed.ToString(CultureInfo.InvariantCulture),
         ["founded"] = colony.Founded.Tick,
         ["now"] = colony.Now.Tick,
+        ["knowledge"] = new JsonObject
+        {
+            ["whole"] = colony.Knowledge.Whole,
+            ["factions"] = new JsonArray(colony.Knowledge.Factions.Select(f => (JsonNode?)f).ToArray()),
+            ["towns"] = new JsonArray(colony.Knowledge.Towns.Select(t => (JsonNode?)t).ToArray()),
+        },
         ["ids"] = new JsonObject(colony.Ids.Last.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)JsonValue.Create(p.Value)))),
         ["dice"] = new JsonObject(colony.AllDice.Select(p => KeyValuePair.Create(p.Key,
             (JsonNode?)new JsonArray(p.Value.State.Select(n => (JsonNode?)n.ToString(CultureInfo.InvariantCulture)).ToArray())))),
@@ -428,6 +436,7 @@ public static class ColonySave
             throw new ColonySaveException("it holds work (workers, workshops, jobs), which needs the colony's content to load");
         var colony = new Colony(seed, new Moment(founded), save["work"] is null ? null : content);
         colony.SetNow(new Moment(now));
+        colony.Knowledge = ReadKnowledge(Get<JsonObject>(save, "knowledge"));
         var ids = Get<JsonObject>(save, "ids");
         try
         {
@@ -456,6 +465,20 @@ public static class ColonySave
         if (colony.Work != null)
             ReadWork(Get<JsonObject>(save, "work"), colony, content!);
         return colony;
+    }
+
+    // What the colony knows of the world (step 38): numbers of 0 or more, each once.
+    static WorldKnowledge ReadKnowledge(JsonObject node)
+    {
+        var knowledge = new WorldKnowledge(Get<bool>(node, "whole"));
+        foreach (var (key, into) in new[] { ("factions", knowledge.Factions), ("towns", knowledge.Towns) })
+            foreach (var n in Get<JsonArray>(node, key))
+            {
+                long number = Number(n, "knowledge." + key);
+                if (number < 0 || number > int.MaxValue || !into.Add((int)number))
+                    throw new ColonySaveException("knowledge." + key + " holds " + number + " twice or out of range");
+            }
+        return knowledge;
     }
 
     static void ReadWork(JsonObject work, Colony colony, Content content)

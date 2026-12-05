@@ -18,6 +18,10 @@ public sealed class Colony
     /// <summary>When the colony was founded.</summary>
     public Moment Founded { get; }
 
+    /// <summary>What the colony knows of the world beyond it (step 38, library Review 52): only the land and the
+    /// rumours, unless it was founded with the whole world shown.</summary>
+    public WorldKnowledge Knowledge { get; set; } = new();
+
     /// <summary>The colony's time now.</summary>
     public Moment Now { get; private set; }
 

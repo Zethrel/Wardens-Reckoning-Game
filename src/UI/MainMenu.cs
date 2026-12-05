@@ -29,6 +29,12 @@ public partial class MainMenu : Control
         column.AddChild(Ui.Button("Open a world...", PickWorld));
         if (Settings.LastWorld != "" && File.Exists(Settings.LastWorld))
             column.AddChild(Ui.Button("Open the last world", () => main.OpenWorld(Settings.LastWorld), Settings.LastWorld));
+        // Step 38 (library Review 52 K3): a new game hides the world's peoples until they are discovered, unless this
+        // is ticked. Remembered for next time; each game keeps the choice it was started with.
+        var whole = new CheckBox { Text = "Show the whole world", ButtonPressed = Settings.ShowWholeWorld,
+                                   TooltipText = "For a new game: show every faction, town and the whole book from the start.\nOff: the founders know only the land and a few rumours." };
+        whole.Toggled += on => { Settings.ShowWholeWorld = on; Settings.Save(); };
+        column.AddChild(whole);
         column.AddChild(Ui.Button("Load a game", OpenLoad));
         column.AddChild(Ui.Button("Load a colony", () => OpenLoad(LoadPanel.Colonies(main)),
                                   "Colonies are founded from a world's map: open a world, then pick a founding site"));

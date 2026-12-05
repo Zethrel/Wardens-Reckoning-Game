@@ -23,6 +23,10 @@ public partial class MapView : Node2D
 
     public int Year { get; private set; } = -1;
 
+    /// <summary>The hidden world (step 38, library Review 52): only the terrain and the founding sites are drawn,
+    /// no borders and no towns, and towns can't be clicked.</summary>
+    public bool Hidden { get; init; }
+
     public MapView() : this(null!) { }
 
     public MapView(ExportedWorld world)
@@ -80,7 +84,7 @@ public partial class MapView : Node2D
         world.FoundingSites.FirstOrDefault(s => Math.Abs(point.X - (s.X + 0.5f)) + Math.Abs(point.Y - (s.Y + 0.5f)) <= SiteSize);
 
     /// <summary>The town drawn at map point `point` in the year shown (the topmost, as drawn last), or null.</summary>
-    public TownDrawing? TownAt(Vector2 point) => MapYear.TownAt(towns, point.X, point.Y, side);
+    public TownDrawing? TownAt(Vector2 point) => Hidden ? null : MapYear.TownAt(towns, point.X, point.Y, side);
 
     /// <summary>Shows `year`: the borders and towns as they were then.</summary>
     public void ShowYear(int year)
@@ -92,6 +96,13 @@ public partial class MapView : Node2D
     /// <summary>Draws the current year again (after a setting changed).</summary>
     public void Redraw()
     {
+        if (Hidden)
+        {
+            // Nothing of the peoples: no borders, no towns. The founding sites are drawn by DrawTowns.
+            towns = new List<TownDrawing>();
+            townLayer?.QueueRedraw();
+            return;
+        }
         Pictures.BordersInto(borderBytes, world, world.Borders(Year), land, (byte)Settings.BorderAlpha);
         var image = Image.CreateFromData(world.Size, world.Size, false, Image.Format.Rgba8, borderBytes);
         if (borderTexture == null)

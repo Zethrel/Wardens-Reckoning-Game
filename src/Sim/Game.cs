@@ -151,6 +151,11 @@ public sealed class Game
     /// play out the same.</summary>
     public long Seed { get; }
 
+    /// <summary>Whether this game shows the whole world: every faction, town and the whole book (step 38, library
+    /// Review 52 K3). Chosen when the game starts ("Show the whole world"), saved with it; off, the player sees the
+    /// land and the rumours only, until what is out there is discovered.</summary>
+    public bool WholeWorld { get; set; }
+
     /// <summary>The last year run (at the start, the export's last year).</summary>
     public int Year { get; set; }
 
