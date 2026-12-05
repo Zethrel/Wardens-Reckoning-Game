@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using WardensReckoning.Sim;
+using WardensReckoning.World;
 
 namespace WardensReckoning.Colony;
 
@@ -87,7 +88,9 @@ public static class ColonySave
     // where it was (a store being emptied). A tile holds one good, no liquid, and no more than fits.
     // 33 (step 38, library Review 52): "knowledge": what the colony knows of the world beyond it: "whole" (the game
     // shows the whole world), and the "factions" and "towns" it knows of, by number (none yet: nothing discovers).
-    public const int Version = 33;
+    // 34 (step 42, library Review 56): "world": { "years_before": the world's year before the colony's first,
+    // "game": the world running beside it, as a game save holds it (SaveFile.ToJson), or null }.
+    public const int Version = 34;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -104,6 +107,11 @@ public static class ColonySave
             ["whole"] = colony.Knowledge.Whole,
             ["factions"] = new JsonArray(colony.Knowledge.Factions.Select(f => (JsonNode?)f).ToArray()),
             ["towns"] = new JsonArray(colony.Knowledge.Towns.Select(t => (JsonNode?)t).ToArray()),
+        },
+        ["world"] = new JsonObject
+        {
+            ["years_before"] = colony.YearsBefore,
+            ["game"] = colony.World == null ? null : SaveFile.ToJson(colony.World),
         },
         ["ids"] = new JsonObject(colony.Ids.Last.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)JsonValue.Create(p.Value)))),
         ["dice"] = new JsonObject(colony.AllDice.Select(p => KeyValuePair.Create(p.Key,
@@ -437,6 +445,7 @@ public static class ColonySave
         var colony = new Colony(seed, new Moment(founded), save["work"] is null ? null : content);
         colony.SetNow(new Moment(now));
         colony.Knowledge = ReadKnowledge(Get<JsonObject>(save, "knowledge"));
+        ReadWorld(Get<JsonObject>(save, "world"), colony);
         var ids = Get<JsonObject>(save, "ids");
         try
         {
@@ -465,6 +474,31 @@ public static class ColonySave
         if (colony.Work != null)
             ReadWork(Get<JsonObject>(save, "work"), colony, content!);
         return colony;
+    }
+
+    // The world beside the colony (step 42): its year before the colony's, and the world itself, read as a game save
+    // is. It needs the export the world came from, still where it was when the colony was founded.
+    static void ReadWorld(JsonObject node, Colony colony)
+    {
+        int before = Get<int>(node, "years_before");
+        if (before < 0)
+            throw new ColonySaveException("world.years_before is " + before + ", below 0");
+        Game? game = null;
+        if (node["game"] is JsonObject saved)
+        {
+            try
+            {
+                game = SaveFile.FromJson(saved, "its world");
+            }
+            catch (WorldFileException e)
+            {
+                throw new ColonySaveException("its world could not be read: " + e.Message);
+            }
+            if (game.Year != before + colony.Now.Year - 1)
+                throw new ColonySaveException("its world is in year " + game.Year + " but the colony in year "
+                                              + (before + colony.Now.Year) + " (the world should have run to the year before)");
+        }
+        colony.Join(game, before);
     }
 
     // What the colony knows of the world (step 38): numbers of 0 or more, each once.

@@ -188,9 +188,9 @@ public static class Inspect
         if (w.Lacking != null)
             lines.Add(new Line("Lacking", w.Lacking));
         if (w.Illness is Illness illness && work.Ill(w))
-            lines.Add(new Line("Unwell", illness.Name + ": working slower, thirsty and tired; until " + new Moment(illness.Ends)));
+            lines.Add(new Line("Unwell", illness.Name + ": working slower, thirsty and tired; until " + colony.Shown(new Moment(illness.Ends))));
         else if (trace && w.Illness is Illness coming)
-            lines.Add(new Line("Trace", "caught " + coming.Name.ToLowerInvariant() + ", shows " + new Moment(coming.Shows)));
+            lines.Add(new Line("Trace", "caught " + coming.Name.ToLowerInvariant() + ", shows " + colony.Shown(new Moment(coming.Shows))));
         return new Inspection(w.Name, lines);
     }
 
@@ -225,8 +225,8 @@ public static class Inspect
         if (trace)
             diagnostics.Add(new Line("Trace", why.Trace));
         if (trace)
-            diagnostics.Add(new Line("Trace", "at (" + Number(w.X) + ", " + Number(w.Y) + "); thinks next at " + new Moment(w.NextThink)
-                                              + (w.BetweenSince is long since ? "; between jobs since " + new Moment(since) : "")));
+            diagnostics.Add(new Line("Trace", "at (" + Number(w.X) + ", " + Number(w.Y) + "); thinks next at " + colony.Shown(new Moment(w.NextThink))
+                                              + (w.BetweenSince is long since ? "; between jobs since " + colony.Shown(new Moment(since)) : "")));
         return new ColonistCard(
             w.Name, Status(work, w), Text("Schedule"), Text("Doing"), needs,
             lines.Where(l => l.Label is "Lacking" or "Unwell").ToList(),
@@ -400,7 +400,7 @@ public static class Inspect
             if (work?.WhyNotBoiled(inventory.Id) is string why)
                 lines.Add(new Line("Boiling", why));
             if (trace && spring && work!.SourceOf(inventory.Id) is { FouledUntil: long until } fouled)
-                lines.Add(new Line("Trace", "fouled until " + new Moment(until) + (fouled.Sign is string s ? "; sign: " + s + (fouled.SignSeen ? " (seen)" : "") : "; no sign")));
+                lines.Add(new Line("Trace", "fouled until " + colony.Shown(new Moment(until)) + (fouled.Sign is string s ? "; sign: " + s + (fouled.SignSeen ? " (seen)" : "") : "; no sign")));
         }
         // A workplace (step 28b: the sawhorse): its order, what it has at hand and has made, and why it waits.
         foreach (var site in work?.Sites.Where(s => Ground.TileOf(s.X, s.Y) == (x, y)) ?? Array.Empty<Site>())

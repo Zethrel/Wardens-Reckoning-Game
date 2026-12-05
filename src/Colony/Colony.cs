@@ -8,7 +8,8 @@ namespace WardensReckoning.Colony;
 /// can write all of it and the same colony with the same commands always comes out the same (FP-07):
 /// - the clock (`Now`), which moves only when `Run` is called;
 /// - the identifier counters (`Ids`);
-/// - every system's dice (`DiceFor`), each made from the colony's seed and the system's name, as the history's are.
+/// - every system's dice (`DiceFor`), each made from the colony's seed and the system's name, as the history's are;
+/// - the world beside it (`World`, step 42), which runs one year at each of the colony's new years.
 /// </summary>
 public sealed class Colony
 {
@@ -21,6 +22,41 @@ public sealed class Colony
     /// <summary>What the colony knows of the world beyond it (step 38, library Review 52): only the land and the
     /// rumours, unless it was founded with the whole world shown.</summary>
     public WorldKnowledge Knowledge { get; set; } = new();
+
+    /// <summary>
+    /// The world the colony was founded in, running on beside it (step 42, library Review 56), or null: a colony
+    /// founded on a world that cannot run on (an export without "continue"), or one made without a world (the
+    /// tests). The world is the history's `Game`: its factions, towns and wars, a year at a time. Nothing passes
+    /// between it and the colony yet (Y3): the world does not know of the colony, and the colony only keeps the
+    /// world's years turning.
+    /// </summary>
+    public Game? World { get; private set; }
+
+    /// <summary>
+    /// The world's year before the colony's first (Y1): 300 for a colony founded in a world whose history ends in
+    /// year 300, so the colony's first year shows as 301. 0 for a colony made without a world, which shows Year 1.
+    /// The colony's clock still counts from its own Year 1; this is only added where a year is shown.
+    /// </summary>
+    public int YearsBefore { get; private set; }
+
+    /// <summary>
+    /// Joins the colony to its world (once, at its founding, before it runs; or when a save is loaded): `game` runs
+    /// on beside it (null: a world that cannot run on), and the colony's years follow `worldYear`, the world's last
+    /// year (game.Year with a game).
+    /// </summary>
+    public void Join(Game? game, int worldYear)
+    {
+        if (game != null && game.Year != worldYear + Now.Year - 1)
+            throw new InvalidOperationException("the world is in year " + game.Year + ", the colony in " + (worldYear + Now.Year));
+        World = game;
+        YearsBefore = worldYear;
+    }
+
+    /// <summary>The world's year of a moment: its year counted from the colony's founding, plus `YearsBefore`.</summary>
+    public int YearOf(Moment moment) => moment.Year + YearsBefore;
+
+    /// <summary>A moment as the player sees it, with the world's year: "1st of Aven, Year 301, 08:00".</summary>
+    public string Shown(Moment moment) => moment.Shown(YearsBefore);
 
     /// <summary>The colony's time now.</summary>
     public Moment Now { get; private set; }
@@ -83,6 +119,9 @@ public sealed class Colony
     /// <summary>
     /// Runs the colony on by `ticks` seconds, one tick at a time: each second the work is done (Work.Tick: the
     /// walking every second, everything else on the whole minutes), then `eachTick`, if given (for the tests).
+    ///
+    /// At midnight on the first day of a year (a tick that is a whole number of years) the world runs the year just
+    /// lived (step 42, Review 56 Y2): at the start of 302 it runs 301. `%` is the remainder, as in Python.
     /// </summary>
     public void Run(long ticks, Action<Colony>? eachTick = null)
     {
@@ -91,6 +130,8 @@ public sealed class Colony
         for (long i = 0; i < ticks; i++)
         {
             Now = Now.After(1);
+            if (World != null && Now.Tick % Calendar.TicksPerYear == 0)
+                YearCore.RunYear(World);
             Work?.Tick();
             eachTick?.Invoke(this);
         }

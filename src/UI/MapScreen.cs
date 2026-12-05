@@ -18,6 +18,10 @@ namespace WardensReckoning.UI;
 /// founders know only the land. The map shows the terrain and the founding sites, without borders or towns; the
 /// year bar and the factions' list are gone; the book holds only the rumours (Rumours.Of), which the founding offer
 /// lists too. With "Show the whole world" everything is as before.
+///
+/// Looking only (step 42, library Review 56): from a colony in a world shown whole, the in-game menu's "World map"
+/// opens this screen over the menu with `back` given. The world is shown as it stands, with the years it has run
+/// beside the colony; nothing can be run, founded or saved from it. Back (or Esc) returns to the menu.
 /// </summary>
 public partial class MapScreen : Node
 {
@@ -41,16 +45,22 @@ public partial class MapScreen : Node
     double untilNextYear;
     Control? siteBox;
     CanvasLayer? hudLayer;
+    // Looking only (step 42): what to do to go back; null for the ordinary map screen.
+    readonly Action? back;
 
     /// <summary>The world shown.</summary>
     public ExportedWorld World => world;
+
+    /// <summary>The game on it, or null when it can only be looked at: a colony founded here joins it (step 42).</summary>
+    public Game? Game => game;
 
     public MapScreen() : this(null!, null!, null, "", true) { }
 
     /// <summary>`game` is null when the world cannot be played on; `note` then says why. `whole`: whether the whole
     /// world is shown, or only what the founders know (step 38).</summary>
-    public MapScreen(Main main, ExportedWorld world, Game? game, string note, bool whole)
+    public MapScreen(Main main, ExportedWorld world, Game? game, string note, bool whole, Action? back = null)
     {
+        this.back = back;
         this.main = main;
         this.world = world;
         this.game = game;
@@ -66,8 +76,21 @@ public partial class MapScreen : Node
         // in a SubViewport of its own: a picture inside the layout, with its own camera, that takes the room the
         // panels leave and grows when the book is closed.
         var hud = new CanvasLayer();
+        if (back != null)
+        {
+            // Looking only: over the in-game menu (layer 10), and working while the colony is paused.
+            hud.Layer = 20;
+            ProcessMode = ProcessModeEnum.Always;
+        }
         AddChild(hud);
         hudLayer = hud;
+        if (back != null)
+        {
+            // Looking only: an opaque backdrop, so the colony behind does not show through the panels.
+            var backdrop = new ColorRect { Color = new Color(0.1f, 0.1f, 0.1f) };
+            backdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            hud.AddChild(backdrop);
+        }
         var screen = new VBoxContainer();
         screen.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         screen.AddThemeConstantOverride("separation", 0);
@@ -88,7 +111,8 @@ public partial class MapScreen : Node
         frame.AddChild(view);
         map = new MapView(world) { Hidden = !whole };
         map.TownClicked += town => { if (whole && town.Faction is int f) OpenFaction(f); };
-        map.SiteClicked += OpenSite;
+        if (back == null)
+            map.SiteClicked += OpenSite;
         view.AddChild(map);
         view.AddChild(new MapCamera(world.Size));
 
@@ -139,11 +163,23 @@ public partial class MapScreen : Node
             row.GetChild<Label>(row.GetChildCount() - 1).HorizontalAlignment = HorizontalAlignment.Right;
         }
 
-        var menuLayer = new CanvasLayer { Layer = 10 };
-        AddChild(menuLayer);
-        var menu = new PauseMenu(main, game == null ? null : Save);
-        menu.SettingsChanged += () => map.Redraw();
-        menuLayer.AddChild(menu);
+        if (back != null)
+        {
+            // Looking only: nothing to run, and a way back instead of the in-game menu.
+            play.Visible = next.Visible = false;
+            var leave = new Button { Text = "Back", FocusMode = Control.FocusModeEnum.None, TooltipText = "Back to the menu (Esc)" };
+            leave.Pressed += back;
+            row.AddChild(leave);
+            row.MoveChild(leave, 0);
+        }
+        else
+        {
+            var menuLayer = new CanvasLayer { Layer = 10 };
+            AddChild(menuLayer);
+            var menu = new PauseMenu(main, game == null ? null : Save);
+            menu.SettingsChanged += () => map.Redraw();
+            menuLayer.AddChild(menu);
+        }
 
         ShowLegend();
     }
@@ -224,7 +260,13 @@ public partial class MapScreen : Node
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (game == null || !whole)
+        if (back != null && key.Keycode == Key.Escape)
+        {
+            back();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (game == null || !whole || back != null)
             return;
         if (key.Keycode == Key.Space)
             TogglePlay();
@@ -342,7 +384,7 @@ public partial class MapScreen : Node
                 column.AddChild(said);
             }
         }
-        var found = Ui.Button("Found a colony here", () => main.FoundColony(world, site.Site, season.Selected, whole));
+        var found = Ui.Button("Found a colony here", () => main.FoundColony(world, game, site.Site, season.Selected, whole));
         column.AddChild(found);
         column.AddChild(Ui.Button("Not here", CloseSite));
         found.GrabFocus();

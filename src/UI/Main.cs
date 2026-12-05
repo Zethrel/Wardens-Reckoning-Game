@@ -60,7 +60,7 @@ public partial class Main : Node
         int season = Array.IndexOf(arguments, "--season");
         int starting = season >= 0 && season + 1 < arguments.Length && int.TryParse(arguments[season + 1], out int s) && s is >= 0 and < 4 ? s : 0;
         if (found >= 0 && found + 1 < arguments.Length && screen is MapScreen founding && int.TryParse(arguments[found + 1], out int site))
-            FoundColony(founding.World, site, starting, WholeWorldAsked);
+            FoundColony(founding.World, founding.Game, site, starting, WholeWorldAsked);
         if (Array.IndexOf(arguments, "--save") >= 0 && screen is ColonyScreen savingColony)
             GD.Print(savingColony.Save());
         // `-- --colony <save>` loads a saved colony.
@@ -230,10 +230,12 @@ public partial class Main : Node
 
     /// <summary>
     /// Founds a colony at founding site `site` of `world` (step 18a): the founders arrive on its local map at 08:00
-    /// on the first day of Year 1, with the colony's own seed (drawn at random, or `-- --seed`). Back to the main
-    /// menu with the reason if the map cannot be read.
+    /// on the first day of the colony's first year, with the colony's own seed (drawn at random, or `-- --seed`).
+    /// It joins `game`, the world as the map showed it (step 42, library Review 56): its first year is the one after
+    /// the world's last, and the world runs on beside it; with no game (a world that cannot run on), the world
+    /// stands still. Back to the main menu with the reason if the map cannot be read.
     /// </summary>
-    public void FoundColony(ExportedWorld world, int site, int season = 0, bool whole = false)
+    public void FoundColony(ExportedWorld world, Game? game, int site, int season = 0, bool whole = false)
     {
         if (LoadContent() is not Content content)
             return;
@@ -246,6 +248,8 @@ public partial class Main : Node
             colony = Founding.Found(seed, Founding.Start(season), content, map).Colony;
             // What it knows of the world (step 38): the whole world only if the game shows it.
             colony.Knowledge = new WorldKnowledge(whole);
+            // Its years follow the world's (step 42).
+            colony.Join(game, game?.Year ?? world.Years);
         }
         catch (Exception e) when (e is WorldFileException or ArgumentException or IOException)
         {

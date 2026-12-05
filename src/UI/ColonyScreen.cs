@@ -197,7 +197,11 @@ public partial class ColonyScreen : Node
 
         var menuLayer = new CanvasLayer { Layer = 10 };
         AddChild(menuLayer);
-        menuLayer.AddChild(new PauseMenu(main, Save, LoadPanel.Colonies));
+        // "World map" (step 42): only for a colony in a world that runs on and is shown whole.
+        Func<Action, Node>? worldMap = Colony.World is WardensReckoning.Sim.Game world && Colony.Knowledge.Whole
+            ? back => new MapScreen(main, world.World, world, "", true, back)
+            : null;
+        menuLayer.AddChild(new PauseMenu(main, Save, LoadPanel.Colonies, worldMap));
 
         ShowSpeed();
         newsShown = Colony.Work!.Told.Count;
@@ -227,7 +231,7 @@ public partial class ColonyScreen : Node
         FitBuildPanel();
         FollowManage();                      // the management panels (step 26e, ColonyScreen.Manage.cs)
         ShowCommandBar();                    // the selection, the command counter, the bar's pennants (step 29a)
-        clock!.Text = Colony.Now.WithSeconds;
+        clock!.Text = Colony.Now.ShownWithSeconds(Colony.YearsBefore);   // with the world's year (step 42)
         // Anything the session has to tell (a failed autosave, a warning about a loaded save) is shown on the bar.
         if (session.Reports.Count > reportsShown)
         {
@@ -241,7 +245,7 @@ public partial class ColonyScreen : Node
         if (told.Count > newsShown)
         {
             said!.Text = told[^1].Text;
-            said.TooltipText = string.Join("\n", told.TakeLast(10).Select(n => new Moment(n.Tick) + ": " + n.Text));
+            said.TooltipText = string.Join("\n", told.TakeLast(10).Select(n => Colony.Shown(new Moment(n.Tick)) + ": " + n.Text));
             newsShown = told.Count;
         }
         // The inspector is written again four times a second, so what it shows follows the colony; the alerts and
@@ -668,7 +672,7 @@ public partial class ColonyScreen : Node
     public string Save()
     {
         var now = Colony.Now;
-        string file = string.Format("{0}-year-{1}-month-{2:00}-day-{3:00}-{4:00}{5:00}.json", name, now.Year, now.Month,
+        string file = string.Format("{0}-year-{1}-month-{2:00}-day-{3:00}-{4:00}{5:00}.json", name, Colony.YearOf(now), now.Month,
                                     now.DayOfMonth, now.Hour, now.Minute);
         Directory.CreateDirectory(Saves.ColonyFolder);
         return session.SaveAs(Path.Combine(Saves.ColonyFolder, file)) ? "Saved as " + file : "Could not save: " + session.Reports[^1];

@@ -136,14 +136,27 @@ public readonly record struct Moment(long Tick)
     public string Clock => Hour.ToString("00", CultureInfo.InvariantCulture) + ":" + Minute.ToString("00", CultureInfo.InvariantCulture)
                            + ":" + Second.ToString("00", CultureInfo.InvariantCulture);
 
-    /// <summary>As the library shows a date: "14th of Orven, Year 12, 06:30".</summary>
-    public override string ToString() =>
-        Ordinal(DayOfMonth) + " of " + Calendar.MonthNames[Month - 1] + ", Year " + Year.ToString(CultureInfo.InvariantCulture)
-        + ", " + Hour.ToString("00", CultureInfo.InvariantCulture) + ":" + Minute.ToString("00", CultureInfo.InvariantCulture);
+    /// <summary>As the library shows a date: "14th of Orven, Year 12, 06:30". The year counted from the colony's
+    /// founding year, Year 1; a colony in a world shows the world's year instead (`Shown`).</summary>
+    public override string ToString() => Shown(0);
 
     /// <summary>As the colony screen's bar shows it, with the seconds: "14th of Orven, Year 12, 06:30:15".</summary>
-    public string WithSeconds =>
-        Ordinal(DayOfMonth) + " of " + Calendar.MonthNames[Month - 1] + ", Year " + Year.ToString(CultureInfo.InvariantCulture) + ", " + Clock;
+    public string WithSeconds => ShownWithSeconds(0);
+
+    /// <summary>
+    /// The date with the world's year (step 42, library Review 56 Y1): `yearsBefore` years are added to the year
+    /// counted from the colony's founding. A colony founded in a world whose history ends in year 300 has
+    /// yearsBefore 300, so its first year shows as 301: "1st of Aven, Year 301, 08:00". The tick itself never
+    /// changes; only what is shown.
+    /// </summary>
+    public string Shown(int yearsBefore) => Date(yearsBefore) + ", " + Clock[..5];
+
+    /// <summary>The same, with the seconds: "1st of Aven, Year 301, 08:00:00".</summary>
+    public string ShownWithSeconds(int yearsBefore) => Date(yearsBefore) + ", " + Clock;
+
+    // "14th of Orven, Year 12".
+    string Date(int yearsBefore) =>
+        Ordinal(DayOfMonth) + " of " + Calendar.MonthNames[Month - 1] + ", Year " + (Year + yearsBefore).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>1st, 2nd, 3rd, 4th... 11th, 12th, 13th, 21st, 22nd.</summary>
     public static string Ordinal(int n)

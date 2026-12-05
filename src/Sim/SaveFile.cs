@@ -28,7 +28,19 @@ public static class SaveFile
     // "whole_world", which a save without it reads as true: it was started when the whole world was always shown).
     public const int Version = 8;
 
+    /// <summary>Writes `game` to a file at `path`.</summary>
     public static void Write(string path, Game game)
+    {
+        var save = ToJson(game);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        // Written to a new file first and then moved over the old, so a crash while saving never leaves half a save.
+        string fresh = path + ".new";
+        File.WriteAllText(fresh, save.ToJsonString(new JsonSerializerOptions { WriteIndented = false }));
+        File.Move(fresh, path, overwrite: true);
+    }
+
+    /// <summary>`game` as JSON: what a save file holds, and what a colony's save holds of its world (step 42).</summary>
+    public static JsonObject ToJson(Game game)
     {
         var world = game.World;
         var years = new JsonArray();
@@ -201,11 +213,7 @@ public static class SaveFile
             }).ToArray()),
             ["years"] = years,
         };
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        // Written to a new file first and then moved over the old, so a crash while saving never leaves half a save.
-        string fresh = path + ".new";
-        File.WriteAllText(fresh, save.ToJsonString(new JsonSerializerOptions { WriteIndented = false }));
-        File.Move(fresh, path, overwrite: true);
+        return save;
     }
 
     // A faction the game founded, as the world's records list it, and back.
@@ -268,6 +276,13 @@ public static class SaveFile
         {
             throw new WorldFileException(path + " is not a save: " + e.Message);
         }
+        return FromJson(save, path);
+    }
+
+    /// <summary>Reads a game from its JSON (a save file's, or a colony save's world, step 42); `path` names where it
+    /// came from in the messages. Refused (WorldFileException) as `Read` is.</summary>
+    public static Game FromJson(JsonObject save, string path)
+    {
         if ((string?)save["format"] != Format)
             throw new WorldFileException(path + " is not a save of this game");
         if (save["version"] is not JsonValue v || !v.TryGetValue(out int version) || version > Version)
