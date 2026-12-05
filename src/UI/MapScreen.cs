@@ -19,9 +19,10 @@ namespace WardensReckoning.UI;
 /// year bar and the factions' list are gone; the book holds only the rumours (Rumours.Of), which the founding offer
 /// lists too. With "Show the whole world" everything is as before.
 ///
-/// Looking only (step 42, library Review 56): from a colony in a world shown whole, the in-game menu's "World map"
-/// opens this screen over the menu with `back` given. The world is shown as it stands, with the years it has run
-/// beside the colony; nothing can be run, founded or saved from it. Back (or Esc) returns to the menu.
+/// Looking only (step 42, library Review 56; on the colony bar since step 43, Review 57): from a colony in a world
+/// shown whole, the bar's "World" (or M) opens this screen over the colony with `back` given. The world is shown as
+/// it stands, with the years it has run beside the colony; nothing can be run, founded or saved from it. Back, Esc or
+/// M return to the colony.
 /// </summary>
 public partial class MapScreen : Node
 {
@@ -78,7 +79,7 @@ public partial class MapScreen : Node
         var hud = new CanvasLayer();
         if (back != null)
         {
-            // Looking only: over the in-game menu (layer 10), and working while the colony is paused.
+            // Looking only: over the colony and its menu (layer 10), and working while the colony is paused.
             hud.Layer = 20;
             ProcessMode = ProcessModeEnum.Always;
         }
@@ -167,7 +168,7 @@ public partial class MapScreen : Node
         {
             // Looking only: nothing to run, and a way back instead of the in-game menu.
             play.Visible = next.Visible = false;
-            var leave = new Button { Text = "Back", FocusMode = Control.FocusModeEnum.None, TooltipText = "Back to the menu (Esc)" };
+            var leave = new Button { Text = "Back", FocusMode = Control.FocusModeEnum.None, TooltipText = "Back to the colony (Esc or M)" };
             leave.Pressed += back;
             row.AddChild(leave);
             row.MoveChild(leave, 0);
@@ -260,7 +261,7 @@ public partial class MapScreen : Node
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (back != null && key.Keycode == Key.Escape)
+        if (back != null && key.Keycode is Key.Escape or Key.M)
         {
             back();
             GetViewport().SetInputAsHandled();

@@ -7,7 +7,7 @@ to the map.
 
 - Nothing picked: no inspector at all; the map fills the screen.
 - Something picked: the inspector lies **over** the map's right side.
-- A colonist is shown **compact** at first; **More** (or M) shows everything,
+- A colonist is shown **compact** at first; **More** (or M; U since step 43) shows everything,
   **Less** goes back.
 - **×** (or I) hides it but keeps what is picked; a small **◂ Inspector** tab
   at the right edge (or I again) brings it back.

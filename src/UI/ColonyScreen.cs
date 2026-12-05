@@ -130,7 +130,7 @@ public partial class ColonyScreen : Node
         inspectorTitle.AddThemeFontSizeOverride("font_size", 18);
         inspectorTitle.AddThemeColorOverride("font_color", Ledger.Parchment);
         head.AddChild(inspectorTitle);
-        more = new Button { Text = "More", TooltipText = "Show everything about it (M)", FocusMode = Control.FocusModeEnum.None };
+        more = new Button { Text = "More", TooltipText = "Show everything about it (U)", FocusMode = Control.FocusModeEnum.None };
         more.Pressed += ToggleMore;
         head.AddChild(more);
         var close = new Button { Text = "×", TooltipText = "Hide the inspector; what is picked stays picked (I)", FocusMode = Control.FocusModeEnum.None };
@@ -176,6 +176,9 @@ public partial class ColonyScreen : Node
         Bar(row, "Schedules", "Each colonist's schedule, and the templates (Alt+S)", () => ToggleManage(Manage.Schedules));
         Bar(row, "Work", "Which kinds of work each colonist may do (Alt+W)", () => ToggleManage(Manage.Work));
         Bar(row, "Squads", "Group colonists, to command or select them together (Alt+Q)", () => ToggleManage(Manage.Squads));
+        // The world map (step 43, library Review 57): only with the whole world shown, for now.
+        if (WorldShown)
+            Bar(row, "World", "The world as it stands; the colony waits while it is open (M)", OpenWorldMap);
         // Seeing through the trees (step 27b, B10): every crown faded while it is on; kept in the settings.
         var trees = Bar(row, "Trees", "See through the trees: every crown faded while this is on (or hold V for a moment)", () => { });
         trees.ToggleMode = true;
@@ -197,11 +200,7 @@ public partial class ColonyScreen : Node
 
         var menuLayer = new CanvasLayer { Layer = 10 };
         AddChild(menuLayer);
-        // "World map" (step 42): only for a colony in a world that runs on and is shown whole.
-        Func<Action, Node>? worldMap = Colony.World is WardensReckoning.Sim.Game world && Colony.Knowledge.Whole
-            ? back => new MapScreen(main, world.World, world, "", true, back)
-            : null;
-        menuLayer.AddChild(new PauseMenu(main, Save, LoadPanel.Colonies, worldMap));
+        menuLayer.AddChild(new PauseMenu(main, Save, LoadPanel.Colonies));
 
         ShowSpeed();
         newsShown = Colony.Work!.Told.Count;
@@ -261,6 +260,33 @@ public partial class ColonyScreen : Node
             ShowReached();
             ShowTooltip();
         }
+    }
+
+    // ---- The world map (step 43, library Review 57) -------------------------------------------------------------------
+
+    // Whether the colony has a world to show: one that runs on beside it (step 42) and is shown whole (Review 52 K3).
+    bool WorldShown => Colony.World != null && Colony.Knowledge.Whole;
+
+    MapScreen? worldMap;
+
+    // Opens the world map over the colony (the button, or M). The whole scene tree is paused while it is open, as
+    // the in-game menu pauses it (M2): no ticks run, and the colony carries on at its speed when the map is closed.
+    // The map itself keeps working while paused (MapScreen's looking-only mode sets ProcessMode Always).
+    void OpenWorldMap()
+    {
+        if (worldMap != null || Colony.World is not WardensReckoning.Sim.Game world)
+            return;
+        GetTree().Paused = true;
+        worldMap = new MapScreen(main, world.World, world, "", true, CloseWorldMap);
+        AddChild(worldMap);
+    }
+
+    // Back, Esc or M on the map.
+    void CloseWorldMap()
+    {
+        worldMap?.QueueFree();
+        worldMap = null;
+        GetTree().Paused = false;
     }
 
     void TogglePause() => SetSpeed(session.Speed == Speed.Paused ? lastSpeed : Speed.Paused);
@@ -366,7 +392,7 @@ public partial class ColonyScreen : Node
         ShowInspection();
     }
 
-    // M, More/Less: all the lines, or the brief ones (step 26a).
+    // U, More/Less: all the lines, or the brief ones (step 26a; the key was M until step 43 gave M to the world map).
     void ToggleMore()
     {
         expanded = !expanded;
@@ -409,7 +435,7 @@ public partial class ColonyScreen : Node
         // More/Less is for a colonist's card; a tile shows all it has.
         more!.Visible = card != null;
         more.Text = expanded ? "Less" : "More";
-        more.TooltipText = expanded ? "Show only the main things (M)" : "Show skills, interests, where and what they carry (M)";
+        more.TooltipText = expanded ? "Show only the main things (U)" : "Show skills, interests, where and what they carry (U)";
         if (card != null)
             ShowCard(card);
         else if (shown != null)
@@ -613,8 +639,11 @@ public partial class ColonyScreen : Node
             case Key.I when Picked:
                 ToggleHidden();
                 break;
-            case Key.M when Picked:
+            case Key.U when Picked:
                 ToggleMore();
+                break;
+            case Key.M when WorldShown:
+                OpenWorldMap();
                 break;
             case Key.B:
                 ToggleBuildPanel();
