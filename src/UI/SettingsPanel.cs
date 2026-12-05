@@ -89,6 +89,12 @@ public partial class SettingsPanel : Control
         motion.Toggled += on => Settings.ReducedMotion = on;
         column.AddChild(motion);
 
+        // Step 41, library Review 55: the game pauses by itself on a new serious or middle alert.
+        var alertPause = new CheckBox { Text = "Pause on alerts (a new serious or middle alert pauses the game)",
+                                        ButtonPressed = Settings.PauseOnAlerts };
+        alertPause.Toggled += on => Settings.PauseOnAlerts = on;
+        column.AddChild(alertPause);
+
         column.AddChild(Ui.Button("Close", Close));
     }
 

@@ -15,6 +15,9 @@ namespace WardensReckoning.UI;
 ///   the colony's state): most serious first, at most five, each once for as long as its condition holds. One new in
 ///   the last few seconds is marked. A click goes to the colonist or the place; × puts one away until its condition
 ///   clears (if it comes back later, it is shown again).
+/// - **Pausing on alerts (step 41, library Review 55).** A new serious or middle alert pauses the game by itself, at
+///   any speed, unless "Pause on alerts" is off in the settings (`AlertPause` says which alerts are new). The bar says
+///   "Paused: ..." and the alert is marked as new in the column; Space or a speed button carries on.
 /// </summary>
 public partial class ColonyScreen
 {
@@ -27,6 +30,7 @@ public partial class ColonyScreen
     string alertsShown = "";
     readonly HashSet<string> dismissed = new();
     readonly Dictionary<string, ulong> firstSeen = new();
+    readonly AlertPause alertPause = new();
 
     void MakeNotices(Control middle)
     {
@@ -97,6 +101,24 @@ public partial class ColonyScreen
             tooltipText.Text = words;
             tooltip.ResetSize();             // fit the new words
         }
+    }
+
+    // ---- Pausing on alerts (step 41) -------------------------------------------------------------------------------
+
+    // Each frame: looks for new alerts and, while the game runs and the setting is on, pauses it and says why. It
+    // looks while paused too (an order given while paused can raise an alert), so an alert already seen does not
+    // pause the game again when it is played on. The frame's ticks have already run, so the pause lands at the end
+    // of the frame in which the alert appeared: at ×20 at most 480 ticks, 8 game minutes, after it.
+    void PauseOnAlerts()
+    {
+        var paused = alertPause.Look(Inspect.Alerts(Colony));
+        if (paused.Count == 0 || session.Speed == Speed.Paused || !Settings.PauseOnAlerts)
+            return;
+        SetSpeed(Speed.Paused);
+        said!.Text = AlertPause.Words(paused);
+        said.TooltipText = string.Join("\n", paused.Select(a => a.Text));
+        alertsShown = "";                    // the column made again now, with the new alert marked
+        ShowAlerts();
     }
 
     // ---- Alerts -----------------------------------------------------------------------------------------------------

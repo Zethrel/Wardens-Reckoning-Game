@@ -43,6 +43,10 @@ public static class Settings
     /// <summary>Whether the bar's Trees button was left on (B10: a persistent toggle).</summary>
     public static bool SeeThroughTrees { get; set; }
 
+    /// <summary>"Pause on alerts" (step 41, library Review 55): the game pauses by itself when a new serious or middle
+    /// alert appears, at any speed. On by default; off, the game never pauses by itself.</summary>
+    public static bool PauseOnAlerts { get; set; } = true;
+
     /// <summary>Reduced Motion (B5, B17): fades jump instead of gliding.</summary>
     public static bool ReducedMotion { get; set; }
 
@@ -61,6 +65,7 @@ public static class Settings
         SeeThroughOpacity = Math.Clamp(config.GetValue("canopy", "see_through_opacity", 0.6).AsDouble(), 0.1, 1);
         SeeThroughTrees = config.GetValue("canopy", "see_through", false).AsBool();
         ReducedMotion = config.GetValue("accessibility", "reduced_motion", false).AsBool();
+        PauseOnAlerts = config.GetValue("game", "pause_on_alerts", true).AsBool();
     }
 
     public static void Save()
@@ -76,6 +81,7 @@ public static class Settings
         config.SetValue("canopy", "see_through_opacity", SeeThroughOpacity);
         config.SetValue("canopy", "see_through", SeeThroughTrees);
         config.SetValue("accessibility", "reduced_motion", ReducedMotion);
+        config.SetValue("game", "pause_on_alerts", PauseOnAlerts);
         config.Save(File);
     }
 

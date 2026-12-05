@@ -247,6 +247,7 @@ public partial class ColonyScreen : Node
         // The inspector is written again four times a second, so what it shows follows the colony; the alerts and
         // the tooltip's words with it (step 26d).
         FollowMouse();
+        PauseOnAlerts();                     // step 41: every frame, so an alert is caught in the frame it appears
         refresh -= delta;
         if (refresh <= 0)
         {

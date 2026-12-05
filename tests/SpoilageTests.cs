@@ -15,11 +15,11 @@ public class SpoilageTests
     static readonly Content Real = TestContent.Real;
     static readonly Moment Spring = new(Calendar.TickOf(1, 1, 1, 8, 0));
 
-    static void Arrive(ColonyState colony, Inventory to, string good, int amount, int spent = 0) =>
+    internal static void Arrive(ColonyState colony, Inventory to, string good, int amount, int spent = 0) =>
         colony.Stocks.Arrive(colony.Ids.Next<OperationId>(), colony.Now.Tick, to.Id, good, amount, spent);
 
     // A colony with a one-tile stockpile in the open: food on it lies outdoors.
-    static (ColonyState Colony, Inventory Carts, Inventory Tile) Yard(Moment at)
+    internal static (ColonyState Colony, Inventory Carts, Inventory Tile) Yard(Moment at)
     {
         var (colony, carts) = Founding.Found(7, at, Real, 24, 24);
         return (colony, carts, colony.Work!.AddStockpile("Yard", 10, 24, 1, 1).Tiles[0]);
