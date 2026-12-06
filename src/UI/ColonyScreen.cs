@@ -53,6 +53,7 @@ public partial class ColonyScreen : Node
     CardTab cardTab = CardTab.Now;
     HBoxContainer? tabRow;
     Label? inspectorKind;
+    VBoxContainer? inspectorColumn;
     readonly Dictionary<CardTab, Button> tabButtons = new();
     string shownCommands = "";
     Label? inspectorTitle;
@@ -117,19 +118,22 @@ public partial class ColonyScreen : Node
         view.Moved += OnMoved;
         view.RightClicked += OnRightClick;           // step 29a: send those under command (ColonyScreen.Command.cs)
 
-        // The inspector (step 26a, UI plan UI-01): a panel over the map's right side, 320 wide, from the top down to
-        // the bar; hidden until something is picked. Its height follows what it shows, up to the map's, scrolling
-        // beyond that.
+        // The inspector (step 26a, UI plan UI-01): a panel over the map's right side, 320 wide, from the top; hidden
+        // until something is picked. As tall as what it shows (step 47d2, the maintainer, 6 Dec 2026: a grass tile
+        // needs a short one), up to the map's height, scrolling beyond that (FitInspector).
         side = new PanelContainer { Visible = false };
         side.AddThemeStyleboxOverride("panel", Ledger.Panel());     // the Warden's Ledger look (step 26b)
-        side.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.RightWide);
+        side.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
         side.OffsetLeft = -InspectorWidth;
+        side.OffsetRight = 0;
         middle.AddChild(side);
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         side.AddChild(scroll);
         var column = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         column.AddThemeConstantOverride("separation", 4);
         scroll.AddChild(column);
+        inspectorColumn = column;
+        middle.Resized += FitInspector;
         // Its head: the title, and × to hide it; under it a colonist's tabs (step 46b).
         var head = new HBoxContainer();
         column.AddChild(head);
@@ -499,8 +503,13 @@ public partial class ColonyScreen : Node
         }
         else if (listWaiting)
             shown = WaitingList();
+        // The old lines are taken out at once (not only freed at the end of the frame), so the inspector's height can
+        // be measured from the new ones (FitInspector).
         foreach (var child in inspector!.GetChildren())
+        {
+            inspector.RemoveChild(child);
             child.QueueFree();
+        }
         ShowCommands(commands);
         // Shown while something is picked and the player has not hidden it; the tab while it is hidden (step 26a).
         bool any = shown != null || card != null;
@@ -523,6 +532,22 @@ public partial class ColonyScreen : Node
             foreach (var line in shown.Lines)
                 inspector.AddChild(Line(line.Label + ": " + line.Text, line.Label == "Trace" ? Ledger.Faded : null));
         }
+        // Its height, once Godot has laid out the new lines (at the end of this frame).
+        Callable.From(FitInspector).CallDeferred();
+    }
+
+    // The inspector as tall as what it shows plus its margins, but no taller than the map's area: beyond that it
+    // scrolls (step 47d2).
+    void FitInspector()
+    {
+        if (side == null || inspectorColumn == null)
+            return;
+        var style = side.GetThemeStylebox("panel");
+        float wanted = inspectorColumn.GetCombinedMinimumSize().Y + style.GetMargin(Side.Top) + style.GetMargin(Side.Bottom);
+        float most = side.GetParentAreaSize().Y;
+        float height = most > 0 ? Math.Min(wanted, most) : wanted;
+        if (Math.Abs(side.OffsetBottom - height) > 0.5f)
+            side.OffsetBottom = height;
     }
 
     // A line of the inspector, wrapped to its width.

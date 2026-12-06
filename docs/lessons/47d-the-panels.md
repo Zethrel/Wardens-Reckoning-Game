@@ -34,6 +34,22 @@ every cell has its letter (S, W, M, R, F). The colours that used to be there lea
 In the Work grid, **Yes** is filled brass with dark words (like anything chosen), **No** is dark with faded words,
 and **Some** is outlined in brass. The word says it every time.
 
+## The inspector as tall as what it shows (step 47d2)
+
+The maintainer picked a grass tile and got a panel reaching from the top of the map to the bar, for two lines. Now
+the inspector hangs from the top right (`LayoutPreset.TopRight`) and `FitInspector` sets its height:
+
+```csharp
+float wanted = inspectorColumn.GetCombinedMinimumSize().Y + style.GetMargin(Side.Top) + style.GetMargin(Side.Bottom);
+float most = side.GetParentAreaSize().Y;
+side.OffsetBottom = most > 0 ? Math.Min(wanted, most) : wanted;
+```
+
+`GetCombinedMinimumSize()` is how tall the lines need to be; the panel's margins are added; it is never taller than the
+map's area, and beyond that it scrolls. It's called with `CallDeferred`, at the end of the frame, once Godot has laid
+out the new lines. That's also why the old lines are now taken out at once (`RemoveChild`) instead of only being
+freed at the end of the frame: otherwise they would still count in the height.
+
 ## Exercise
 
 1. In `Toggle`, make "No" look like "Some" (outlined in brass). Can you still tell Yes from No at a glance? Put it
