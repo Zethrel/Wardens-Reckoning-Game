@@ -33,6 +33,16 @@ public partial class MapView : Node2D
     /// <summary>The colony's place on the world, drawn as a brass square (step 48), or null.</summary>
     public (int X, int Y)? Home { get; init; }
 
+    /// <summary>Where the colony's expeditions head (step 44b1): each drawn as a brass ring.</summary>
+    public IReadOnlyList<(int X, int Y)> Destinations { get; init; } = Array.Empty<(int, int)>();
+
+    /// <summary>Picking a cell (step 44b1, an expedition's destination): a left click anywhere gives its cell
+    /// (CellClicked) instead of opening a site or a town.</summary>
+    public bool PickingCell { get; init; }
+
+    /// <summary>Called when the player picks a cell while `PickingCell`.</summary>
+    public event Action<(int X, int Y)>? CellClicked;
+
     public MapView() : this(null!) { }
 
     public MapView(ExportedWorld world)
@@ -73,7 +83,14 @@ public partial class MapView : Node2D
         if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
             return;
         var point = GetGlobalMousePosition();
-        if (SiteAt(point) is FoundingSite site)
+        if (PickingCell)
+        {
+            int cx = (int)Math.Floor(point.X), cy = (int)Math.Floor(point.Y);
+            if (cx < 0 || cy < 0 || cx >= world.Size || cy >= world.Size)
+                return;
+            CellClicked?.Invoke((cx, cy));
+        }
+        else if (SiteAt(point) is FoundingSite site)
             SiteClicked?.Invoke(site);
         else if (TownAt(point) is TownDrawing town)
             TownClicked?.Invoke(town);
@@ -136,6 +153,13 @@ public partial class MapView : Node2D
             var square = new Rect2(hx + 0.5f - size, hy + 0.5f - size, 2 * size, 2 * size);
             layer.DrawRect(square, Ledger.Brass);
             layer.DrawRect(square, Ledger.Ink, false, size * 0.2f);
+        }
+        // Where expeditions head (step 44b1): a brass ring with a dark edge.
+        foreach (var (dx, dy) in Destinations)
+        {
+            var middle = new Vector2(dx + 0.5f, dy + 0.5f);
+            layer.DrawArc(middle, size, 0, Mathf.Tau, 24, Ledger.Ink, size * 0.45f);
+            layer.DrawArc(middle, size, 0, Mathf.Tau, 24, Ledger.Brass, size * 0.25f);
         }
         foreach (var site in Sites ? world.FoundingSites : Array.Empty<FoundingSite>())
         {

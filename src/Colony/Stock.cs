@@ -26,6 +26,8 @@ public enum Holder
     Carrier,
     /// <summary>The materials brought to a construction project (step 15a).</summary>
     Construction,
+    /// <summary>An expedition's packs at its meeting place (step 44b1): what it takes, and what it brings back.</summary>
+    Expedition,
 }
 
 /// <summary>

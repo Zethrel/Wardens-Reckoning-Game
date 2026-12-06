@@ -4,5 +4,7 @@
   "walk_m_per_real_second": 1.2,
   "pickup_real_seconds": 5,
   "drop_real_seconds": 5,
-  "think_real_seconds": [2, 7]
+  "think_real_seconds": [2, 7],
+  "expedition_carry_kg": 35,
+  "expedition_km_per_day": 25
 }

@@ -508,6 +508,15 @@ public partial class ColonyView : Node2D
             DrawRect(area, new Color(0.45f, 0.75f, 0.45f, 0.18f));
             DrawRect(area, new Color(0.3f, 0.6f, 0.3f), false, 0.1f);
         }
+        // Meeting places (step 44b1): the area softly filled in brass and outlined in dark ink and brass, lighter than a
+        // gathering place's green (told apart by lightness and by the inspector's words, not by colour alone).
+        foreach (var meeting in work.MeetingPlaces)
+        {
+            var area = new Rect2(meeting.Area.X, meeting.Area.Y, meeting.Area.Width, meeting.Area.Height);
+            DrawRect(area, new Color(Ledger.Brass, 0.22f));
+            DrawRect(area, Ink, false, 0.14f);
+            DrawRect(area, Ledger.Brass, false, 0.07f);
+        }
         // Stores: a stockpile's area outlined, the carts and other stores as a box with their first letter.
         var springs = work.Springs.ToHashSet();
         // (A water barrel's or a wash basin's water is its piece: drawn with the pieces, not as a store.)

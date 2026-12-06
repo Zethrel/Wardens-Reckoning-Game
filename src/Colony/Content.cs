@@ -328,6 +328,14 @@ public sealed class Content
     public IReadOnlyDictionary<string, Recipe> Recipes { get; }
     /// <summary>What one person carries by hand, in kg.</summary>
     public double CarryKg { get; }
+
+    /// <summary>What one person carries on an expedition, in kilograms (step 44b1, library Review 60 E15:
+    /// colony.json expedition_carry_kg, 35 to begin with).</summary>
+    public double ExpeditionCarryKg { get; private init; }
+
+    /// <summary>How far a party walks in a day on open land, in kilometres (Review 60 E15: colony.json
+    /// expedition_km_per_day, 25 to begin with). Rough land is slower (step 44b2).</summary>
+    public double ExpeditionKmPerDay { get; private init; }
     /// <summary>Walking speed on a road, in metres a tick (step 24: colony.json walk_m_per_real_second, divided by
     /// `Calendar.TicksPerRealSecond` and not rounded: 1.2 m a real second are 0.05 m a tick).</summary>
     public double WalkMetresPerTick { get; }
@@ -639,8 +647,14 @@ public sealed class Content
         // The physical values (step 24, library Review 41) are written in real seconds at ×1, for a pace that is
         // pleasant to watch, and turned into ticks here, once: durations by `Calendar.TicksOf`, the walking speed (a
         // rate) divided by the ticks of a real second.
-        if (Open("colony.json", "carry_kg", "walk_m_per_real_second", "pickup_real_seconds", "drop_real_seconds", "think_real_seconds") is JsonObject c)
+        double expeditionCarry = 0, expeditionKm = 0;
+        if (Open("colony.json", "carry_kg", "walk_m_per_real_second", "pickup_real_seconds", "drop_real_seconds", "think_real_seconds",
+                 "expedition_carry_kg", "expedition_km_per_day") is JsonObject c)
         {
+            // Expeditions (step 44b1, library Review 60 E15): what one person carries on an expedition, and how far a
+            // party walks in a day on open land.
+            expeditionCarry = check.Positive(c, "colony.json", "expedition_carry_kg") ?? 0;
+            expeditionKm = check.Positive(c, "colony.json", "expedition_km_per_day") ?? 0;
             if (check.Range(c, "colony.json", "think_real_seconds") is var (from, to))
                 think = from > to ? Bad<(int, int)?>("colony.json.think_real_seconds: the first should not be more than the second")
                                   : (Calendar.TicksOf(from), Calendar.TicksOf(to));
@@ -1773,6 +1787,7 @@ public sealed class Content
             ThinkFrom = think!.Value.Item1, ThinkTo = think.Value.Item2,
             Skills = skills, SkillFor = skillFor, Ranks = ranks, SkillSpeed = paces, StandardProficiency = standard!.Value,
             Challenge = challenge, Learning = learning!, Leisure = leisure!, Rumours = rumourRules!,
+            ExpeditionCarryKg = expeditionCarry, ExpeditionKmPerDay = expeditionKm,
             Fingerprint = FingerprintOf(files),
         };
     }

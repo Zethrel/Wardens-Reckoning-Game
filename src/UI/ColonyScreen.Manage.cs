@@ -21,13 +21,17 @@ namespace WardensReckoning.UI;
 ///
 /// - **Squads** (Alt+Q, step 29c): ColonyScreen.Squads.cs.
 ///
+/// - **Expeditions** (Alt+E, step 44b1): ColonyScreen.Expeditions.cs.
+///
 /// One panel at a time, over the map's top left; the colony keeps running. Esc closes it. Every change goes through
 /// the colony's own commands (Work.SetSchedule, AddSchedule, EditSchedule, RemoveSchedule, Permit), which check it
 /// and take effect at the next tick; this file only shows and asks.
 /// </summary>
 public partial class ColonyScreen
 {
-    enum Manage { None, Schedules, Work, Squads }
+    enum Manage { None, Schedules, Work, Squads, Expeditions }
+
+    string expeditionsShown = "";     // the expeditions' stages the panel was drawn for (step 44b1)
 
     Manage managing;
     PanelContainer? managePanel;
@@ -112,6 +116,8 @@ public partial class ColonyScreen
             BuildSchedules(column);
         else if (managing == Manage.Squads)
             BuildSquads(column);                       // step 29c, ColonyScreen.Squads.cs
+        else if (managing == Manage.Expeditions)
+            BuildExpeditions(column);                  // step 44b1, ColonyScreen.Expeditions.cs
         else
             BuildWork(column);
         hudLayer!.AddChild(panel);
@@ -123,6 +129,16 @@ public partial class ColonyScreen
     {
         if (managing != Manage.None && Colony.Now.Hour != shownHour)
             ShowManage();
+        // The Expeditions panel is drawn again when an expedition moves on to its next stage (or ends).
+        if (managing == Manage.Expeditions)
+        {
+            string stages = string.Join("|", Colony.Work!.Expeditions.Select(e => e.Id.Value + ":" + e.Stage));
+            if (stages != expeditionsShown)
+            {
+                expeditionsShown = stages;
+                ShowManage();
+            }
+        }
         if (painting && !Input.IsMouseButtonPressed(MouseButton.Left))
             painting = false;
     }

@@ -43,6 +43,7 @@ public partial class ColonyScreen
 
     const string Stockpile = "stockpile";
     const string GatheringPlace = "gathering place";   // step 25d
+    const string MeetingPlaceTool = "meeting place";    // step 44b1
     const string TakeDown = "take down";
     const string FellTrees = "fell trees";          // step 28a
     const string LeaveTrees = "leave trees";
@@ -74,6 +75,7 @@ public partial class ColonyScreen
             yield return new Tool(id, template.Name, Shape.Template);
         yield return new Tool(Stockpile, "Stockpile", Shape.Box, "Zones");
         yield return new Tool(GatheringPlace, "Gathering place", Shape.Box, "Zones");
+        yield return new Tool(MeetingPlaceTool, "Meeting place", Shape.Box, "Zones");
         yield return new Tool(TakeDown, "Take down", Shape.Line, "Orders");
         yield return new Tool(FellTrees, "Fell trees", Shape.Box, "Orders");
         yield return new Tool(LeaveTrees, "Leave trees standing", Shape.Box, "Orders");
@@ -168,6 +170,7 @@ public partial class ColonyScreen
         Shape.Box when t.What == FellTrees => "Drag a box over the trees to fell (a click is one). Esc stops.",
         Shape.Box when t.What == LeaveTrees => "Drag a box over marked trees to leave them standing. Esc stops.",
         Shape.Box when t.What == GatheringPlace => "Drag the gathering place's area: talks happen there more often. Esc stops.",
+        Shape.Box when t.What == MeetingPlaceTool => "Drag the meeting place's area: expeditions gather there before they set out. Esc stops.",
         Shape.Box => "Drag a box of " + t.Name.ToLowerInvariant() + ". Esc stops.",
         Shape.Template => "Click where its top left corner goes. R turns it, F mirrors it. Esc stops.",
         _ => "Click where its top left corner goes. Esc stops.",
@@ -365,6 +368,14 @@ public partial class ColonyScreen
             return (area.Tiles.Select(p => (p.X, p.Y, check.Ok)).ToList(),
                     check.Ok ? "Stockpile, " + area.Width + " by " + area.Height : "Not here: " + check.Why);
         }
+        if (t.What == MeetingPlaceTool)
+        {
+            var from = anchor ?? cursor;
+            var area = Shapes.Box(from.X, from.Y, cursor.X, cursor.Y);
+            var check = work.CheckMeetingPlace(area);
+            return (area.Tiles.Select(p => (p.X, p.Y, check.Ok)).ToList(),
+                    check.Ok ? "Meeting place, " + area.Width + " by " + area.Height : "Not here: " + check.Why);
+        }
         if (t.What == GatheringPlace)
         {
             var from = anchor ?? cursor;
@@ -454,6 +465,12 @@ public partial class ColonyScreen
             var from = anchor ?? cursor;
             var (gathering, check) = work.PlaceGathering(Shapes.Box(from.X, from.Y, cursor.X, cursor.Y));
             result = gathering != null ? gathering.Name + " marked." : "Not here: " + check.Why;
+        }
+        else if (t.What == MeetingPlaceTool)
+        {
+            var from = anchor ?? cursor;
+            var (place, check) = work.PlaceMeetingPlace(Shapes.Box(from.X, from.Y, cursor.X, cursor.Y));
+            result = place != null ? place.Name + " marked." : "Not here: " + check.Why;
         }
         else if (t.What is FellTrees or LeaveTrees)
         {

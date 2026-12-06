@@ -94,7 +94,11 @@ public static class ColonySave
     // home_x, home_y, home_size, left }; "rumours": what the colony heard, each { claim { kind, x, y, size, people,
     // other, age, amount, certainty, name, direction, distance }, words, teller, heard, provenance { learned, truth,
     // garbled, about, subject, turn } }.
-    public const int Version = 35;
+    // 36 (step 44b1, library Review 60): "work" gains "meeting_places" (each { id, name, area }) and "expeditions"
+    // (each { id, name, members, destination [x, y], supplies { good: units }, margin, daylight, meeting_place, pack,
+    // stage, edge, edge_tile [x, y], planned, left }); each colonist gains "expedition" (its id, or null) and "away"
+    // (off the map with it); colonists away are listed with the others, by number.
+    public const int Version = 36;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -185,9 +189,10 @@ public static class ColonySave
             e.From is InventoryId f ? f.Value : null, e.To is InventoryId to ? to.Value : null)).ToArray()),
         ["work"] = colony.Work is not Work work ? null : new JsonObject
         {
-            ["workers"] = new JsonArray(work.Workers.Select(w => (JsonNode?)new JsonObject
+            ["workers"] = new JsonArray(work.Workers.Concat(work.Away).OrderBy(w => w.Id.Value).Select(w => (JsonNode?)new JsonObject
             {
                 ["id"] = w.Id.Value, ["name"] = w.Name, ["x"] = w.X, ["y"] = w.Y, ["arms"] = w.Arms.Value,
+                ["expedition"] = w.Expedition is CaravanId ex ? ex.Value : null, ["away"] = work.Away.Contains(w),
                 ["job"] = w.Job is TaskId j ? j.Value : null, ["stopped"] = w.Stopped, ["directed"] = w.Directed, ["legs"] = w.Legs,
                 ["command"] = w.CommandSince is not long since ? null : new JsonObject
                 {
@@ -252,6 +257,20 @@ public static class ColonySave
             ["gatherings"] = new JsonArray(work.Gatherings.Select(g => (JsonNode?)new JsonObject
             {
                 ["id"] = g.Id.Value, ["name"] = g.Name, ["area"] = new JsonArray(g.Area.X, g.Area.Y, g.Area.Width, g.Area.Height),
+            }).ToArray()),
+            ["meeting_places"] = new JsonArray(work.MeetingPlaces.Select(m => (JsonNode?)new JsonObject
+            {
+                ["id"] = m.Id.Value, ["name"] = m.Name, ["area"] = new JsonArray(m.Area.X, m.Area.Y, m.Area.Width, m.Area.Height),
+            }).ToArray()),
+            ["expeditions"] = new JsonArray(work.Expeditions.Select(e => (JsonNode?)new JsonObject
+            {
+                ["id"] = e.Id.Value, ["name"] = e.Name,
+                ["members"] = new JsonArray(e.Members.Select(m => (JsonNode?)m.Value).ToArray()),
+                ["destination"] = new JsonArray(e.Destination.X, e.Destination.Y),
+                ["supplies"] = new JsonObject(e.Supplies.Select(s => KeyValuePair.Create(s.Key, (JsonNode?)s.Value))),
+                ["margin"] = e.MarginDays, ["daylight"] = e.DaylightOnly, ["meeting_place"] = e.MeetingPlace.Value, ["pack"] = e.Pack.Value,
+                ["stage"] = e.Stage.ToString(), ["edge"] = e.Edge, ["edge_tile"] = new JsonArray(e.EdgeTile.X, e.EdgeTile.Y),
+                ["planned"] = e.Planned, ["left"] = e.Left,
             }).ToArray()),
             ["news"] = new JsonArray(work.Told.Select(n => (JsonNode?)new JsonArray(n.Tick, n.Text)).ToArray()),
             ["talk"] = new JsonObject
@@ -1001,7 +1020,18 @@ public static class ColonySave
             worker.Directed = Flag("directed");
             if (worker.Directed && (worker.Job is not TaskId given || worker.Stopped || !Work.Directable(jobKinds[given.Value])))
                 throw new ColonySaveException(at + ".directed: a colonist sent to a job has one they can be sent to, and is not stopped");
-            colony.Work!.Put(worker);
+            // An expedition (step 44b1): its number (checked against the expeditions below), and whether they are away
+            // with it, off the map, out of the colony's work: then they are doing nothing at all.
+            worker.Expedition = o["expedition"] is null ? null : new CaravanId(Id(o, "expedition", at));
+            if (Flag("away"))
+            {
+                if (worker.Expedition == null || worker.Job != null || worker.Personal != null || worker.Heading != null
+                    || worker.Outing != null || worker.CommandSince != null || worker.Asleep)
+                    throw new ColonySaveException(at + ".away: a colonist away is with an expedition, and doing nothing here");
+                colony.Work!.PutAway(worker);
+            }
+            else
+                colony.Work!.Put(worker);
         }
         // Squads (step 29c), after the colonists: a number from 1 given once, a name as the game allows it (not empty,
         // not too long, not another squad's in any case), and members who are colonists, each in one squad at most.
@@ -1065,6 +1095,114 @@ public static class ColonySave
             if (v[2] < 1 || v[3] < 1 || v.Any(a => a < 0 || a > int.MaxValue))
                 throw new ColonySaveException(at + ".area is not a block of tiles");
             colony.Work!.Put(new Gathering(new BuildingId(id), name, new Area((int)v[0], (int)v[1], (int)v[2], (int)v[3])));
+        }
+        // Meeting places and expeditions (step 44b1).
+        var meetingIds = new HashSet<long>();
+        foreach (var (node, i) in (work["meeting_places"] as JsonArray ?? throw new ColonySaveException("work.meeting_places is not a list")).Select((n, i) => (n, i)))
+        {
+            string at = "work.meeting_places[" + i + "]";
+            var o = Item(node, at);
+            long id = Id(o, "id", at);
+            Given<BuildingId>(id, at + ".id");
+            if (sites.Contains(id) || projects.Contains(id) || bedIds.Contains(id) || gatheringIds.Contains(id) || !meetingIds.Add(id))
+                throw new ColonySaveException(at + ".id " + id + " is given twice");
+            string name = o["name"] is JsonValue nv && nv.TryGetValue(out string? n) && !string.IsNullOrWhiteSpace(n) ? n
+                : throw new ColonySaveException(at + ".name is not a name");
+            if (o["area"] is not JsonArray area || area.Count != 4)
+                throw new ColonySaveException(at + ".area is not [x, y, width, height]");
+            long[] v = area.Select((a, k) => Number(a, at + ".area[" + k + "]")).ToArray();
+            if (v[2] < 1 || v[3] < 1 || v.Any(a => a < 0 || a > int.MaxValue))
+                throw new ColonySaveException(at + ".area is not a block of tiles");
+            colony.Work!.Put(new MeetingPlace(new BuildingId(id), name, new Area((int)v[0], (int)v[1], (int)v[2], (int)v[3])));
+        }
+        // The expeditions (step 44b1): each with members who are colonists of it (and of no other), named once; a
+        // destination on the world; supplies of goods the content knows; a meeting place; its packs, an expedition's
+        // inventory; a stage; one of the four edges and a tile on the ground; when planned and when it left (only once
+        // away). Its members are away exactly when it is; and every expedition's inventory is one of theirs.
+        {
+            var seen = new HashSet<long>();
+            var going = new HashSet<long>();
+            var packs = new HashSet<long>();
+            var expWork = colony.Work!;
+            var all = expWork.Workers.Concat(expWork.Away).ToDictionary(x => x.Id.Value);
+            foreach (var (node, i) in (work["expeditions"] as JsonArray ?? throw new ColonySaveException("work.expeditions is not a list")).Select((n, i) => (n, i)))
+            {
+                string at = "work.expeditions[" + i + "]";
+                var o = Item(node, at);
+                long id = Id(o, "id", at);
+                Given<CaravanId>(id, at + ".id");
+                if (!seen.Add(id))
+                    throw new ColonySaveException(at + ".id " + id + " is given twice");
+                string name = o["name"] is JsonValue nv && nv.TryGetValue(out string? n) && !string.IsNullOrWhiteSpace(n) ? n
+                    : throw new ColonySaveException(at + ".name is not a name");
+                var members = new List<ColonistId>();
+                foreach (var m in o["members"] as JsonArray ?? throw new ColonySaveException(at + ".members is not a list"))
+                {
+                    long member = Number(m, at + ".members");
+                    if (!all.TryGetValue(member, out var who) || who.Expedition?.Value != id || !going.Add(member))
+                        throw new ColonySaveException(at + ".members: " + member + " is no colonist of this expedition, or named twice");
+                    members.Add(new ColonistId(member));
+                }
+                if (members.Count == 0)
+                    throw new ColonySaveException(at + ".members is empty");
+                (int, int) Pair(string key)
+                {
+                    if (o[key] is not JsonArray p || p.Count != 2)
+                        throw new ColonySaveException(at + "." + key + " is not [x, y]");
+                    long px = Number(p[0], at + "." + key), py = Number(p[1], at + "." + key);
+                    if (px < 0 || py < 0 || px > int.MaxValue || py > int.MaxValue)
+                        throw new ColonySaveException(at + "." + key + " is not [x, y]");
+                    return ((int)px, (int)py);
+                }
+                var destination = Pair("destination");
+                if (colony.WorldSize > 0 && (destination.Item1 >= colony.WorldSize || destination.Item2 >= colony.WorldSize))
+                    throw new ColonySaveException(at + ".destination is off the world");
+                var supplies = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                foreach (var (good, units) in o["supplies"] as JsonObject ?? throw new ColonySaveException(at + ".supplies is not a table of good and units"))
+                {
+                    if (!content.Goods.ContainsKey(good))
+                        throw new ColonySaveException(at + ".supplies." + good + " is not a good the content knows");
+                    long u = Number(units, at + ".supplies." + good);
+                    if (u < 1 || u > int.MaxValue)
+                        throw new ColonySaveException(at + ".supplies." + good + " is not a whole number above 0");
+                    supplies[good] = (int)u;
+                }
+                long margin = Number(o["margin"], at + ".margin");
+                if (margin < 0 || margin > int.MaxValue)
+                    throw new ColonySaveException(at + ".margin is not a whole number of days");
+                bool daylight = o["daylight"] is JsonValue dv && dv.TryGetValue(out bool d) ? d : throw new ColonySaveException(at + ".daylight is not true or false");
+                long meeting = Number(o["meeting_place"], at + ".meeting_place");
+                if (!meetingIds.Contains(meeting))
+                    throw new ColonySaveException(at + ".meeting_place " + meeting + " is not a meeting place");
+                long pack = Number(o["pack"], at + ".pack");
+                if (!colony.Stocks.Inventories.Any(inv => inv.Id.Value == pack && inv.Holder == Holder.Expedition) || !packs.Add(pack))
+                    throw new ColonySaveException(at + ".pack " + pack + " is not an expedition's inventory of its own");
+                if (!Enum.TryParse<ExpeditionStage>(o["stage"]?.ToString(), out var stage) || !Enum.IsDefined(stage))
+                    throw new ColonySaveException(at + ".stage is not Packing, Gathering, Leaving, Away or Back");
+                string edge = o["edge"]?.ToString() is "north" or "east" or "south" or "west" ? o["edge"]!.ToString()
+                    : throw new ColonySaveException(at + ".edge is not north, east, south or west");
+                var tile = Pair("edge_tile");
+                if (colony.Ground is Ground g && !g.Inside(tile.Item1, tile.Item2))
+                    throw new ColonySaveException(at + ".edge_tile is off the ground");
+                long planned = Number(o["planned"], at + ".planned");
+                long? left = o["left"] is null ? null : Number(o["left"], at + ".left");
+                if (planned > colony.Now.Tick || left > colony.Now.Tick || left < planned
+                    || stage == ExpeditionStage.Away && left == null || left != null && stage is not (ExpeditionStage.Away or ExpeditionStage.Back))
+                    throw new ColonySaveException(at + ": planned and left are not after now, in order, and left only once it has gone (away, or back)");
+                foreach (var m in members)
+                    if (expWork.Away.Any(x => x.Id == m) != (stage == ExpeditionStage.Away))
+                        throw new ColonySaveException(at + ": its members are away exactly when it is");
+                expWork.Put(new Expedition
+                {
+                    Id = new CaravanId(id), Name = name, Members = members, Destination = destination, Supplies = supplies,
+                    MarginDays = (int)margin, DaylightOnly = daylight, MeetingPlace = new BuildingId(meeting), Pack = new InventoryId(pack),
+                    Stage = stage, Edge = edge, EdgeTile = tile, Planned = planned, Left = left,
+                });
+            }
+            foreach (var x in all.Values.Where(x => x.Expedition is CaravanId e && !seen.Contains(e.Value)))
+                throw new ColonySaveException(x.Name + " is with expedition " + x.Expedition!.Value.Value + ", which is not under way");
+            foreach (var inv in colony.Stocks.Inventories.Where(inv => inv.Holder == Holder.Expedition && !packs.Contains(inv.Id.Value)))
+                throw new ColonySaveException(inv.Name + " is an expedition's inventory, of no expedition");
         }
         foreach (var node in work["springs"] as JsonArray ?? throw new ColonySaveException("work.springs is not a list"))
         {

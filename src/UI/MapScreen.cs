@@ -59,6 +59,13 @@ public partial class MapScreen : Node
     readonly (int X, int Y)? home;
     readonly IReadOnlyList<BookPanel.Rumours>? told;
 
+    /// <summary>Picking an expedition's destination (step 44b1): the cell clicked is given to this, and the map
+    /// closes. Null for looking only.</summary>
+    public Action<(int X, int Y)>? Pick { get; init; }
+
+    /// <summary>The colony's expeditions' destinations, drawn on the map (step 44b1).</summary>
+    public IReadOnlyList<(int X, int Y)> Destinations { get; init; } = Array.Empty<(int, int)>();
+
     /// <summary>The world shown.</summary>
     public ExportedWorld World => world;
 
@@ -144,7 +151,13 @@ public partial class MapScreen : Node
         middle.AddChild(frame);
         var view = new SubViewport { HandleInputLocally = true };
         frame.AddChild(view);
-        map = new MapView(world) { Hidden = !whole, Sites = back == null, Home = home };
+        map = new MapView(world) { Hidden = !whole, Sites = back == null, Home = home, Destinations = Destinations, PickingCell = Pick != null };
+        if (Pick != null)
+            map.CellClicked += cell =>
+            {
+                Pick(cell);
+                back?.Invoke();
+            };
         map.TownClicked += town => { if (whole && town.Faction is int f) OpenFaction(f); };
         if (back == null)
             map.SiteClicked += OpenSite;
@@ -497,8 +510,12 @@ public partial class MapScreen : Node
         // From a colony (step 48): its place instead of the founding sites.
         if (back != null)
         {
+            if (Pick != null)
+                legend.AddChild(Ledger.Label("Click the cell the expedition heads for. Esc: back without choosing.", Ledger.Body, Ledger.Warning));
             if (home != null)
                 legend.AddChild(Ledger.Label("\u25a0 Your colony", Ledger.Body, Ledger.Brass));
+            if (Destinations.Count > 0)
+                legend.AddChild(Ledger.Label("\u25cb Where expeditions head", Ledger.Body, Ledger.Brass));
             legend.AddChild(new HSeparator());
         }
         else

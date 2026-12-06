@@ -67,6 +67,9 @@ public sealed class Worker(ColonistId id, string name, double x, double y, Inven
     public (double X, double Y)? CommandTo { get; internal set; }
     /// <summary>The need that ended their command (step 29a), or null: shown to the player until it is seen to.</summary>
     public string? LeftCommand { get; internal set; }
+    /// <summary>The expedition they belong to (step 44b1, library Review 60), or null. ExpeditionStages says what it
+    /// asks of them.</summary>
+    public CaravanId? Expedition { get; internal set; }
     /// <summary>Their job was given by the player (step 29b, directed work): they get on with it before anything
     /// else, until it is done or a need reaches the command limit. Command.cs.</summary>
     public bool Directed { get; internal set; }
@@ -716,6 +719,7 @@ public sealed partial class Work
         ClearStockpiles();
         Fetch();
         BoilJobs();
+        MoveExpeditionsOn();           // step 44b1
     }
 
     /// <summary>One minute of the colony's own work: needs grow (and may fell someone), the water sources fill and

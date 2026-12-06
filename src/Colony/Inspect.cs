@@ -335,15 +335,34 @@ public static class Inspect
         if (ground == null || !ground.Inside(x, y))
             return null;
         var parts = Tile(colony, x, y).Lines
-            .Where(l => l.Label is "In the way" or "Built" or "Project" or "Store" or "Water" or "Gathering" or "Bedroll" or "Workplace")
+            .Where(l => l.Label is "In the way" or "Built" or "Project" or "Store" or "Water" or "Gathering" or "Meeting" or "Bedroll" or "Workplace")
             .Select(l => l.Label switch
             {
                 "In the way" or "Built" => l.Text,
-                "Store" or "Water" or "Gathering" or "Workplace" => l.Text.Split(':')[0],
+                "Store" or "Water" or "Gathering" or "Meeting" or "Workplace" => l.Text.Split(':')[0],
                 "Bedroll" => "Bedroll, " + l.Text,
                 _ => l.Text,
             }).ToList();
         return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// What a member's expedition asks of them now (step 44b1), or null while it packs (they go on as usual) or
+    /// they are not in one: "Expedition 1: gathering at Meeting place 1", "...: leaving by the north edge",
+    /// "...: coming back".
+    /// </summary>
+    static string? ExpeditionStatus(Work work, Worker w)
+    {
+        if (w.Expedition is not CaravanId id || work.Expeditions.FirstOrDefault(e => e.Id == id) is not Expedition e)
+            return null;
+        string place = work.MeetingPlaces.FirstOrDefault(m => m.Id == e.MeetingPlace)?.Name ?? "the meeting place";
+        return e.Stage switch
+        {
+            ExpeditionStage.Gathering => e.Name + ": gathering at " + place,
+            ExpeditionStage.Leaving => e.Name + ": leaving by the " + e.Edge + " edge",
+            ExpeditionStage.Back => e.Name + ": coming back to " + place,
+            _ => null,
+        };
     }
 
     /// <summary>
@@ -353,6 +372,7 @@ public static class Inspect
     /// </summary>
     public static string Status(Work work, Worker w) =>
         w.Collapsed != null ? "Collapsed"
+        : ExpeditionStatus(work, w) is string going ? going
         : w.Asleep ? "Asleep"
         : w.CommandSince is long since ? "Under command (since " + new Moment(since).Clock + ")"
         : w.Personal != null ? "Seeing to a need"
@@ -461,6 +481,8 @@ public static class Inspect
             }
         if (work?.GatheringAt(x, y) is Gathering gathering)
             lines.Add(new Line("Gathering", gathering.Name + ": talks happen here more often"));
+        if (work?.MeetingPlaceAt(x, y) is MeetingPlace meeting)
+            lines.Add(new Line("Meeting", meeting.Name + ": expeditions gather here before they set out"));
         if (surface.CanWalk)
             lines.Add(new Line("Shelter", ground.Indoors(x, y) ? "indoors (a room)" : "outdoors"));
         var here = (work?.Workers ?? Array.Empty<Worker>()).Where(w => Ground.TileOf(w.X, w.Y) == (x, y)).Select(w => w.Name).ToList();
@@ -577,6 +599,13 @@ public static class Inspect
             var id = gathering.Id;
             commands.Add(new Command("Remove gathering place", 'G', "Remove " + gathering.Name + "; talks there go on to their end",
                 () => work.RemoveGathering(id)));
+        }
+        // A meeting place (step 44b1) can be removed while no expedition gathers there.
+        if (work.MeetingPlaceAt(x, y) is MeetingPlace meeting && work.Expeditions.All(e => e.MeetingPlace != meeting.Id))
+        {
+            var id = meeting.Id;
+            commands.Add(new Command("Remove meeting place", 'Q', "Remove " + meeting.Name,
+                () => work.RemoveMeetingPlace(id)));
         }
         return commands;
     }

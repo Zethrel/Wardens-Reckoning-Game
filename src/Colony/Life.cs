@@ -63,7 +63,13 @@ public sealed partial class Work
     /// in a Work hour; and with no urgent need.</summary>
     bool Available(Worker w) =>
         !Held(w) && w.Job == null && w.Collapsed == null && !w.Asleep && w.Personal == null
-        && BlockOf(w) == Block.Work && Level(w) < 3;
+        && BlockOf(w) == Block.Work && Level(w) < 3 && !Gathers(w);
+
+    /// <summary>Whether a colonist's expedition calls them (step 44b1): gathering, leaving or coming back. They take
+    /// no job then.</summary>
+    bool Gathers(Worker w) =>
+        w.Expedition is CaravanId id && expeditions.TryGetValue(id.Value, out var e)
+        && e.Stage is ExpeditionStage.Gathering or ExpeditionStage.Leaving or ExpeditionStage.Back;
 
     /// <summary>The highest level any need of the colonist has reached: 0 none, 1 peckish, 2 wants, 3 urgent,
     /// 4 critical. Hygiene counts only when there is somewhere to wash: a dirty colonist with nowhere to wash goes
@@ -106,6 +112,9 @@ public sealed partial class Work
         // The notice of leaving command goes once the need that ended it is below the limit again (step 29a).
         if (w.LeftCommand is string left && w.Needs[left].Level < content.CommandLimit)
             w.LeftCommand = null;
+        // Their expedition calls them (step 44b1): to the meeting place, or to the edge of the map.
+        if (Departing(w))
+            return false;
         // A job given by the player (step 29b): they get on with it, unless a need has reached the command limit.
         if (w.Directed && GetsOnWithDirected(w))
             return true;

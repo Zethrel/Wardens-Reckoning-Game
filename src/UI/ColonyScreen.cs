@@ -212,14 +212,15 @@ public partial class ColonyScreen : Node
         Bar(row, "Build  B", "Build walls, floors, the house, stockpiles, gathering places (B)", ToggleBuildPanel);
         Bar(row, "Waiting  J", "What waits, and why (J)", ShowWaiting);
         // The Colony menu: the management panels, each with its key.
-        var colonyMenu = MenuOnBar(row, "Colony \u25be", "Schedules, work and squads");
+        var colonyMenu = MenuOnBar(row, "Colony \u25be", "Schedules, work, squads and expeditions");
         colonyMenu.GetPopup().AddItem("Schedules   Alt+S", 0);
         colonyMenu.GetPopup().AddItem("Work   Alt+W", 1);
         colonyMenu.GetPopup().AddItem("Squads   Alt+Q", 2);
-        colonyMenu.GetPopup().IdPressed += id => ToggleManage(id switch { 0 => Manage.Schedules, 1 => Manage.Work, _ => Manage.Squads });
+        colonyMenu.GetPopup().AddItem("Expeditions   Alt+E", 3);
+        colonyMenu.GetPopup().IdPressed += id => ToggleManage(id switch { 0 => Manage.Schedules, 1 => Manage.Work, 2 => Manage.Squads, _ => Manage.Expeditions });
         // The world map (step 43, library Review 57; in every game since step 48, Review 59).
         if (WorldShown)
-            Bar(row, "World  M", "The world as it stands; the colony waits while it is open (M)", OpenWorldMap);
+            Bar(row, "World  M", "The world as it stands; the colony waits while it is open (M)", () => OpenWorldMap());
         // Seeing through the trees (step 27b, B10): every crown faded while it is on; kept in the settings.
         var trees = Bar(row, "Trees", "See through the trees: every crown faded while this is on (or hold V for a moment)", () => { });
         trees.ToggleMode = true;
@@ -364,13 +365,17 @@ public partial class ColonyScreen : Node
 
     // Opens the world map over the colony (the button, or M). The whole scene tree is paused while it is open, as
     // the in-game menu pauses it (M2): no ticks run, and the colony carries on at its speed when the map is closed.
-    // The map itself keeps working while paused (MapScreen's looking-only mode sets ProcessMode Always).
-    void OpenWorldMap()
+    // The map itself keeps working while paused (MapScreen's looking-only mode sets ProcessMode Always). With `pick`
+    // (step 44b1), the cell clicked is an expedition's destination, and the map closes.
+    void OpenWorldMap(Action<(int X, int Y)>? pick = null)
     {
         if (worldMap != null || Colony.World is not WardensReckoning.Sim.Game world)
             return;
         GetTree().Paused = true;
-        worldMap = new MapScreen(main, world.World, world, "", Colony.Knowledge.Whole, CloseWorldMap, Colony.Site, FoundersTold());
+        worldMap = new MapScreen(main, world.World, world, "", Colony.Knowledge.Whole, CloseWorldMap, Colony.Site, FoundersTold())
+        {
+            Pick = pick, Destinations = Colony.Work!.Expeditions.Select(e => e.Destination).ToList(),
+        };
         AddChild(worldMap);
     }
 
@@ -820,6 +825,9 @@ public partial class ColonyScreen : Node
                 break;
             case Key.Q when key.AltPressed:
                 ToggleManage(Manage.Squads);
+                break;
+            case Key.E when key.AltPressed:
+                ToggleManage(Manage.Expeditions);
                 break;
             case Key.Escape when managing != Manage.None:
                 CloseManage();
