@@ -57,6 +57,8 @@ public partial class ColonyScreen
         colonistsWindow.Position = new Vector2(Settings.ColonistsAt.X, Settings.ColonistsAt.Y);
         if (Settings.ColonistsOpen)
             ToggleColonists();
+        // Kept on the screen when the map's area changes size (a new window size, a larger interface size).
+        middle.Resized += () => { if (colonistsWindow.Visible) KeepColonistsOnScreen(); };
     }
 
     // The bar's Colonists button: opens the window, or closes it.
@@ -101,7 +103,11 @@ public partial class ColonyScreen
     // Inside the map's area, whatever the window's size (a smaller window, a larger interface size).
     void KeepColonistsOnScreen()
     {
+        // Not before the area has a size: at the start it has none yet, and the window was pushed into the corner
+        // (step 47c2, the maintainer saw it come back at the top left).
         var area = colonistsWindow!.GetParentAreaSize();
+        if (area.X <= 0 || area.Y <= 0)
+            return;
         var size = colonistsWindow.Size;
         colonistsWindow.Position = new Vector2(Math.Clamp(colonistsWindow.Position.X, 0, Math.Max(0, area.X - size.X)),
                                                Math.Clamp(colonistsWindow.Position.Y, 0, Math.Max(0, area.Y - size.Y)));
@@ -123,7 +129,8 @@ public partial class ColonyScreen
         var picked = view!.SelectedWorker;
         var lines = work.Workers.Select(w => (w.Id, Text: (w.CommandSince != null ? "⚑ " : "") + w.Name, Doing: work.Doing(w.Id),
                                               Under: w.CommandSince != null)).ToList();
-        string signature = string.Join("|", lines.Select(l => l.Id.Value + l.Text + l.Doing)) + "#" + picked?.Value;
+        // The row says the task without its places (step 47c2); the tooltip has all of it.
+        string signature = string.Join("|", lines.Select(l => l.Id.Value + l.Text + Inspect.ShortTask(l.Doing))) + "#" + picked?.Value;
         if (signature == colonistsShown)
             return;
         colonistsShown = signature;
@@ -135,7 +142,7 @@ public partial class ColonyScreen
             var id = line.Id;
             var row = new Button
             {
-                Text = line.Text + "  ·  " + line.Doing, Alignment = HorizontalAlignment.Left, ToggleMode = true,
+                Text = line.Text + "  ·  " + Inspect.ShortTask(line.Doing), Alignment = HorizontalAlignment.Left, ToggleMode = true,
                 ButtonPressed = picked == id, FocusMode = Control.FocusModeEnum.None, ClipText = true,
                 CustomMinimumSize = new Vector2(0, Ledger.ButtonHeight), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 TooltipText = line.Text + (line.Under ? " (under command)" : "") + ": " + line.Doing,

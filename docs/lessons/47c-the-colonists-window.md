@@ -53,6 +53,16 @@ public static (int X, int Y) ColonistsAt { get; set; } = (16, 16);
 
 Saved under `[colony]` in settings.cfg when the window opens, closes or is let go after a drag.
 
+## Two fixes after the maintainer's check (step 47c2)
+
+- **The window came back in the corner.** At the start the map's area has no size yet (Godot lays it out a moment
+  later), so keeping the window "on the screen" clamped it to (0, 0). `KeepColonistsOnScreen` now does nothing while
+  the area has no size, and runs again whenever the area changes size (`middle.Resized`).
+- **The rows say the task without its places**: `Inspect.ShortTask` removes "(126, 128)" and the word before it
+  ("at", "to"...), so "fetch water for the founders' barrel at (126, 128)" reads "fetch water for the founders'
+  barrel". The tooltip still has every word. The Colonists button is also drawn pressed when the window was already
+  open at the start.
+
 ## Exercise
 
 1. Change `ColonistRowsShown` to `2`. Build and open the window: the third colonist needs the scroll bar. Put it back.

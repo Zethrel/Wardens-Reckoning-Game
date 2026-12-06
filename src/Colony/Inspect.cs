@@ -208,6 +208,17 @@ public static class Inspect
         return new Inspection(w.Name, lines);
     }
 
+    /// <summary>
+    /// What someone is doing, made short for the Colonists window (step 47c2, the maintainer, 6 Dec 2026): without the
+    /// places in it. "fetch water for the founders' barrel at (126, 128)" becomes "fetch water for the founders'
+    /// barrel"; the full words stay in the row's tooltip.
+    /// </summary>
+    public static string ShortTask(string doing)
+    {
+        string text = System.Text.RegularExpressions.Regex.Replace(doing, @"\s*(?:at|near|on|to|from|by)?\s*\(\d+, \d+\)", "");
+        return System.Text.RegularExpressions.Regex.Replace(text, @"\s{2,}", " ").Trim().TrimEnd(',', ':');
+    }
+
     /// <summary>A skill's words made short: "Novice, works at 70% of the usual pace; enjoys it" becomes
     /// "Novice · 70% · enjoys"; anything else is kept as it is.</summary>
     public static string ShortSkill(string text)

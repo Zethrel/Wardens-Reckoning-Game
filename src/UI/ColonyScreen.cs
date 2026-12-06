@@ -227,6 +227,7 @@ public partial class ColonyScreen : Node
         colonistsButton = Bar(row, "Colonists", "The colonists, each with what they are doing; a window you can move (Tab: the next colonist)",
                               ToggleColonists);
         colonistsButton.ToggleMode = true;
+        colonistsButton.SetPressedNoSignal(colonistsWindow?.Visible ?? false);   // (the window may already be open)
         // Below: the date and time, the keys, and the newest news (or "Paused: ..." when an alert paused the game).
         var status = new HBoxContainer();
         status.AddThemeConstantOverride("separation", 16);

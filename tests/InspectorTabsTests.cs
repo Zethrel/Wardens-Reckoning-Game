@@ -28,4 +28,11 @@ public class InspectorTabsTests
                 Assert.Contains("%", shortened);
             }
     }
+
+    [Theory]
+    [InlineData("fetch water for the founders' barrel at (126, 128)", "fetch water for the founders' barrel")]
+    [InlineData("walking to (12, 40)", "walking")]
+    [InlineData("between jobs, pottering about (on the way)", "between jobs, pottering about (on the way)")]
+    [InlineData("build a timber wall at (120, 120): waiting for timber", "build a timber wall: waiting for timber")]
+    public void A_task_is_made_short_without_its_places(string doing, string expected) => Assert.Equal(expected, Inspect.ShortTask(doing));
 }
