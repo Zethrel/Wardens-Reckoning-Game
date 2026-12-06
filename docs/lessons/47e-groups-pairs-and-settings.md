@@ -89,6 +89,17 @@ if (said.EndsWith('!') && !claim.Certainty.EndsWith("{0}"))
 `said[..^1]` is the text without its last character (`^1` counts from the end). A test in `FoundersTests` holds both
 cases.
 
+## The small house stuttered (step 47e2, `Work.Check` in `Build.cs`)
+
+Dragging the small house over the map made the game stutter. Each time the mouse reached another tile, every piece
+of the house was checked, and the check asked how far each colonist would have to *walk* to it, only to see whether
+anyone could get there at all. Working out a walk is a search over the whole ground, and a new tile means new
+searches: about 200 ms a tile on a 256 by 256 ground, measured in the cloud.
+
+Whether a way exists at all is already known from the *areas* (lesson 22): `Ground.CanReach` answers it by looking
+up two numbers, with the same answer. Now the check asks that instead, and the same measurement gives about 0.1 ms
+a tile.
+
 ## Exercise
 
 1. In `SettingsPanel._Ready`, change `Columns = 3` to `Columns = 2`. What happens to the rows, and why? Put it back.

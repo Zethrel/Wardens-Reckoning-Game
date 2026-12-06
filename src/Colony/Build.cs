@@ -130,8 +130,12 @@ public sealed partial class Work
                 return new Placement(false, "It is used from (" + ax + ", " + ay + "), which must be open ground.");
         }
         string? warning = null;
-        var (cx, cy) = WorkSpot(kind, x, y);
-        if (workers.Count > 0 && workers.Values.All(w => double.IsPositiveInfinity(Far(w.X, w.Y, cx, cy))))
+        // Whether anyone can get there at all, from the areas (Ground.CanReach), without working out a way: the same
+        // answer as asking for the way's length, but working out ways for every piece of a template, each time the
+        // mouse moved to another tile, made the game stutter (step 47e, the maintainer saw it with the small house).
+        var spot = WorkSpot(kind, x, y);
+        var (cx, cy) = Ground.TileOf(spot.X, spot.Y);
+        if (workers.Count > 0 && workers.Values.All(w => Ground.TileOf(w.X, w.Y) is var (wx, wy) && !ground.CanReach(wx, wy, cx, cy)))
             warning = "No colonist can reach it now; it waits until there is a way.";
         return new Placement(true, Warning: warning);
     }
