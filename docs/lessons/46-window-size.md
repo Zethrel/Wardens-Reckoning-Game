@@ -39,6 +39,13 @@ if (tree.Root.Size != size)
   1280 × 720 inside it.)
 - The new window is centred on the screen.
 
+## Inside the editor (step 46c)
+
+Started from the Godot editor, the game runs inside the editor's Game tab, and the editor decides its size. Resizing
+it from the game did nothing visible and, worse, left Godot unsure where clicks landed (founding stopped working until
+a restart). So `Apply` now leaves the size alone when `Engine.IsEmbeddedInEditor()` is true, and Settings greys the
+choice out with the reason in its tooltip. Run the game on its own (the console exe with `--path .`) to use it.
+
 ## Exercise
 
 1. Add 3840 × 2160 to `WindowSizes`. Build and open Settings: the new size is in the list. On a smaller screen,

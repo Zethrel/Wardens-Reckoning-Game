@@ -31,7 +31,11 @@ public partial class SettingsPanel : Control
         // The window's size (step 46): used when not fullscreen.
         var windowRow = new HBoxContainer();
         windowRow.AddChild(new Label { Text = "Window size" });
-        var window = new OptionButton { Disabled = Settings.Fullscreen, TooltipText = "The window's size when not fullscreen" };
+        // Inside the editor's Game tab (step 46c) the editor decides the size: the choice is kept, but not used there.
+        bool embedded = Engine.IsEmbeddedInEditor();
+        var window = new OptionButton { Disabled = Settings.Fullscreen || embedded,
+                                        TooltipText = embedded ? "The game runs inside the editor's Game tab, which decides its size. Run the game on its own to use this."
+                                                               : "The window's size when not fullscreen" };
         foreach (var (w, h) in Settings.WindowSizes)
             window.AddItem(w + " × " + h);
         window.Selected = Math.Max(0, Array.IndexOf(Settings.WindowSizes, Settings.WindowSize));
@@ -43,7 +47,7 @@ public partial class SettingsPanel : Control
         };
         windowRow.AddChild(window);
         column.AddChild(windowRow);
-        fullscreen.Toggled += on => window.Disabled = on;
+        fullscreen.Toggled += on => window.Disabled = on || embedded;
 
         column.AddChild(new Label { Text = "Border strength" });
         var borders = new HSlider { MinValue = 0, MaxValue = 255, Step = 1, Value = Settings.BorderAlpha,

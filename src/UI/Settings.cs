@@ -106,7 +106,9 @@ public static class Settings
         // map and the panels take the room they get; Interface size (below) keeps text readable.
         if (Engine.GetMainLoop() is not SceneTree tree)
             return;
-        if (!Fullscreen)
+        // Not while the game runs inside the Godot editor's Game tab (step 46c): there the editor decides the size,
+        // and resizing the game's window only confuses where clicks land.
+        if (!Fullscreen && !Engine.IsEmbeddedInEditor())
         {
             var usable = DisplayServer.ScreenGetUsableRect(DisplayServer.WindowGetCurrentScreen());
             var size = new Vector2I(Math.Min(WindowSize.Width, usable.Size.X), Math.Min(WindowSize.Height, usable.Size.Y));
