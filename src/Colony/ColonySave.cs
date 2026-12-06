@@ -90,7 +90,11 @@ public static class ColonySave
     // shows the whole world), and the "factions" and "towns" it knows of, by number (none yet: nothing discovers).
     // 34 (step 42, library Review 56): "world": { "years_before": the world's year before the colony's first,
     // "game": the world running beside it, as a game save holds it (SaveFile.ToJson), or null }.
-    public const int Version = 34;
+    // 35 (step 44a, library Review 58): "world" gains "site": [x, y, world size] (null without a world); "pasts": each founder's past { colonist, name, people, home, home_name,
+    // home_x, home_y, home_size, left }; "rumours": what the colony heard, each { claim { kind, x, y, size, people,
+    // other, age, amount, certainty, name, direction, distance }, words, teller, heard, provenance { learned, truth,
+    // garbled, about, subject, turn } }.
+    public const int Version = 35;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -111,8 +115,30 @@ public static class ColonySave
         ["world"] = new JsonObject
         {
             ["years_before"] = colony.YearsBefore,
+            ["site"] = colony.Site is var (sx, sy) ? new JsonArray(sx, sy, colony.WorldSize) : null,
             ["game"] = colony.World == null ? null : SaveFile.ToJson(colony.World),
         },
+        ["pasts"] = new JsonArray(colony.Pasts.OrderBy(p => p.Key.Value).Select(p => (JsonNode?)new JsonObject
+        {
+            ["colonist"] = p.Key.Value, ["name"] = p.Value.Name, ["people"] = p.Value.People, ["home"] = p.Value.Home,
+            ["home_name"] = p.Value.HomeName, ["home_x"] = p.Value.HomeX, ["home_y"] = p.Value.HomeY,
+            ["home_size"] = p.Value.HomeSize, ["left"] = p.Value.Left,
+        }).ToArray()),
+        ["rumours"] = new JsonArray(colony.Rumours.Select(r => (JsonNode?)new JsonObject
+        {
+            ["claim"] = new JsonObject
+            {
+                ["kind"] = r.Claim.Kind, ["x"] = r.Claim.X, ["y"] = r.Claim.Y, ["size"] = r.Claim.Size, ["people"] = r.Claim.People,
+                ["other"] = r.Claim.Other, ["age"] = r.Claim.Age, ["amount"] = r.Claim.Amount, ["certainty"] = r.Claim.Certainty,
+                ["name"] = r.Claim.Name, ["direction"] = r.Claim.Direction, ["distance"] = r.Claim.Distance,
+            },
+            ["words"] = r.Words, ["teller"] = r.Teller, ["heard"] = r.Heard,
+            ["provenance"] = new JsonObject
+            {
+                ["learned"] = r.Provenance.Learned, ["truth"] = r.Provenance.Truth, ["garbled"] = r.Provenance.Garbled,
+                ["about"] = r.Provenance.About, ["subject"] = r.Provenance.Subject, ["turn"] = r.Provenance.Turn,
+            },
+        }).ToArray()),
         ["ids"] = new JsonObject(colony.Ids.Last.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)JsonValue.Create(p.Value)))),
         ["dice"] = new JsonObject(colony.AllDice.Select(p => KeyValuePair.Create(p.Key,
             (JsonNode?)new JsonArray(p.Value.State.Select(n => (JsonNode?)n.ToString(CultureInfo.InvariantCulture)).ToArray())))),
@@ -446,6 +472,7 @@ public static class ColonySave
         colony.SetNow(new Moment(now));
         colony.Knowledge = ReadKnowledge(Get<JsonObject>(save, "knowledge"));
         ReadWorld(Get<JsonObject>(save, "world"), colony);
+        ReadRumours(save, colony);
         var ids = Get<JsonObject>(save, "ids");
         try
         {
@@ -476,11 +503,51 @@ public static class ColonySave
         return colony;
     }
 
+    // The founders' pasts and the rumours (step 44a). The pasts are checked against the colonists after the work is
+    // read (ReadPasts).
+    static void ReadRumours(JsonObject save, Colony colony)
+    {
+        foreach (var node in Get<JsonArray>(save, "rumours"))
+        {
+            if (node is not JsonObject r || r["claim"] is not JsonObject c || r["provenance"] is not JsonObject p)
+                throw new ColonySaveException("a rumour is not { claim, words, teller, heard, provenance }");
+            string truth = Get<string>(p, "truth");
+            if (truth is not ("accurate" or "garbled" or "invented"))
+                throw new ColonySaveException("a rumour's truth is \"" + truth + "\" (accurate, garbled or invented)");
+            string kind = Get<string>(c, "kind");
+            if (!RumourRules.Kinds.Contains(kind))
+                throw new ColonySaveException("a rumour of the kind \"" + kind + "\", which this game does not know");
+            var claim = new Claim(kind, (int?)c["x"], (int?)c["y"], (string?)c["size"], (string?)c["people"], (string?)c["other"],
+                                  (string?)c["age"], (string?)c["amount"], Get<string>(c, "certainty"), (string?)c["name"],
+                                  (string?)c["direction"], (string?)c["distance"]);
+            var provenance = new Provenance(Get<int>(p, "learned"), truth, (string?)p["garbled"], (string?)p["about"], (int?)p["subject"],
+                                            Get<int>(p, "turn"));
+            colony.Rumours.Add(new Rumour(claim, Get<string>(r, "words"), Get<string>(r, "teller"), Get<long>(r, "heard"), provenance));
+        }
+        foreach (var node in Get<JsonArray>(save, "pasts"))
+        {
+            if (node is not JsonObject o)
+                throw new ColonySaveException("a founder's past is not a table");
+            var id = new ColonistId(Get<int>(o, "colonist"));
+            if (colony.Pasts.ContainsKey(id))
+                throw new ColonySaveException("pasts: colonist " + id.Value + " has two pasts");
+            colony.Pasts[id] = new FounderPast(Get<string>(o, "name"), Get<string>(o, "people"), Get<int>(o, "home"), Get<string>(o, "home_name"),
+                                               Get<int>(o, "home_x"), Get<int>(o, "home_y"), Get<string>(o, "home_size"), Get<int>(o, "left"));
+        }
+    }
+
     // The world beside the colony (step 42): its year before the colony's, and the world itself, read as a game save
     // is. It needs the export the world came from, still where it was when the colony was founded.
     static void ReadWorld(JsonObject node, Colony colony)
     {
         int before = Get<int>(node, "years_before");
+        if (node["site"] is JsonArray site)
+        {
+            if (site.Count != 3)
+                throw new ColonySaveException("world.site should be [x, y, world size]");
+            colony.Site = ((int)site[0]!, (int)site[1]!);
+            colony.WorldSize = (int)site[2]!;
+        }
         if (before < 0)
             throw new ColonySaveException("world.years_before is " + before + ", below 0");
         Game? game = null;

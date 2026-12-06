@@ -229,6 +229,37 @@ public sealed record Patch(string Surface, int X, int Y, int Width, int Height);
 /// in one go (library Construction §3.3). The player may still change it after planning.</summary>
 public sealed record Template(string Id, string Name, int Width, int Height, IReadOnlyList<(string Piece, int X, int Y)> Pieces);
 
+/// <summary>How likely a teller's rumour is accurate, garbled or invented (rumours.json; Review 58 R9): together 1.</summary>
+public sealed record Reliability(double Accurate, double Garbled, double Invented);
+
+/// <summary>
+/// Rumours (rumours.json; step 44a, library Review 58): how many each founder brings, how old their knowledge may be,
+/// how reliable a teller is, the distance words' bands (shares of the world's width), how a teller vouches for a
+/// rumour, the words of each kind, how likely each kind is told, and the kinds a tall tale can take.
+/// </summary>
+public sealed record RumourRules((int Least, int Most) PerFounder, int LearnedYears, Reliability Founders, Reliability Bandits,
+                                 double Near, double SomeDays, double Far,
+                                 IReadOnlyList<string> CertaintyNear, IReadOnlyList<string> CertaintyRealm, IReadOnlyList<string> CertaintyRoad,
+                                 IReadOnlyDictionary<string, string> Templates, IReadOnlyDictionary<string, double> Weights,
+                                 IReadOnlyList<string> InventedKinds)
+{
+    /// <summary>Every kind the game can tell (step 44a: Review 58 §4.1 to §4.3, and the tall tales): rumours.json's
+    /// "templates" must give words for each.</summary>
+    public static readonly string[] Kinds =
+    {
+        "realm", "scattered", "city", "town", "village", "settlement", "hamlet", "seat", "new_colony", "harbour_town",
+        "mining_town", "hard_times", "war", "peace", "turmoil", "craft", "plenty", "travellers",
+        "old_ruins", "fallen_city", "sacked_town", "plague_town", "abandoned", "ruin_treasure", "haunted_ruin", "picked_over",
+        "threat", "sleeping_threat", "lair", "raider", "slain_threat", "bandits", "false_treasure", "false_alarm",
+        "home",
+    };
+
+    /// <summary>None: for content made in tests without rumours.json.</summary>
+    public static readonly RumourRules None = new((0, 0), 0, new(1, 0, 0), new(1, 0, 0), 0.08, 0.2, 0.4,
+        new[] { "{0}" }, new[] { "{0}" }, new[] { "{0}" }, Kinds.ToDictionary(k => k, k => k + " {where}"),
+        new Dictionary<string, double>(), new[] { "threat" });
+}
+
 /// <summary>Who arrives to found the colony and what they bring (founding.json; library Review 33).</summary>
 public sealed record FoundingRules(int Founders, IReadOnlyList<string> Names, IReadOnlyDictionary<string, int> Supplies, bool BedrollEach)
 {
@@ -436,6 +467,9 @@ public sealed class Content
     public IReadOnlyDictionary<string, Template> Templates { get; private init; } = new Dictionary<string, Template>();
     public FoundingRules Founding { get; private init; } = new(0, Array.Empty<string>(), new Dictionary<string, int>(), false);
 
+    /// <summary>The rumours the founders bring (rumours.json, step 44a).</summary>
+    public RumourRules Rumours { get; private init; } = RumourRules.None;
+
     Content(Dictionary<string, Good> goods, Dictionary<string, Workshop> workshops, Dictionary<string, Recipe> recipes,
             double carryKg, double walk, int pickup, int drop)
     {
@@ -470,7 +504,7 @@ public sealed class Content
 
     /// <summary>The content's files.</summary>
     public static readonly string[] Files = { "goods.json", "recipes.json", "colony.json", "needs.json", "schedules.json", "construction.json", "founding.json",
-                                              "sanitation.json", "health.json", "skills.json", "leisure.json" };
+                                              "sanitation.json", "health.json", "skills.json", "leisure.json", "rumours.json" };
 
     /// <summary>Checks content given as file name to text (null: the file is missing).</summary>
     public static Content Read(IReadOnlyDictionary<string, string?> files)
@@ -1653,6 +1687,79 @@ public sealed class Content
             return default;
         }
 
+        // Rumours (step 44a, library Review 58).
+        RumourRules? rumourRules = null;
+        if (Open("rumours.json", "about", "per_founder", "learned_years", "founders", "bandits", "distance", "certainty", "templates", "weights", "invented") is JsonObject ru)
+        {
+            const string at = "rumours.json";
+            var per = check.Pair(ru, at, "per_founder", 0);
+            int? learnedYears = check.Int(ru, at, "learned_years", 0);
+            Reliability? Chances(string key)
+            {
+                if (ru[key] is not JsonObject o)
+                    return Bad<Reliability>(at + "." + key + ": should be { \"accurate\", \"garbled\", \"invented\" }");
+                check.Keys(o, at + "." + key, "accurate", "garbled", "invented");
+                double[] c = { (double?)o["accurate"] ?? -1, (double?)o["garbled"] ?? -1, (double?)o["invented"] ?? -1 };
+                if (c.Any(v => v < 0 || v > 1) || Math.Abs(c.Sum() - 1) > 1e-9)
+                    return Bad<Reliability>(at + "." + key + ": three chances from 0 to 1 that add up to 1");
+                return new Reliability(c[0], c[1], c[2]);
+            }
+            var founderChances = Chances("founders");
+            var banditChances = Chances("bandits");
+            double[]? bands = ru["distance"] is JsonArray db && db.Count == 3 ? db.Select(band => (double?)band ?? -1).ToArray() : null;
+            if (bands == null || bands.Any(b => b <= 0 || b > 1) || bands[0] >= bands[1] || bands[1] >= bands[2])
+                problems.Add(at + ".distance: three shares of the world's width, growing, each from 0 to 1");
+            List<string> Phrases(string key)
+            {
+                var list = new List<string>();
+                if (ru["certainty"]?[key] is JsonArray a && a.Count > 0)
+                    foreach (var phrase in a)
+                        if (phrase is JsonValue v && v.TryGetValue(out string? text) && text.Contains("{0}"))
+                            list.Add(text);
+                        else
+                            problems.Add(at + ".certainty." + key + ": every phrase should be text with {0} where the rumour goes");
+                else
+                    problems.Add(at + ".certainty." + key + ": should be a list of phrases");
+                return list;
+            }
+            var near = Phrases("near");
+            var realm = Phrases("realm");
+            var road = Phrases("road");
+            var templatesOf = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (ru["templates"] is JsonObject to)
+                foreach (var (kind, node) in to)
+                    if (!RumourRules.Kinds.Contains(kind))
+                        problems.Add(at + ".templates." + kind + ": no such kind (there are: " + string.Join(", ", RumourRules.Kinds) + ")");
+                    else if (node is JsonValue tv && tv.TryGetValue(out string? text) && text.Trim().Length > 0)
+                        templatesOf[kind] = text;
+                    else
+                        problems.Add(at + ".templates." + kind + ": should be text");
+            foreach (string kind in RumourRules.Kinds.Where(k => !templatesOf.ContainsKey(k)))
+                problems.Add(at + ".templates: no words for the kind \"" + kind + "\"");
+            var weights = new Dictionary<string, double>(StringComparer.Ordinal);
+            if (ru["weights"] is JsonObject wo)
+                foreach (var (kind, node) in wo)
+                    if (!RumourRules.Kinds.Contains(kind))
+                        problems.Add(at + ".weights." + kind + ": no such kind");
+                    else if (node is JsonValue wv && wv.TryGetValue(out double weight) && weight >= 0)
+                        weights[kind] = weight;
+                    else
+                        problems.Add(at + ".weights." + kind + ": should be a number, 0 or more");
+            var invented = new List<string>();
+            if (ru["invented"] is JsonArray ia && ia.Count > 0)
+                foreach (var entry in ia)
+                    if (entry is JsonValue iv && iv.TryGetValue(out string? kind) && RumourRules.Kinds.Contains(kind))
+                        invented.Add(kind);
+                    else
+                        problems.Add(at + ".invented: every entry should be a kind of \"templates\"");
+            else
+                problems.Add(at + ".invented: should be a list of kinds");
+            if (Ordered(per, at + ".per_founder") is var (least, most) && learnedYears != null && founderChances != null
+                && banditChances != null && bands != null)
+                rumourRules = new RumourRules((least, most), learnedYears.Value, founderChances, banditChances, bands[0], bands[1], bands[2],
+                                              near, realm, road, templatesOf, weights, invented);
+        }
+
         if (problems.Count > 0)
             throw new ContentException(problems);
         return new Content(goods, workshops, recipes, carry, walk, pickup, drop)
@@ -1662,7 +1769,7 @@ public sealed class Content
             Templates = templates, Founding = founding!, Surfaces = surfaces,
             ThinkFrom = think!.Value.Item1, ThinkTo = think.Value.Item2,
             Skills = skills, SkillFor = skillFor, Ranks = ranks, SkillSpeed = paces, StandardProficiency = standard!.Value,
-            Challenge = challenge, Learning = learning!, Leisure = leisure!,
+            Challenge = challenge, Learning = learning!, Leisure = leisure!, Rumours = rumourRules!,
             Fingerprint = FingerprintOf(files),
         };
     }

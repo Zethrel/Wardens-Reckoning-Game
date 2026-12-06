@@ -16,8 +16,11 @@ namespace WardensReckoning.UI;
 ///
 /// The hidden world (step 38, library Review 52, adopted 3 Dec 2026): unless the game shows the whole world, the
 /// founders know only the land. The map shows the terrain and the founding sites, without borders or towns; the
-/// year bar and the factions' list are gone; the book holds only the rumours (Rumours.Of), which the founding offer
-/// lists too. With "Show the whole world" everything is as before.
+/// year bar and the factions' list are gone; the book holds only the founders and their rumours. With "Show the whole
+/// world" everything is as before.
+///
+/// The founders (step 44a, library Review 58): drawn once per game by `FoundingSeed` (Founders.Draw), the same at
+/// every site. The founding offer lists them, each with their past and what they heard, seen from that site.
 ///
 /// Looking only (step 42, library Review 56; on the colony bar since step 43, Review 57): from a colony in a world
 /// shown whole, the bar's "World" (or M) opens this screen over the colony with `back` given. The world is shown as
@@ -32,7 +35,7 @@ public partial class MapScreen : Node
     readonly string note;
     // Whether the whole world is shown (step 38); else only the land, the sites and the rumours.
     readonly bool whole;
-    readonly List<Rumour> rumours;
+    IReadOnlyList<Founder>? party;
     MapView? map;
     HSlider? slider;
     Label? yearLabel;
@@ -55,6 +58,26 @@ public partial class MapScreen : Node
     /// <summary>The game on it, or null when it can only be looked at: a colony founded here joins it (step 42).</summary>
     public Game? Game => game;
 
+    /// <summary>The seed of the colony founded from this screen (step 44a): drawn when the world is opened, so the
+    /// founders are the same at every site.</summary>
+    public long FoundingSeed { get; init; }
+
+    /// <summary>The founders and what they know (step 44a), drawn the first time they are asked for; null without the
+    /// colony's content.</summary>
+    public IReadOnlyList<Founder>? FoundingParty =>
+        party ??= main?.Content is WardensReckoning.Colony.Content content ? Founders.Draw(world, game, FoundingSeed, content) : null;
+
+    // The book's rumours, before a site is chosen (the hidden world): each founder's past, and what they heard, seen
+    // from the middle of the world.
+    List<string> RumourLines()
+    {
+        if (FoundingParty is not { } founders || main.Content is not { } content)
+            return new List<string>();
+        return founders.Select(f => Founders.PastOnTheMap(f.Past, world.Size)
+                                    + string.Concat(f.Rumours.Select(r => "\n    \u201c" + Founders.WordsOnTheMap(r, world.Size, content.Rumours) + "\u201d")))
+                       .ToList();
+    }
+
     public MapScreen() : this(null!, null!, null, "", true) { }
 
     /// <summary>`game` is null when the world cannot be played on; `note` then says why. `whole`: whether the whole
@@ -67,7 +90,6 @@ public partial class MapScreen : Node
         this.game = game;
         this.note = note;
         this.whole = whole;
-        rumours = world == null || whole ? new List<Rumour>() : Rumours.Of(world);
     }
 
     public override void _Ready()
@@ -102,7 +124,7 @@ public partial class MapScreen : Node
 
         // The book, on the left: the whole book or one faction's history (BookPanel.cs).
         book = new BookPanel(world, () => game?.BookEntries ?? (exportBook ??= Book.FromExport(world)),
-                             whole ? null : rumours.Select(r => r.Text).ToList());
+                             whole ? null : RumourLines());
         middle.AddChild(book);
 
         var frame = new SubViewportContainer { Stretch = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
@@ -373,19 +395,36 @@ public partial class MapScreen : Node
         column.AddChild(seasonRow);
         if (site.Biome != null && main.Content?.Water.ColdBiomes.Contains(site.Biome) == true)
             column.AddChild(Ui.Label("Its water freezes in winter.", 13));
-        // The rumours (step 38, library Review 52 K2): the same for every site, all the founders know of the world.
-        if (!whole && rumours.Count > 0)
+        // The founders (step 44a, library Review 58): the same at every site; who they are, where they come from and
+        // what they heard, seen from this site.
+        if (FoundingParty is { Count: > 0 } founders && main.Content is { } content)
         {
-            column.AddChild(Ui.Label("Rumours heard before setting out", 15));
-            foreach (var rumour in rumours)
+            column.AddChild(Ui.Label("Your founders, and what they heard before setting out", 15));
+            // In a box that scrolls when there is more than fits, so the buttons below stay on the screen.
+            var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(440, 0), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            var told = new VBoxContainer();
+            scroll.AddChild(told);
+            column.AddChild(scroll);
+            foreach (var founder in founders)
             {
-                var said = Ui.Label("\u2022 " + rumour.Text, 13);
-                said.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-                said.CustomMinimumSize = new Vector2(420, 0);
-                column.AddChild(said);
+                var who = Ui.Label(Founders.PastLine(founder.Past, world.Size, site.X, site.Y, content.Rumours), 13);
+                who.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                who.CustomMinimumSize = new Vector2(420, 0);
+                told.AddChild(who);
+                foreach (var rumour in founder.Rumours)
+                {
+                    var placed = Founders.Place(rumour, founder.Past, world.Size, site.X, site.Y, 0, content.Rumours);
+                    var said = Ui.Label("    \u201c" + placed.Words + "\u201d", 13);
+                    said.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                    said.CustomMinimumSize = new Vector2(420, 0);
+                    told.AddChild(said);
+                }
             }
+            // As tall as what it holds, up to 300 pixels; then it scrolls.
+            scroll.CustomMinimumSize = new Vector2(440, Math.Min(300, told.GetCombinedMinimumSize().Y));
         }
-        var found = Ui.Button("Found a colony here", () => main.FoundColony(world, game, site.Site, season.Selected, whole));
+        var found = Ui.Button("Found a colony here", () => main.FoundColony(world, game, site.Site, season.Selected, whole,
+                                                                          founders: FoundingParty, seed: FoundingSeed));
         column.AddChild(found);
         column.AddChild(Ui.Button("Not here", CloseSite));
         found.GrabFocus();

@@ -32,11 +32,12 @@ public static class Founding
         return new Moment(Calendar.TickOf(1, 1 + season * Calendar.MonthsPerSeason, 1, 8, 0));
     }
 
-    public static (Colony Colony, Inventory Carts) Found(long seed, Moment arrival, Content content, LocalMap map)
+    public static (Colony Colony, Inventory Carts) Found(long seed, Moment arrival, Content content, LocalMap map,
+                                                          IReadOnlyList<string>? names = null)
     {
         var ground = Ground.FromMap(map, content);
         var (x, y) = OpenNear(ground, map.Size / 2, map.Size / 2, new HashSet<(int, int)>());
-        var (colony, carts, used) = Arrive(seed, arrival, content, ground, x, y);
+        var (colony, carts, used) = Arrive(seed, arrival, content, ground, x, y, names);
         colony.Work!.Cold = map.Biome != null && content.Water.ColdBiomes.Contains(map.Biome);
         if (Bank(ground, map, x, y, used) is var (bx, by))
             colony.Work.AddSpring(bx + 0.5, by + 0.5, WaterName(map.Water), kind: KindOf(map.Water));
@@ -85,12 +86,13 @@ public static class Founding
     /// <summary>The founders' arrival: a colony on the test ground with the founders' carts on tile (x, y), holding
     /// the supplies; the founders and their bedrolls on the open tiles nearest the carts; and a stream (the
     /// stand-in spring) a little way south, until step 17 brings the world's rivers (library Review 34).</summary>
-    public static (Colony Colony, Inventory Carts) Found(long seed, Moment arrival, Content content, int x, int y)
+    public static (Colony Colony, Inventory Carts) Found(long seed, Moment arrival, Content content, int x, int y,
+                                                          IReadOnlyList<string>? names = null)
     {
         var ground = Ground.Test(content);
         if (!ground.Open(x, y))
             throw new ArgumentException("the founders cannot arrive on (" + x + ", " + y + "): it is not open ground");
-        var (colony, carts, used) = Arrive(seed, arrival, content, ground, x, y);
+        var (colony, carts, used) = Arrive(seed, arrival, content, ground, x, y, names);
         var (sx, sy) = OpenNear(ground, x, y + 6, used);
         colony.Work!.AddSpring(sx + 0.5, sy + 0.5, "The stream");
         colony.Work.Asks();
@@ -99,7 +101,8 @@ public static class Founding
 
     /// <summary>The colony on `ground`, with the carts on tile (x, y) holding the supplies, and the founders and
     /// their bedrolls on the open tiles nearest; and the tiles used.</summary>
-    static (Colony, Inventory, HashSet<(int, int)>) Arrive(long seed, Moment arrival, Content content, Ground ground, int x, int y)
+    static (Colony, Inventory, HashSet<(int, int)>) Arrive(long seed, Moment arrival, Content content, Ground ground, int x, int y,
+                                                           IReadOnlyList<string>? given = null)
     {
         var colony = new Colony(seed, arrival, content);
         colony.Lay(ground);
@@ -109,13 +112,16 @@ public static class Founding
         carts.Covered = true;                              // covered wagons: food keeps longer than in the open (step 31b)
         foreach (var (good, amount) in content.Founding.Supplies.Where(s => !content.Goods[s.Key].Liquid))
             colony.Stocks.Arrive(colony.Ids.Next<OperationId>(), arrival.Tick, carts.Id, good, amount);
-        // Who they are: names drawn from the list, none twice.
+        // Who they are: names drawn from the list, none twice; or the names given (step 44a: the founders' own, from
+        // their pasts), the dice still rolled, so nothing else that is drawn changes.
         var dice = colony.DiceFor("founders");
         var names = content.Founding.Names.ToList();
         for (int i = 0; i < content.Founding.Founders; i++)
         {
             string name = names[dice.Int(0, names.Count - 1)];
             names.Remove(name);
+            if (given != null && i < given.Count)
+                name = given[i];
             var (fx, fy) = OpenNear(ground, x, y, used);
             var founder = work.AddWorker(name, fx + 0.5, fy + 0.5);
             // How good they are at each skill (step 23a): drawn from the skill's range, on dice of their own, so

@@ -185,6 +185,20 @@ public static class Inspect
                                           + state.Aptitude.ToString("0.00", CultureInfo.InvariantCulture) + ", practised "
                                           + Number(state.Practised / (double)Calendar.TicksPerHour) + " h)" : "")));
         lines.Add(new Line("Carrying", Goods(colony, colony.Stocks[w.Arms].Goods, trace)));
+        // A founder's past and what they told the colony (step 44a, library Review 58); with the trace, how true each
+        // rumour is (hidden from the player).
+        if (colony.Pasts.TryGetValue(id, out var past) && colony.Site is var (sx, sy))
+        {
+            lines.Add(new Line("Past", Founders.PastLine(past, colony.WorldSize, sx, sy, Rules(colony).Rumours)[(past.Name.Length + 2)..]));
+            foreach (var rumour in colony.Rumours.Where(r => r.Teller == past.Name))
+            {
+                lines.Add(new Line("Told", rumour.Words));
+                if (trace)
+                    lines.Add(new Line("Trace", rumour.Provenance.Truth + (rumour.Provenance.Garbled is string g ? " (" + g + ")" : "")
+                                                + ", learned in year " + rumour.Provenance.Learned
+                                                + (rumour.Provenance.About is string about ? ", about " + about + " " + rumour.Provenance.Subject : "")));
+            }
+        }
         if (w.Lacking != null)
             lines.Add(new Line("Lacking", w.Lacking));
         if (w.Illness is Illness illness && work.Ill(w))
@@ -231,7 +245,7 @@ public static class Inspect
             w.Name, Status(work, w), Text("Schedule"), Text("Doing"), needs,
             lines.Where(l => l.Label is "Lacking" or "Unwell").ToList(),
             lines.Where(l => l.Label == "Interests" || skillNames.Contains(l.Label)).ToList(),
-            lines.Where(l => l.Label is "Where" or "Carrying").ToList(),
+            lines.Where(l => l.Label is "Where" or "Carrying" or "Past" or "Told").ToList(),
             diagnostics) { Why = why };
     }
 

@@ -58,6 +58,20 @@ public sealed class Colony
     /// <summary>A moment as the player sees it, with the world's year: "1st of Aven, Year 301, 08:00".</summary>
     public string Shown(Moment moment) => moment.Shown(YearsBefore);
 
+    /// <summary>The founders' pasts (step 44a, library Review 58 R4): who each was before they set out, by colonist.
+    /// Empty for a colony founded without a world (the tests).</summary>
+    public Dictionary<ColonistId, FounderPast> Pasts { get; } = new();
+
+    /// <summary>Where the colony stands on the world map (its founding site's cell), and the world's width in cells: to
+    /// say where things lie from it (step 44a). Null for a colony founded without a world.</summary>
+    public (int X, int Y)? Site { get; set; }
+
+    /// <summary>The world's width in cells (with `Site`).</summary>
+    public int WorldSize { get; set; }
+
+    /// <summary>The rumours the colony has heard (step 44a: the founders', told at the founding), in the order heard.</summary>
+    public List<Rumour> Rumours { get; } = new();
+
     /// <summary>The colony's time now.</summary>
     public Moment Now { get; private set; }
 

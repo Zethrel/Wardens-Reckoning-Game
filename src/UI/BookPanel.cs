@@ -132,7 +132,7 @@ public partial class BookPanel : PanelContainer
         {
             title!.Text = "Rumours";
             title.RemoveThemeColorOverride("font_color");
-            text.Text = "What the founders heard before setting out. Rumours, not knowledge: they may be out of date.\n\n"
+            text.Text = "What the founders heard before setting out. Rumours, not knowledge: they may be out of date, or wrong.\n\n"
                 + string.Join("\n\n", rumours.Select(r => "\u2022 " + r))
                 + (rumours.Count == 0 ? "No word of anyone." : "");
             return;

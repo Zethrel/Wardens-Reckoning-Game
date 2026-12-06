@@ -7,64 +7,15 @@ using WardensReckoning.World;
 namespace WardensReckoning.Tests;
 
 /// <summary>
-/// Step 38, library Review 52 (adopted 3 Dec 2026): the world hidden until discovered. The founders hear two to four
-/// rumours, the same for every run of a world, with a people, a direction and a word of size, never a distance, a
-/// border or a settlement's name; what the colony knows is saved with it; "Show the whole world" is saved with a game.
+/// Step 38, library Review 52 (adopted 3 Dec 2026): the world hidden until discovered; what the colony knows is saved
+/// with it; "Show the whole world" is saved with a game. (The rumours themselves are the founders' since step 44a:
+/// FoundersTests.)
 /// </summary>
 public class HiddenWorldTests
 {
     static readonly Content Real = TestContent.Real;
     static string Fixtures => Path.Combine(AppContext.BaseDirectory, "fixtures");
     static ExportedWorld World() => ExportedWorld.Read(Path.Combine(Fixtures, "world-7"));
-
-    [Fact]
-    public void A_world_gives_two_to_four_rumours_the_same_every_time_with_a_people_first()
-    {
-        var once = Rumours.Of(World());
-        var again = Rumours.Of(World());
-        Assert.InRange(once.Count, Rumours.Fewest, Rumours.Most);
-        Assert.Equal(once, again);
-        Assert.Equal("faction", once[0].Kind);
-        Assert.Equal(once.Count, once.Distinct().Count());
-    }
-
-    [Fact]
-    public void A_rumour_names_no_settlement_no_faction_and_no_distance()
-    {
-        var world = World();
-        foreach (var rumour in Rumours.Of(world))
-        {
-            foreach (var town in world.Towns)
-                Assert.DoesNotContain(town.Name, rumour.Text);
-            foreach (var faction in world.Factions)
-                Assert.DoesNotContain(faction.Name, rumour.Text);
-            Assert.DoesNotMatch(@"\d", rumour.Text);                                  // no numbers: no distances, no years
-            Assert.Matches(@"in the (heart of the land|north|south|east|west|north-east|north-west|south-east|south-west)\.$", rumour.Text);
-        }
-    }
-
-    [Fact]
-    public void Every_kind_of_rumour_is_true_to_the_world()
-    {
-        // All the candidates, not only the few told: each points at something that is there in the last year.
-        var world = World();
-        foreach (var rumour in Rumours.Of(world))
-            switch (rumour.Kind)
-            {
-                case "faction":
-                    Assert.True(world.PeopleOf(rumour.Index, world.Years) > 0);
-                    break;
-                case "ruin":
-                    Assert.True(ExportedWorld.RuinedAt(world.Towns[rumour.Index], world.Years));
-                    break;
-                case "threat":
-                    Assert.Null(world.Data["threats"]![rumour.Index]!["ended"]);
-                    break;
-                default:
-                    Assert.Fail("unknown kind " + rumour.Kind);
-                    break;
-            }
-    }
 
     [Theory]
     [InlineData(100, 50, "in the east")]

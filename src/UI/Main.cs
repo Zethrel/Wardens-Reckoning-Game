@@ -75,7 +75,7 @@ public partial class Main : Node
                 GD.PrintErr("--arrive " + arguments[arrive + 1] + " is ignored: " + e.Message);
             }
         if (found >= 0 && found + 1 < arguments.Length && screen is MapScreen founding && int.TryParse(arguments[found + 1], out int site))
-            FoundColony(founding.World, founding.Game, site, starting, WholeWorldAsked, arrival);
+            FoundColony(founding.World, founding.Game, site, starting, WholeWorldAsked, arrival, founding.FoundingParty, founding.FoundingSeed);
         if (Array.IndexOf(arguments, "--save") >= 0 && screen is ColonyScreen savingColony)
             GD.Print(savingColony.Save());
         // `-- --colony <save>` loads a saved colony.
@@ -187,7 +187,8 @@ public partial class Main : Node
         {
             note = "Only to look at: " + e.Message;
         }
-        Show(new MapScreen(this, world, game, note, game?.WholeWorld ?? WholeWorldAsked));
+        // The founders are drawn by the colony's seed, chosen now, so they are the same at every site (step 44a).
+        Show(new MapScreen(this, world, game, note, game?.WholeWorld ?? WholeWorldAsked) { FoundingSeed = SeedFromArguments() ?? Game.NewSeed() });
     }
 
     /// <summary>Whether a new game shows the whole world (step 38, library Review 52 K3): the main menu's "Show the
@@ -208,7 +209,7 @@ public partial class Main : Node
             return;
         }
         GetTree().Paused = false;
-        Show(new MapScreen(this, game.World, game, "", game.WholeWorld));
+        Show(new MapScreen(this, game.World, game, "", game.WholeWorld) { FoundingSeed = SeedFromArguments() ?? Game.NewSeed() });
     }
 
     /// <summary>The colony's content (content/*.json in the game's folder), checked; null, with the main menu
@@ -250,7 +251,8 @@ public partial class Main : Node
     /// the world's last, and the world runs on beside it; with no game (a world that cannot run on), the world
     /// stands still. Back to the main menu with the reason if the map cannot be read.
     /// </summary>
-    public void FoundColony(ExportedWorld world, Game? game, int site, int season = 0, bool whole = false, Moment? arrival = null)
+    public void FoundColony(ExportedWorld world, Game? game, int site, int season = 0, bool whole = false, Moment? arrival = null,
+                            IReadOnlyList<Founder>? founders = null, long? seed = null)
     {
         if (LoadContent() is not Content content)
             return;
@@ -258,10 +260,14 @@ public partial class Main : Node
         try
         {
             var map = world.LocalMap(site);
-            long seed = SeedFromArguments() ?? Game.NewSeed();
+            long colonySeed = seed ?? SeedFromArguments() ?? Game.NewSeed();
             // It begins in the season the player chose (step 33, library Review 50 S1), spring by default.
-            // (`arrival`: another moment of the first year, for testing; `-- --arrive`.)
-            colony = Founding.Found(seed, arrival ?? Founding.Start(season), content, map).Colony;
+            // (`arrival`: another moment of the first year, for testing; `-- --arrive`.) The founders are those the
+            // map drew (step 44a), with their own names.
+            colony = Founding.Found(colonySeed, arrival ?? Founding.Start(season), content, map,
+                                    founders?.Select(f => f.Past.Name).ToList()).Colony;
+            if (founders != null && world.FoundingSites.FirstOrDefault(s => s.Site == site) is FoundingSite at)
+                Founders.Arrive(colony, founders, world.Size, at.X, at.Y);
             // What it knows of the world (step 38): the whole world only if the game shows it.
             colony.Knowledge = new WorldKnowledge(whole);
             // Its years follow the world's (step 42).

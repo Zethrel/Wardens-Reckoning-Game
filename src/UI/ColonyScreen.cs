@@ -492,7 +492,7 @@ public partial class ColonyScreen : Node
             foreach (var line in card.Skills)
                 inspector.AddChild(Line(line.Label + ": " + line.Text));
             inspector.AddChild(Gap());
-            inspector.AddChild(Ledger.Heading("Where and carrying"));
+            inspector.AddChild(Ledger.Heading(card.More.Any(l => l.Label == "Past") ? "Where, carrying, and before" : "Where and carrying"));
             foreach (var line in card.More)
                 inspector.AddChild(Line(line.Label + ": " + line.Text));
         }
