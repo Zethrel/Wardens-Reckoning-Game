@@ -165,6 +165,7 @@ public partial class ColonyScreen : Node
         middle.AddChild(reopen);
         MakeNotices(middle);                 // the alerts and the hover tooltip (step 26d, ColonyScreen.Notices.cs)
         MakeCommandBar(middle);              // the selection's bar and the command counter (step 29a)
+        MakeColonistsWindow(middle);         // the Colonists window (step 47c, ColonyScreen.Colonists.cs)
         inspector = new VBoxContainer();
         column.AddChild(inspector);
         // The commands of the picked tile (pause, cancel, take down...): made again only when they change, so a
@@ -219,13 +220,13 @@ public partial class ColonyScreen : Node
             Settings.SeeThroughTrees = on;
             Settings.Save();
         };
-        // The colonists, behind one button: the list is made each time it opens, so newcomers are in it; one under
-        // command is marked with a pennant (the colour is never the only sign).
+        // The colonists, behind one button (the maintainer's change), which opens and closes the Colonists window
+        // (step 47c, ColonyScreen.Colonists.cs). It counts them, and those under command with a pennant (the colour is
+        // never the only sign).
         row.AddChild(new Control { CustomMinimumSize = new Vector2(12, 0) });
-        colonistsMenu = MenuOnBar(row, "", "Inspect a colonist (Tab: the next colonist)");
-        colonistsMenu.AboutToPopup += FillColonists;
-        colonistsMenu.GetPopup().IdPressed += id => PickWorker(new ColonistId(id), true);
-        ShowColonistCount();
+        colonistsButton = Bar(row, "Colonists", "The colonists, each with what they are doing; a window you can move (Tab: the next colonist)",
+                              ToggleColonists);
+        colonistsButton.ToggleMode = true;
         // Below: the date and time, the keys, and the newest news (or "Paused: ..." when an alert paused the game).
         var status = new HBoxContainer();
         status.AddThemeConstantOverride("separation", 16);
@@ -277,28 +278,7 @@ public partial class ColonyScreen : Node
         return button;
     }
 
-    MenuButton? colonistsMenu;
 
-    // "Colonists (3)", and how many are under command.
-    void ShowColonistCount()
-    {
-        if (colonistsMenu == null)
-            return;                                  // (asked before the bar is made)
-        var work = Colony.Work!;
-        int under = work.Workers.Count(w => w.CommandSince != null);
-        string text = "Colonists (" + work.Workers.Count + ")" + (under > 0 ? " \u2691" + under : "") + " \u25be";
-        if (colonistsMenu.Text != text)
-            colonistsMenu.Text = text;
-    }
-
-    // The Colonists list, made as it opens: each by name, with what they are doing; a pennant for one under command.
-    void FillColonists()
-    {
-        var popup = colonistsMenu!.GetPopup();
-        popup.Clear();
-        foreach (var w in Colony.Work!.Workers)
-            popup.AddItem((w.CommandSince != null ? "\u2691 " : "") + w.Name + "  \u00b7  " + Colony.Work.Doing(w.Id), (int)w.Id.Value);
-    }
 
     public override void _Process(double delta)
     {
@@ -337,6 +317,7 @@ public partial class ColonyScreen : Node
             refresh = 0.25;
             ShowInspection();
             ShowAlerts();
+            ShowColonists();
             ShowReached();
             ShowTooltip();
         }

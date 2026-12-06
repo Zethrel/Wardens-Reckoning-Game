@@ -51,6 +51,11 @@ public static class Settings
     /// <summary>Whether the bar's Trees button was left on (B10: a persistent toggle).</summary>
     public static bool SeeThroughTrees { get; set; }
 
+    /// <summary>The Colonists window (step 47c): whether it is open, and where it stands (its top left corner on the
+    /// map's area, in pixels).</summary>
+    public static bool ColonistsOpen { get; set; }
+    public static (int X, int Y) ColonistsAt { get; set; } = (16, 16);
+
     /// <summary>"Pause on alerts" (step 41, library Review 55): the game pauses by itself when a new serious or middle
     /// alert appears, at any speed. On by default; off, the game never pauses by itself.</summary>
     public static bool PauseOnAlerts { get; set; } = true;
@@ -74,6 +79,8 @@ public static class Settings
         CanopyOpacity = Math.Clamp(config.GetValue("canopy", "fade_opacity", 0.45).AsDouble(), 0.1, 0.9);
         SeeThroughOpacity = Math.Clamp(config.GetValue("canopy", "see_through_opacity", 0.6).AsDouble(), 0.1, 1);
         SeeThroughTrees = config.GetValue("canopy", "see_through", false).AsBool();
+        ColonistsOpen = config.GetValue("colony", "colonists_open", false).AsBool();
+        ColonistsAt = (config.GetValue("colony", "colonists_x", 16).AsInt32(), config.GetValue("colony", "colonists_y", 16).AsInt32());
         ReducedMotion = config.GetValue("accessibility", "reduced_motion", false).AsBool();
         PauseOnAlerts = config.GetValue("game", "pause_on_alerts", true).AsBool();
     }
@@ -91,6 +98,9 @@ public static class Settings
         config.SetValue("canopy", "fade_opacity", CanopyOpacity);
         config.SetValue("canopy", "see_through_opacity", SeeThroughOpacity);
         config.SetValue("canopy", "see_through", SeeThroughTrees);
+        config.SetValue("colony", "colonists_open", ColonistsOpen);
+        config.SetValue("colony", "colonists_x", ColonistsAt.X);
+        config.SetValue("colony", "colonists_y", ColonistsAt.Y);
         config.SetValue("accessibility", "reduced_motion", ReducedMotion);
         config.SetValue("game", "pause_on_alerts", PauseOnAlerts);
         config.Save(File);

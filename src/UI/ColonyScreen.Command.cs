@@ -150,8 +150,9 @@ public partial class ColonyScreen
         int all = work.UnderCommand.Count();
         counterPanel!.Visible = all > 0;
         counterLabel!.Text = "Under command: " + all;
-        // The Colonists button counts who is under command (step 47b; the list marks each with a pennant).
-        ShowColonistCount();
+        // The Colonists button and window count who is under command (step 47c; each row has a pennant).
+        if (colonistsWindow != null)
+            ShowColonists();
     }
 
     // The Command button: those selected not yet under command are taken; when all are, it releases them.
