@@ -36,7 +36,7 @@ public class TravelTests
     static Expedition Plan(Colony.Colony colony, MeetingPlace place, (int, int) to, bool daylight = true)
     {
         var ids = colony.Work!.Workers.Take(2).Select(w => w.Id).ToList();
-        var (expedition, why) = colony.Work.PlanExpedition(ids, to, new Dictionary<string, int> { ["ration"] = 16, ["water"] = 32 }, 1, daylight, place.Id);
+        var (expedition, why) = colony.Work.PlanExpedition(ids, to, new Dictionary<string, int> { ["ration"] = 26, ["water"] = 44 }, 0, daylight, place.Id);
         Assert.True(expedition != null, why);
         return expedition!;
     }
@@ -58,19 +58,25 @@ public class TravelTests
     public void A_party_walks_by_land_to_where_it_heads_eating_on_the_way_and_finds_the_settlement_there()
     {
         var (colony, place, world) = Found();
-        var e = Plan(colony, place, (52, 55));
+        var e = Plan(colony, place, (50, 55));                   // two cells short of Omyze: within sight
         Assert.Equal(colony.Site, e.Way[0]);
-        Assert.Equal((52, 55), e.Way[^1]);
+        Assert.Equal((50, 55), e.Way[^1]);
         Assert.All(e.Way.Skip(1).Zip(e.Way), p => Assert.True(Math.Abs(p.First.X - p.Second.X) <= 1 && Math.Abs(p.First.Y - p.Second.Y) <= 1));
         Assert.All(e.Way, c => Assert.True(world.Grid("water")[c.X, c.Y] is 0 or 3));
         RunUntil(colony, () => e.Stage == ExpeditionStage.Away, 6);
         int carried = colony.Work!.Away.Sum(w => colony.Stocks[w.Arms].Count("ration"));
         SavesAndLoadsTheSame(colony);
-        RunUntil(colony, () => e.Stage == ExpeditionStage.There, 6 * 24);
+        // There (step 44b3) it looks about and turns home by itself.
+        RunUntil(colony, () => e.Stage == ExpeditionStage.Homeward, 6 * 24);
         SavesAndLoadsTheSame(colony);
+        Assert.Contains(colony.Work.Journal, j => j.Text.StartsWith("reached (50, 55)"));
         Assert.Contains(Omyze(world), colony.Knowledge.Towns);
         Assert.True(colony.Work.Away.Sum(w => colony.Stocks[w.Arms].Count("ration")) < carried, "they ate on the way");
         Assert.Contains(colony.Work.Told, n => n.Text.Contains("found Omyze"));
+        Assert.Contains(colony.Work.Journal, j => j.Expedition == e.Name && j.Text.StartsWith("found Omyze"));
+        Assert.Contains(colony.Work.Journal, j => j.Text.StartsWith("set out by the east edge for (50, 55)"));
+        RunUntil(colony, () => colony.Work.Expeditions.Count == 0, 7 * 24);
+        Assert.Contains(colony.Work.Journal, j => j.Text == "is back.");
     }
 
     [Fact]
@@ -128,5 +134,24 @@ public class TravelTests
         Assert.NotEmpty(reachable);
         Assert.Contains(cells, c => work.FindWay(site, c) == null);          // the test world has more than one island
         Assert.All(reachable.Take(20), c => Assert.Equal(c, work.FindWay(site, c)![^1]));
+    }
+
+    [Fact]
+    public void A_party_short_of_food_turns_home_before_it_runs_out_and_says_why()
+    {
+        // Step 44b3, Review 60 E7: two rations for two people heading four cells away: a day of food, less than the
+        // way there and back. It turns home while it still has the way home's food, and nobody collapses.
+        var (colony, place, _) = Found();
+        var ids = colony.Work!.Workers.Take(2).Select(w => w.Id).ToList();
+        var (e, why) = colony.Work.PlanExpedition(ids, (52, 55), new Dictionary<string, int> { ["ration"] = 4, ["water"] = 40 }, 0, true, place.Id);
+        Assert.True(e != null, why);
+        RunUntil(colony, () => e!.Stage == ExpeditionStage.Away, 6);
+        RunUntil(colony, () => e!.Stage != ExpeditionStage.Away, 4 * 24);
+        Assert.Equal(ExpeditionStage.Homeward, e!.Stage);
+        Assert.Contains(colony.Work.Journal, j => j.Text == "turned home: its food was down to the way home.");
+        Assert.DoesNotContain(colony.Work.Journal, j => j.Text.StartsWith("reached"));
+        SavesAndLoadsTheSame(colony);
+        RunUntil(colony, () => colony.Work.Expeditions.Count == 0, 4 * 24);
+        Assert.All(colony.Work.Workers, w => Assert.Null(w.Collapsed));
     }
 }

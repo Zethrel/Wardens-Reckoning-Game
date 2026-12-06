@@ -5,6 +5,10 @@ namespace WardensReckoning.Colony;
 /// gathers with what it takes before it sets off. Its number, its name ("Meeting place 1") and the tiles it covers.</summary>
 public sealed record MeetingPlace(BuildingId Id, string Name, Area Area);
 
+/// <summary>An entry in the expeditions' journal (step 44b3): when, which expedition, and what happened ("found Omyze
+/// at (52, 55).").</summary>
+public sealed record JournalEntry(long Tick, string Expedition, string Text);
+
 /// <summary>Where an expedition is (step 44b1).</summary>
 public enum ExpeditionStage
 {
@@ -62,6 +66,9 @@ public sealed class Expedition
     public double Along { get; internal set; }
     /// <summary>Camping: asleep for the night, or until rested (step 44b2).</summary>
     public bool Camping { get; internal set; }
+    /// <summary>The days it was planned for (step 44b3): there and back, and the days to spare; 0 without a world.
+    /// When the days out and the way home reach them, it turns home.</summary>
+    public int PlannedDays { get; init; }
     /// <summary>The threats it has seen on its way, by number (and gone round).</summary>
     public SortedSet<int> ThreatsSeen { get; } = new();
 
@@ -263,7 +270,8 @@ public sealed partial class Work
         if (WorldMap != null && way.Count == 0)
             return (null, "There is no way by land to (" + destination.X + ", " + destination.Y + ").");
         int number = 1;
-        var names = expeditions.Values.Select(e => e.Name).ToHashSet();
+        // A name not used before, by one under way or in the journal (step 44b3), so the journal never mixes two up.
+        var names = expeditions.Values.Select(e => e.Name).Concat(journal.Select(j => j.Expedition)).ToHashSet();
         while (names.Contains("Expedition " + number))
             number++;
         string name = "Expedition " + number;
@@ -274,6 +282,7 @@ public sealed partial class Work
             MarginDays = marginDays, DaylightOnly = daylightOnly, MeetingPlace = meetingPlace,
             Pack = Stocks.Open(name + "'s packs at " + place.Name, Holder.Expedition, mx, my).Id,
             Stage = ExpeditionStage.Packing, Edge = edge, EdgeTile = (ex, ey), Planned = colony.Now.Tick, Way = way,
+            PlannedDays = way.Count > 0 && WayDays(way) is double road ? (int)Math.Ceiling(2 * road) + marginDays : 0,
         };
         expeditions[expedition.Id.Value] = expedition;
         foreach (var id in members)
@@ -317,6 +326,7 @@ public sealed partial class Work
         // On the world map (step 44b2): they turn round and walk home the way they came.
         if (expedition.Stage is ExpeditionStage.Away or ExpeditionStage.There && expedition.Way.Count > 0)
         {
+            Log(expedition, "was called back.");
             TurnHome(expedition);
             return null;
         }
@@ -402,6 +412,8 @@ public sealed partial class Work
                     Depart(w);
                 expedition.Stage = ExpeditionStage.Away;
                 expedition.Left = colony.Now.Tick;
+                Log(expedition, "set out by the " + expedition.Edge + " edge for (" + expedition.Destination.X + ", " + expedition.Destination.Y + ")"
+                                + (expedition.PlannedDays > 0 ? ", for " + expedition.PlannedDays + " days." : "."));
                 break;
             case ExpeditionStage.Back:
                 // What has been put down is carried back to the stores; over when everyone is back and all is stored.

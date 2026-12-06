@@ -250,12 +250,17 @@ public sealed partial class Work
             expedition.Along += content.ExpeditionKmPerDay / (dusk - dawn) / Calendar.MinutesPerHour * Slowness(world, cell, next);
             double step = StepKm(cell, next, km);
             if (expedition.Along < step)
+            {
+                TurnHomeIfNeeded(expedition);
                 continue;
+            }
             expedition.Along = 0;
             expedition.At++;
             Sight(expedition, world);
             if (expedition.At == expedition.Way.Count - 1)
                 Arrive(expedition);
+            else
+                TurnHomeIfNeeded(expedition);
         }
     }
 
@@ -302,15 +307,17 @@ public sealed partial class Work
             if (Math.Abs(town.X - cx) > r || Math.Abs(town.Y - cy) > r || world.Town(i, game.Year) is not TownState state)
                 continue;
             if (colony.Knowledge.Towns.Add(i))
-                Tell(expedition.Name + " found " + town.Name + (state.Ruined ? ", in ruins." : "."));
+                Log(expedition, "found " + town.Name + " at (" + town.X + ", " + town.Y + ")" + (state.Ruined ? ", in ruins." : "."));
             if (state.Holder is int holder && colony.Knowledge.Factions.Add(holder))
-                Tell(expedition.Name + " met the " + world.Factions[holder].Name + ".");
+                Log(expedition, "met the " + world.Factions[holder].Name + ".");
         }
         foreach (var (number, x, y, kind) in ThreatsNow())
             if (Math.Abs(x - cx) <= r + 1 && Math.Abs(y - cy) <= r + 1 && expedition.ThreatsSeen.Add(number))
-                Tell(expedition.Name + " saw signs of a " + kind + " and went round it.");
+                Log(expedition, "saw signs of a " + kind + " near (" + x + ", " + y + ") and went round it.");
     }
 
+    // At the end of its way: home (in at the edge), or where it headed. There (step 44b3, until the site's own map
+    // comes with step 44c) its job is done: it looks about and turns home.
     void Arrive(Expedition expedition)
     {
         if (expedition.Stage == ExpeditionStage.Homeward)
@@ -318,11 +325,58 @@ public sealed partial class Work
             ComeIn(expedition);
             foreach (var m in expedition.Members)
                 Urge(workers[m.Value]);
-            Tell(expedition.Name + " is back.");
+            Log(expedition, "is back.");
             return;
         }
         expedition.Stage = ExpeditionStage.There;
-        Tell(expedition.Name + " has reached (" + expedition.Destination.X + ", " + expedition.Destination.Y + ").");
+        Log(expedition, "reached (" + expedition.Destination.X + ", " + expedition.Destination.Y + "), looked about, and turned home.");
+        TurnHome(expedition);
+    }
+
+    /// <summary>
+    /// Why a party on its way out should turn home now (step 44b3, library Review 60 E7), or null: its days are used up
+    /// (the days planned, less the way home); or its food, or its water, is down to what the way home needs, with half
+    /// a day to spare. Water found on the way (rivers, fresh lakes) is not counted on.
+    /// </summary>
+    public string? WhyHome(Expedition expedition)
+    {
+        if (expedition.Stage != ExpeditionStage.Away || expedition.Way.Count == 0 || expedition.Left is not long left
+            || WayDays(expedition.Way.Take(expedition.At + 1).Reverse().ToList()) is not double home)
+            return null;
+        double out_ = (colony.Now.Tick - left) / (double)Calendar.TicksPerDay;
+        if (expedition.PlannedDays > 0 && out_ + home >= expedition.PlannedDays)
+            return "its days were used up";
+        var party = expedition.Members.Select(m => away[m.Value]).ToList();
+        double DaysOf(string good, int perDay) => party.Sum(w => Stocks.Free(w.Arms, good)) / (double)(perDay * party.Count);
+        if (DaysOf(content.Eat.Good, RationsPerDay) <= home + 0.5)
+            return "its food was down to the way home";
+        if (DaysOf(content.Drink.Good, WaterPerDay) <= home + 0.5)
+            return "its water was down to the way home";
+        return null;
+    }
+
+    /// <summary>What has happened to the colony's expeditions, oldest first (step 44b3): kept with the colony.</summary>
+    public IReadOnlyList<JournalEntry> Journal => journal;
+    readonly List<JournalEntry> journal = new();
+
+    /// <summary>For a save: a journal entry.</summary>
+    internal void PutJournal(JournalEntry entry) => journal.Add(entry);
+
+    // An entry in the journal, also told on the bar: "Expedition 1 found Omyze at (52, 55)."
+    void Log(Expedition expedition, string text)
+    {
+        journal.Add(new JournalEntry(colony.Now.Tick, expedition.Name, text));
+        Tell(expedition.Name + " " + text);
+    }
+
+    // On the way out, it turns home by itself when WhyHome says so (written in the journal).
+    void TurnHomeIfNeeded(Expedition expedition)
+    {
+        if (WhyHome(expedition) is string why)
+        {
+            Log(expedition, "turned home: " + why + ".");
+            TurnHome(expedition);
+        }
     }
 
     // Called back on the world map: the way they came, back from where they are.

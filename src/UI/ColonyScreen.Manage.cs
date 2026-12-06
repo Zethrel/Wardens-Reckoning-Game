@@ -133,7 +133,8 @@ public partial class ColonyScreen
         // cell on the world map, or camps or sets off again.
         if (managing == Manage.Expeditions)
         {
-            string stages = string.Join("|", Colony.Work!.Expeditions.Select(e => e.Id.Value + ":" + e.Stage + ":" + e.At + ":" + e.Camping));
+            string stages = string.Join("|", Colony.Work!.Expeditions.Select(e => e.Id.Value + ":" + e.Stage + ":" + e.At + ":" + e.Camping))
+                            + "#" + Colony.Work.Journal.Count;
             if (stages != expeditionsShown)
             {
                 expeditionsShown = stages;

@@ -62,6 +62,29 @@ public partial class ColonyScreen
         }
         column.AddChild(new HSeparator());
 
+        // ---- The journal (step 44b3): what happened to the expeditions, newest first; it scrolls.
+        column.AddChild(Ledger.Heading("Journal"));
+        if (work.Journal.Count == 0)
+            column.AddChild(Words("Nothing yet", 14, Ledger.Faded));
+        else
+        {
+            var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+                                               CustomMinimumSize = new Vector2(0, Math.Min(work.Journal.Count, 6) * 34) };
+            var entries = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            entries.AddThemeConstantOverride("separation", 4);
+            foreach (var entry in work.Journal.Reverse())
+            {
+                var line = new VBoxContainer();
+                line.AddThemeConstantOverride("separation", 0);
+                line.AddChild(Words(Colony.Shown(new Moment(entry.Tick)), 12, Ledger.Faded));
+                line.AddChild(Words(entry.Expedition + " " + entry.Text, 13));
+                entries.AddChild(line);
+            }
+            scroll.AddChild(entries);
+            column.AddChild(scroll);
+        }
+        column.AddChild(new HSeparator());
+
         // ---- A new expedition.
         column.AddChild(Ledger.Heading("A new expedition"));
         if (Colony.Site == null || Colony.World == null)
@@ -212,9 +235,11 @@ public partial class ColonyScreen
     }
 
     // On the world map: "on the way, at (54, 55), 3 of 9 cells, camping".
-    static string OnTheRoad(Expedition e, string going) =>
+    string OnTheRoad(Expedition e, string going) =>
         e.Way.Count == 0 ? going + " (no world map to travel)"
-        : going + ", at (" + e.Way[e.At].X + ", " + e.Way[e.At].Y + "), " + e.At + " of " + (e.Way.Count - 1) + " cells" + (e.Camping ? ", camping" : "");
+        : going + ", at (" + e.Way[e.At].X + ", " + e.Way[e.At].Y + "), " + e.At + " of " + (e.Way.Count - 1) + " cells"
+          + (e.Left is long left && e.PlannedDays > 0 ? ", day " + ((Colony.Now.Tick - left) / Calendar.TicksPerDay + 1) + " of " + e.PlannedDays : "")
+          + (e.Camping ? ", camping" : "");
 
     // Where an expedition is, in a few words.
     string StageWords(Expedition e)
