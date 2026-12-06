@@ -172,14 +172,24 @@ public partial class ColonyScreen : Node
         commandBox = new VBoxContainer();
         column.AddChild(commandBox);
 
-        // The bar along the bottom.
-        // The bar wraps onto a second line when it does not fit (a large interface size, a narrow window).
+        // The bar along the bottom (step 47b, the art desk's proposal adopted 6 Dec 2026): 48 pixels at 100%, in two
+        // rows. Above: Pause and the speeds; Build, Waiting, the Colony menu (Schedules, Work, Squads), World and Trees;
+        // the Colonists menu (the maintainer's change: one button, as more will join). Below: the date and time, the
+        // keys, and the newest news. The upper row wraps when it does not fit (a large interface size).
         bar = new PanelContainer { CustomMinimumSize = new Vector2(0, 48) };
+        var barStyle = Ledger.Panel();
+        barStyle.ContentMarginLeft = barStyle.ContentMarginRight = 8;
+        barStyle.ContentMarginTop = 4;
+        barStyle.ContentMarginBottom = 2;
+        bar.AddThemeStyleboxOverride("panel", barStyle);
         screen.AddChild(bar);
+        var rows = new VBoxContainer();
+        rows.AddThemeConstantOverride("separation", 2);
+        bar.AddChild(rows);
         var row = new HFlowContainer();
-        row.AddThemeConstantOverride("h_separation", 8);
+        row.AddThemeConstantOverride("h_separation", 4);
         row.AddThemeConstantOverride("v_separation", 4);
-        bar.AddChild(row);
+        rows.AddChild(row);
         pause = Bar(row, "Pause", "Pause or play (Space)", TogglePause);
         // The speeds (library Review 41; 10x and 20x Review 53): at 1x a day lasts an hour, at 20x three minutes.
         for (int i = 0; i < Pacer.Speeds.Length; i++)
@@ -188,17 +198,18 @@ public partial class ColonyScreen : Node
             speeds[i] = Bar(row, (int)speed + "x", SpeedText(speed) + " (key " + (i + 1) + ")", () => SetSpeed(speed));
             speeds[i].ToggleMode = true;
         }
-        clock = new Label { CustomMinimumSize = new Vector2(250, 0), VerticalAlignment = VerticalAlignment.Center,
-                            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-        row.AddChild(clock);
-        Bar(row, "Build", "Build walls, floors, the house, stockpiles, gathering places (B)", ToggleBuildPanel);
-        Bar(row, "Waiting", "What waits, and why (J)", ShowWaiting);
-        Bar(row, "Schedules", "Each colonist's schedule, and the templates (Alt+S)", () => ToggleManage(Manage.Schedules));
-        Bar(row, "Work", "Which kinds of work each colonist may do (Alt+W)", () => ToggleManage(Manage.Work));
-        Bar(row, "Squads", "Group colonists, to command or select them together (Alt+Q)", () => ToggleManage(Manage.Squads));
+        row.AddChild(new Control { CustomMinimumSize = new Vector2(12, 0) });
+        Bar(row, "Build  B", "Build walls, floors, the house, stockpiles, gathering places (B)", ToggleBuildPanel);
+        Bar(row, "Waiting  J", "What waits, and why (J)", ShowWaiting);
+        // The Colony menu: the management panels, each with its key.
+        var colonyMenu = MenuOnBar(row, "Colony \u25be", "Schedules, work and squads");
+        colonyMenu.GetPopup().AddItem("Schedules   Alt+S", 0);
+        colonyMenu.GetPopup().AddItem("Work   Alt+W", 1);
+        colonyMenu.GetPopup().AddItem("Squads   Alt+Q", 2);
+        colonyMenu.GetPopup().IdPressed += id => ToggleManage(id switch { 0 => Manage.Schedules, 1 => Manage.Work, _ => Manage.Squads });
         // The world map (step 43, library Review 57): only with the whole world shown, for now.
         if (WorldShown)
-            Bar(row, "World", "The world as it stands; the colony waits while it is open (M)", OpenWorldMap);
+            Bar(row, "World  M", "The world as it stands; the colony waits while it is open (M)", OpenWorldMap);
         // Seeing through the trees (step 27b, B10): every crown faded while it is on; kept in the settings.
         var trees = Bar(row, "Trees", "See through the trees: every crown faded while this is on (or hold V for a moment)", () => { });
         trees.ToggleMode = true;
@@ -208,15 +219,29 @@ public partial class ColonyScreen : Node
             Settings.SeeThroughTrees = on;
             Settings.Save();
         };
-        foreach (var w in Colony.Work!.Workers)
-        {
-            var id = w.Id;
-            colonistButtons[id] = Bar(row, w.Name, "Inspect " + w.Name + " (Tab: the next colonist)", () => PickWorker(id, true));
-        }
-        said = new Label { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center,
-                           ClipText = true, CustomMinimumSize = new Vector2(240, 0), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-        said.AddThemeColorOverride("font_color", new Color(1f, 0.75f, 0.5f));
-        row.AddChild(said);
+        // The colonists, behind one button: the list is made each time it opens, so newcomers are in it; one under
+        // command is marked with a pennant (the colour is never the only sign).
+        row.AddChild(new Control { CustomMinimumSize = new Vector2(12, 0) });
+        colonistsMenu = MenuOnBar(row, "", "Inspect a colonist (Tab: the next colonist)");
+        colonistsMenu.AboutToPopup += FillColonists;
+        colonistsMenu.GetPopup().IdPressed += id => PickWorker(new ColonistId(id), true);
+        ShowColonistCount();
+        // Below: the date and time, the keys, and the newest news (or "Paused: ..." when an alert paused the game).
+        var status = new HBoxContainer();
+        status.AddThemeConstantOverride("separation", 16);
+        rows.AddChild(status);
+        clock = Ledger.Label("", Ledger.Small, Ledger.Faded);
+        clock.AutowrapMode = TextServer.AutowrapMode.Off;
+        clock.CustomMinimumSize = new Vector2(190, 0);
+        status.AddChild(clock);
+        var keys = Ledger.Label("Space: pause / play   1\u20136: speed", Ledger.Small, Ledger.Faded);
+        keys.AutowrapMode = TextServer.AutowrapMode.Off;
+        status.AddChild(keys);
+        said = new Label { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClipText = true, CustomMinimumSize = new Vector2(160, 0),
+                           MouseFilter = Control.MouseFilterEnum.Stop };
+        said.AddThemeFontSizeOverride("font_size", Ledger.Small);
+        said.AddThemeColorOverride("font_color", Ledger.Parchment);
+        status.AddChild(said);
 
         var menuLayer = new CanvasLayer { Layer = 10 };
         AddChild(menuLayer);
@@ -231,13 +256,48 @@ public partial class ColonyScreen : Node
         }
     }
 
-    // A button on the bar. Buttons do not take the keyboard's focus there, so Space and the arrows stay the map's.
+    // A button on the bar, 24 pixels high (step 47b). Buttons do not take the keyboard's focus there, so Space and
+    // the arrows stay the map's.
     static Button Bar(Container row, string text, string tooltip, Action pressed)
     {
-        var button = new Button { Text = text, TooltipText = tooltip, FocusMode = Control.FocusModeEnum.None };
+        var button = new Button { Text = text, TooltipText = tooltip, FocusMode = Control.FocusModeEnum.None,
+                                  CustomMinimumSize = new Vector2(0, Ledger.CompactHeight) };
+        button.AddThemeConstantOverride("content_margin_top", 2);
         button.Pressed += pressed;
         row.AddChild(button);
         return button;
+    }
+
+    // A button on the bar that opens a list (step 47b): the Colony menu, the Colonists.
+    static MenuButton MenuOnBar(Container row, string text, string tooltip)
+    {
+        var button = new MenuButton { Text = text, TooltipText = tooltip, FocusMode = Control.FocusModeEnum.None, Flat = false,
+                                      CustomMinimumSize = new Vector2(0, Ledger.CompactHeight) };
+        row.AddChild(button);
+        return button;
+    }
+
+    MenuButton? colonistsMenu;
+
+    // "Colonists (3)", and how many are under command.
+    void ShowColonistCount()
+    {
+        if (colonistsMenu == null)
+            return;                                  // (asked before the bar is made)
+        var work = Colony.Work!;
+        int under = work.Workers.Count(w => w.CommandSince != null);
+        string text = "Colonists (" + work.Workers.Count + ")" + (under > 0 ? " \u2691" + under : "") + " \u25be";
+        if (colonistsMenu.Text != text)
+            colonistsMenu.Text = text;
+    }
+
+    // The Colonists list, made as it opens: each by name, with what they are doing; a pennant for one under command.
+    void FillColonists()
+    {
+        var popup = colonistsMenu!.GetPopup();
+        popup.Clear();
+        foreach (var w in Colony.Work!.Workers)
+            popup.AddItem((w.CommandSince != null ? "\u2691 " : "") + w.Name + "  \u00b7  " + Colony.Work.Doing(w.Id), (int)w.Id.Value);
     }
 
     public override void _Process(double delta)

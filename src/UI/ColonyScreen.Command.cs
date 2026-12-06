@@ -40,7 +40,6 @@ public partial class ColonyScreen
     Label? selectionCount, selectionCommanded, counterLabel;
     Button? commandButton;
     // Each colonist's button on the bar, to mark it while they are under command.
-    readonly Dictionary<ColonistId, Button> colonistButtons = new();
     static Texture2D? pennantIcon;
 
     void MakeCommandBar(Control middle)
@@ -151,16 +150,8 @@ public partial class ColonyScreen
         int all = work.UnderCommand.Count();
         counterPanel!.Visible = all > 0;
         counterLabel!.Text = "Under command: " + all;
-        foreach (var w in work.Workers)
-            if (colonistButtons.TryGetValue(w.Id, out var button))
-            {
-                bool under = w.CommandSince != null;
-                if ((button.Icon != null) != under)
-                {
-                    button.Icon = under ? Pennant() : null;
-                    button.TooltipText = under ? w.Name + " is under command (Tab: the next colonist)" : "Inspect " + w.Name + " (Tab: the next colonist)";
-                }
-            }
+        // The Colonists button counts who is under command (step 47b; the list marks each with a pennant).
+        ShowColonistCount();
     }
 
     // The Command button: those selected not yet under command are taken; when all are, it releases them.
