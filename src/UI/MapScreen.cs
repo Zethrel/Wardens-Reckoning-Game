@@ -67,14 +67,15 @@ public partial class MapScreen : Node
     public IReadOnlyList<Founder>? FoundingParty =>
         party ??= main?.Content is WardensReckoning.Colony.Content content ? Founders.Draw(world, game, FoundingSeed, content) : null;
 
-    // The book's rumours, before a site is chosen (the hidden world): each founder's past, and what they heard, seen
-    // from the middle of the world.
-    List<string> RumourLines()
+    // The book's rumours, before a site is chosen (the hidden world): each founder's name, their past, and what they
+    // heard, seen from the middle of the world.
+    List<BookPanel.Rumours> RumourLines()
     {
         if (FoundingParty is not { } founders || main.Content is not { } content)
-            return new List<string>();
-        return founders.Select(f => Founders.PastOnTheMap(f.Past, world.Size)
-                                    + string.Concat(f.Rumours.Select(r => "\n    \u201c" + Founders.WordsOnTheMap(r, world.Size, content.Rumours) + "\u201d")))
+            return new List<BookPanel.Rumours>();
+        return founders.Select(f => new BookPanel.Rumours(
+                           f.Past.Name, Founders.PastOnTheMap(f.Past, world.Size)[(f.Past.Name.Length + 2)..],
+                           f.Rumours.Select(r => Founders.WordsOnTheMap(r, world.Size, content.Rumours)).ToList()))
                        .ToList();
     }
 
@@ -443,10 +444,7 @@ public partial class MapScreen : Node
         // "Found a colony here" is the chosen action: filled brass, as a pressed button is (it says so in words too).
         var found = new Button { Text = "Found a colony here", CustomMinimumSize = new Vector2(0, 36), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                                  SizeFlagsStretchRatio = 2 };
-        found.AddThemeStyleboxOverride("normal", (StyleBox)found.GetThemeStylebox("pressed").Duplicate());
-        found.AddThemeColorOverride("font_color", Ledger.Ink);
-        found.AddThemeColorOverride("font_hover_color", Ledger.Ink);
-        found.AddThemeColorOverride("font_focus_color", Ledger.Ink);
+        Ledger.Chosen(found);
         found.Pressed += () => main.FoundColony(world, game, site.Site, season.Selected, whole, founders: FoundingParty, seed: FoundingSeed);
         footer.AddChild(found);
         var notHere = new Button { Text = "Not here", CustomMinimumSize = new Vector2(0, 36), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -472,7 +470,7 @@ public partial class MapScreen : Node
         {
             var why = new Label { Text = note, AutowrapMode = TextServer.AutowrapMode.WordSmart };
             why.AddThemeFontSizeOverride("font_size", 12);
-            why.AddThemeColorOverride("font_color", new Color(1f, 0.75f, 0.5f));
+            why.AddThemeColorOverride("font_color", Ledger.Warning);      // the ledger's warning colour, not orange (step 47e)
             legend.AddChild(why);
         }
         ShowSites();

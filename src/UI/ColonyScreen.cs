@@ -686,26 +686,41 @@ public partial class ColonyScreen : Node
     static Control Gap() => new Control { CustomMinimumSize = new Vector2(0, 4) };
 
     // The waiting list as an inspection, and a button per entry under it (made again only when the list changes).
+    // The waiting list (J): each thing that waits with its reason and its own Go to button under it (step 47e, the art
+    // desk's proposal: no separate list of buttons). They are made in the command box, again only when what they say
+    // changes, so a button is not replaced under the mouse.
     Inspection WaitingList()
     {
         var waiting = Inspect.Waiting(Colony);
-        var lines = waiting.Select(w => new Line(w.What + " (" + w.X + ", " + w.Y + ")", w.Why.Player + (trace ? " [" + w.Why.Trace + "]" : ""))).ToList();
-        if (lines.Count == 0)
+        var lines = new List<Line>();
+        if (waiting.Count == 0)
             lines.Add(new Line("Nothing waits", "every building under way is being worked on, or nothing is planned"));
-        string signature = "waiting:" + string.Join("|", waiting.Select(w => w.X + "," + w.Y));
+        string signature = "waiting:" + string.Join("|", waiting.Select(w => w.X + "," + w.Y + w.What + w.Why.Player
+                                                                            + (trace ? w.Why.Trace : "")));
         if (signature != shownCommands)
         {
             ClearCommands(signature);
             foreach (var w in waiting)
             {
                 var (wx, wy) = (w.X, w.Y);
-                var button = new Button { Text = "Go to " + w.What + " (" + wx + ", " + wy + ")", Alignment = HorizontalAlignment.Left };
+                var entry = new VBoxContainer();
+                entry.AddThemeConstantOverride("separation", 2);
+                entry.AddChild(Line(w.What + " (" + wx + ", " + wy + ")"));
+                entry.AddChild(Line(w.Why.Player, Ledger.Faded, Ledger.Small));
+                if (trace)
+                    entry.AddChild(Line("[" + w.Why.Trace + "]", Ledger.Faded, Ledger.Small));
+                var button = new Button { Text = "Go to", SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin,
+                                          CustomMinimumSize = new Vector2(96, Ledger.CompactHeight),
+                                          TooltipText = "Show " + w.What + " at (" + wx + ", " + wy + ") and pick it" };
                 button.Pressed += () =>
                 {
                     camera!.Position = new Vector2(wx + 0.5f, wy + 0.5f);
                     PickTile(wx, wy);
                 };
-                commandBox!.AddChild(button);
+                entry.AddChild(button);
+                if (commandBox!.GetChildCount() > 0)
+                    commandBox.AddChild(new HSeparator());       // a line between one and the next
+                commandBox.AddChild(entry);
             }
         }
         return new Inspection("Waiting (" + waiting.Count + ")", lines);
@@ -732,8 +747,13 @@ public partial class ColonyScreen : Node
     void ClearCommands(string signature)
     {
         shownCommands = signature;
+        // Taken out at once (not only freed at the end of the frame), so the inspector's height is measured from the
+        // new ones (FitInspector).
         foreach (var child in commandBox!.GetChildren())
+        {
+            commandBox.RemoveChild(child);
             child.QueueFree();
+        }
     }
 
     void Do(Command command)

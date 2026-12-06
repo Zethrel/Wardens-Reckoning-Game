@@ -216,6 +216,16 @@ public static class Ledger
         return label;
     }
 
+    /// <summary>Makes `button` the chosen action of its window ("Found a colony here", "Done"): filled brass with dark
+    /// ink, as a pressed button looks, while its words say what it does.</summary>
+    public static Button Chosen(Button button)
+    {
+        button.AddThemeStyleboxOverride("normal", (StyleBox)button.GetThemeStylebox("pressed").Duplicate());
+        foreach (var state in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color" })
+            button.AddThemeColorOverride(state, Ink);
+        return button;
+    }
+
     /// <summary>A small brass heading over a group ("NEEDS").</summary>
     public static Label Heading(string text)
     {

@@ -11,14 +11,21 @@ namespace WardensReckoning.UI;
 /// </summary>
 public partial class BookPanel : PanelContainer
 {
+    /// <summary>One founder's part of the rumours book: their name, where they came from (seen from the middle of the
+    /// world), and the reports they heard, each as it was said.</summary>
+    public sealed record Rumours(string Name, string From, IReadOnlyList<string> Said);
+
     // The most entries shown at once: thousands of lines make the panel slow to fill, and no one reads that far.
     const int MostShown = 400;
 
     readonly ExportedWorld world;
     readonly Func<IReadOnlyList<BookEntry>> entries;
     // The hidden world (step 38, library Review 52): the rumours, the only thing the book holds; null for the whole book.
-    readonly IReadOnlyList<string>? rumours;
+    readonly IReadOnlyList<Rumours>? rumours;
     Label? title;
+    // The rumours, a founder at a time, in a box that scrolls (step 47e); the reminder stays above it.
+    ScrollContainer? rumourScroll;
+    Label? reminder;
     VBoxContainer? card;
     RichTextLabel? text;
     CheckBox? chronicleOnly;
@@ -32,7 +39,7 @@ public partial class BookPanel : PanelContainer
 
     /// <summary>`entries` gives the book as it stands (the game adds to it as the years run). With `rumours` (the
     /// hidden world, step 38), the book holds only those, marked as rumours.</summary>
-    public BookPanel(ExportedWorld world, Func<IReadOnlyList<BookEntry>> entries, IReadOnlyList<string>? rumours = null)
+    public BookPanel(ExportedWorld world, Func<IReadOnlyList<BookEntry>> entries, IReadOnlyList<Rumours>? rumours = null)
     {
         this.world = world;
         this.entries = entries;
@@ -61,7 +68,7 @@ public partial class BookPanel : PanelContainer
                                TooltipText = "Every faction's entries" };
         all.Pressed += () => Open(null);
         top.AddChild(all);
-        var close = new Button { Text = "X", FocusMode = FocusModeEnum.None, TooltipText = "Close (Esc or B)" };
+        var close = new Button { Text = "×", FocusMode = FocusModeEnum.None, TooltipText = "Close (Esc or B)" };
         close.Pressed += Close;
         top.AddChild(close);
         column.AddChild(top);
@@ -86,7 +93,36 @@ public partial class BookPanel : PanelContainer
         text.AddThemeFontSizeOverride("normal_font_size", 13);
         column.AddChild(text);
         if (rumours != null)
-            all.Visible = chronicleOnly.Visible = search.Visible = false;      // nothing else to read yet
+        {
+            all.Visible = chronicleOnly.Visible = search.Visible = text.Visible = false;      // nothing else to read yet
+            // The rumours book (step 47e, the art desk's proposal): a reminder that stays put, then a founder at a
+            // time: their name, where they came from, and what they heard in quotation marks, as on the founding screen.
+            reminder = Ledger.Label("What the founders heard before setting out. Rumours, not knowledge: they may be out of date, or wrong.",
+                                    Ledger.Small, Ledger.Warning);
+            column.AddChild(reminder);
+            rumourScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+                                                 SizeFlagsVertical = SizeFlags.ExpandFill };
+            var told = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            told.AddThemeConstantOverride("separation", 2);
+            rumourScroll.AddChild(told);
+            column.AddChild(rumourScroll);
+            foreach (var founder in rumours)
+            {
+                var name = Ledger.Label(founder.Name, Ledger.Body + 1);
+                told.AddChild(name);
+                told.AddChild(Ledger.Label(founder.From, Ledger.Small, Ledger.Faded));
+                foreach (var said in founder.Said)
+                {
+                    var words = Ledger.Label("\u201c" + said + "\u201d", Ledger.Body - 1);
+                    told.AddChild(words);
+                }
+                if (founder.Said.Count == 0)
+                    told.AddChild(Ledger.Label("Heard nothing worth telling.", Ledger.Body - 1, Ledger.Faded));
+                told.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
+            }
+            if (rumours.Count == 0)
+                told.AddChild(Ledger.Label("No word of anyone.", Ledger.Body - 1, Ledger.Faded));
+        }
     }
 
     /// <summary>Opens the book: for `faction`'s history, or the whole book if null.</summary>
@@ -132,10 +168,7 @@ public partial class BookPanel : PanelContainer
         {
             title!.Text = "Rumours";
             title.RemoveThemeColorOverride("font_color");
-            text.Text = "What the founders heard before setting out. Rumours, not knowledge: they may be out of date, or wrong.\n\n"
-                + string.Join("\n\n", rumours.Select(r => "\u2022 " + r))
-                + (rumours.Count == 0 ? "No word of anyone." : "");
-            return;
+            return;                  // made once, in _Ready: the rumours do not change
         }
         foreach (var child in card!.GetChildren())
             child.QueueFree();
@@ -171,7 +204,7 @@ public partial class BookPanel : PanelContainer
                 return;
             var row = new HBoxContainer();
             var name = new Label { Text = label, CustomMinimumSize = new Vector2(110, 0) };
-            name.AddThemeColorOverride("font_color", new Color(0.7f, 0.7f, 0.7f));
+            name.AddThemeColorOverride("font_color", Ledger.Faded);
             name.AddThemeFontSizeOverride("font_size", 13);
             row.AddChild(name);
             var said = new Label { Text = value, AutowrapMode = TextServer.AutowrapMode.WordSmart,

@@ -27,8 +27,9 @@ public partial class ColonyScreen
     enum Shape { Line, Box, Single, Template }
 
     // The tool in hand: what it places ("wall", "small_house"; "stockpile"; "take down") and how.
-    // A tool and the build panel's section it is listed under (step 32, library Review 49 M1: Build, Zones, Orders).
-    sealed record Tool(string What, string Name, Shape Shape, string Section = "Build");
+    // A tool and the build panel's group it is listed under (step 47e, the art desk's proposal: Containers, Buildings,
+    // Zones, Orders; before, step 32's Build, Zones, Orders).
+    sealed record Tool(string What, string Name, Shape Shape, string Section = "Buildings");
 
     Tool? tool;
     Command? target;                 // a command waiting for its tile (moving a bedroll), with the tool "target"
@@ -56,14 +57,19 @@ public partial class ColonyScreen
         UpdateGhost();
     }
 
-    /// <summary>Every tool the build panel offers, in its order and its three sections (step 32, library Review 49
-    /// M1): Build (the pieces of the content, then its templates), Zones (stockpiles, gathering places) and Orders
-    /// (taking down, felling, leaving trees standing).</summary>
+    /// <summary>Every tool the build panel offers, in its order and its four groups (step 47e, the art desk's proposal;
+    /// step 32, library Review 49 M1, had three): Containers (the pieces that hold something: barrel, crate, wash
+    /// basin), Buildings (the other pieces of the content, then its templates), Zones (stockpiles, gathering places)
+    /// and Orders (taking down, felling, leaving trees standing).</summary>
     IEnumerable<Tool> Tools()
     {
         var content = Colony.Content!;
-        foreach (var (id, piece) in content.Pieces.Where(p => !p.Value.OpensIce))       // the colony plans its own ice holes
-            yield return new Tool(id, piece.Name, piece.Width > 1 || piece.Height > 1 ? Shape.Single : id == "floor" ? Shape.Box : Shape.Line);
+        // The colony plans its own ice holes, so they are not offered.
+        var pieces = content.Pieces.Where(p => !p.Value.OpensIce).ToList();
+        foreach (var (id, piece) in pieces.Where(p => p.Value.IsContainer))
+            yield return new Tool(id, piece.Name, PieceShape(id, piece), "Containers");
+        foreach (var (id, piece) in pieces.Where(p => !p.Value.IsContainer))
+            yield return new Tool(id, piece.Name, PieceShape(id, piece));
         foreach (var (id, template) in content.Templates)
             yield return new Tool(id, template.Name, Shape.Template);
         yield return new Tool(Stockpile, "Stockpile", Shape.Box, "Zones");
@@ -72,6 +78,10 @@ public partial class ColonyScreen
         yield return new Tool(FellTrees, "Fell trees", Shape.Box, "Orders");
         yield return new Tool(LeaveTrees, "Leave trees standing", Shape.Box, "Orders");
     }
+
+    // How a piece is placed: a piece bigger than one tile one at a time, floors as a box, the rest along a line.
+    static Shape PieceShape(string id, PieceKind piece) =>
+        piece.Width > 1 || piece.Height > 1 ? Shape.Single : id == "floor" ? Shape.Box : Shape.Line;
 
     /// <summary>Opens or closes the build panel (B): a column of buttons over the map's top left corner, as tall as
     /// fits above the bar and scrolling if there are more (at a large interface size). The first has the keyboard's
@@ -89,19 +99,19 @@ public partial class ColonyScreen
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 2);
         scroll.AddChild(column);
-        column.AddChild(Ui.Label("Build (B)", 16));
+        column.AddChild(Ledger.Label("Build (B)", 16));
         Button? first = null;
         string? section = null;
         foreach (var t in Tools())
         {
-            // A heading where a section begins. A label takes no focus, so the arrows go from the last button of one
-            // section to the first of the next, as one list.
+            // A heading where a group begins: small brass capitals, not a button. A label takes no focus, so the arrows
+            // go from the last button of one group to the first of the next, as one list.
             if (t.Section != section)
             {
+                if (section != null)
+                    column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });     // a little room above
                 section = t.Section;
-                var heading = Ui.Label(section, 13);
-                heading.Modulate = new Color(1, 1, 1, 0.7f);
-                column.AddChild(heading);
+                column.AddChild(Ledger.Heading(section));
             }
             var picked = t;
             var button = new Button { Text = t.Name, Alignment = HorizontalAlignment.Left,

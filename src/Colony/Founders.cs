@@ -305,12 +305,16 @@ public static class Founders
 
     // The sentence: the kind's words with {size}, {people}, {other}, {where}, {age}, {amount} and {name} filled in, then
     // put in the teller's certainty ("They say {0}."), with a capital first letter.
-    static string Sentence(string template, Claim claim, string where, RumourRules rules)
+    internal static string Sentence(string template, Claim claim, string where, RumourRules rules)
     {
         string said = template.Replace("{size}", claim.Size ?? "a place").Replace("{people}", claim.People ?? "strangers")
             .Replace("{a_other}", claim.Other is string o ? Article(o) + " " + o : "something")
             .Replace("{other}", claim.Other ?? "something").Replace("{where}", where).Replace("{age}", claim.Age ?? "once")
             .Replace("{amount}", claim.Amount ?? "some").Replace("{name}", claim.Name ?? "a town");
+        // An exclaimed claim keeps its "!" only at the end of the sentence: in the middle ("…in the north!, so a drunk at
+        // an inn told me") it goes (step 47e, seen in the rumours book).
+        if (said.EndsWith('!') && !claim.Certainty.EndsWith("{0}"))
+            said = said[..^1];
         string sentence = claim.Certainty.Replace("{0}", said);
         return char.ToUpperInvariant(sentence[0]) + sentence[1..] + (sentence.EndsWith('.') || sentence.EndsWith('!') ? "" : ".");
     }

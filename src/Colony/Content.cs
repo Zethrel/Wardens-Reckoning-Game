@@ -192,6 +192,9 @@ public sealed record PieceKind(string Id, string Name, IReadOnlyDictionary<strin
     /// 30c, library Review 48 C5, C8: a crate, a barrel). A piece that holds both (the barrel) holds one or the
     /// other, switching only when empty (C9).</summary>
     public bool HoldsFood { get; init; }
+    /// <summary>Whether it is a container: it holds something (water, food), so the build panel lists it under
+    /// Containers (step 47e). A barrel, a crate, a wash basin.</summary>
+    public bool IsContainer => HoldsLitres > 0;
     /// <summary>Whether colonists wash at it (a wash basin).</summary>
     public bool WashPlace { get; init; }
     /// <summary>Whether it is the work of opening frozen water (the ice hole): it opens the water it is planned on,

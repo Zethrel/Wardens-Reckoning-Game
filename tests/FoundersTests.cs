@@ -192,4 +192,17 @@ public class FoundersTests
         var problems = Assert.Throws<ContentException>(() => Content.Read(files)).Message;
         Assert.Contains("rumours.json.templates: no words for the kind \"lair\"", problems);
     }
+
+    [Fact]
+    public void An_exclaimed_claim_keeps_its_mark_only_at_the_end_of_the_sentence()
+    {
+        // Step 47e: the rumours book showed "…in the north-west of the world!, so a drunk at an inn told me."
+        var rules = Real.Rumours;
+        var told = new Claim("false_treasure", null, null, null, null, null, null, null, "{0}, so a drunk at an inn told me", null);
+        Assert.Equal("A hoard lies untouched in ruins far to the north, so a drunk at an inn told me.",
+                     Founders.Sentence("a hoard lies untouched in ruins {where}!", told, "far to the north", rules));
+        var plain = told with { Certainty = "they say {0}" };
+        Assert.Equal("They say a hoard lies untouched in ruins far to the north!",
+                     Founders.Sentence("a hoard lies untouched in ruins {where}!", plain, "far to the north", rules));
+    }
 }
