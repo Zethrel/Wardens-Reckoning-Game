@@ -57,11 +57,16 @@ public partial class MapScreen : Node
     readonly Action? back;
     // Looking only from a colony (step 48): the colony's place, and its founders' rumours for the hidden world's book.
     readonly (int X, int Y)? home;
+    Label? hoverWords;          // picking: what the cell under the mouse means (step 44b2b)
     readonly IReadOnlyList<BookPanel.Rumours>? told;
 
     /// <summary>Picking an expedition's destination (step 44b1): the cell clicked is given to this, and the map
     /// closes. Null for looking only.</summary>
     public Action<(int X, int Y)>? Pick { get; init; }
+
+    /// <summary>While picking (step 44b2b): what the cell under the mouse would mean, in words ("(66, 141): to the
+    /// east, about 7 days there and back"), and the way a party would take there (null: none).</summary>
+    public Func<(int X, int Y), (string Words, IReadOnlyList<(int X, int Y)>? Way)>? Describe { get; init; }
 
     /// <summary>The colony's expeditions' destinations, drawn on the map (step 44b1).</summary>
     public IReadOnlyList<(int X, int Y)> Destinations { get; init; } = Array.Empty<(int, int)>();
@@ -161,6 +166,17 @@ public partial class MapScreen : Node
             {
                 Pick(cell);
                 back?.Invoke();
+            };
+        // Picking (step 44b2b): the cell under the mouse outlined, the way there drawn faintly, and what it means
+        // written in the legend, worked out again only when the mouse reaches another cell.
+        if (Pick != null && Describe != null)
+            map.CellHovered += cell =>
+            {
+                map.Hover = cell;
+                var (words, way) = cell is var (x, y) ? Describe((x, y)) : ("Off the world.", null);
+                map.Preview = way ?? (IReadOnlyList<(int X, int Y)>)Array.Empty<(int, int)>();
+                if (hoverWords != null)
+                    hoverWords.Text = words;
             };
         map.TownClicked += town => { if (whole && town.Faction is int f) OpenFaction(f); };
         if (back == null)
@@ -515,7 +531,11 @@ public partial class MapScreen : Node
         if (back != null)
         {
             if (Pick != null)
+            {
                 legend.AddChild(Ledger.Label("Click the cell the expedition heads for. Esc: back without choosing.", Ledger.Body, Ledger.Warning));
+                hoverWords = Ledger.Label("Move the mouse over the map.", Ledger.Body);
+                legend.AddChild(hoverWords);
+            }
             if (home != null)
                 legend.AddChild(Ledger.Label("\u25a0 Your colony", Ledger.Body, Ledger.Brass));
             if (Destinations.Count > 0)

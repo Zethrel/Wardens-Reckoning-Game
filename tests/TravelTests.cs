@@ -113,4 +113,20 @@ public class TravelTests
         var ids = colony.Work!.Workers.Take(1).Select(w => w.Id).ToList();
         Assert.StartsWith("There is no way by land", colony.Work.PlanExpedition(ids, sea, new Dictionary<string, int>(), 0, true, place.Id).Why);
     }
+
+    [Fact]
+    public void A_cell_on_another_stretch_of_land_has_no_way_and_one_on_the_same_has()
+    {
+        // Step 44b2b: picking shows the way under the mouse; land the party can't walk to is answered at once.
+        var (colony, _, world) = Found();
+        var work = colony.Work!;
+        var site = colony.Site!.Value;
+        var water = world.Grid("water");
+        var cells = Enumerable.Range(0, world.Size).SelectMany(y => Enumerable.Range(0, world.Size).Select(x => (x, y)))
+                              .Where(c => water[c.x, c.y] == 0 && c != site).ToList();
+        var reachable = cells.Where(c => work.FindWay(site, c) != null).ToList();
+        Assert.NotEmpty(reachable);
+        Assert.Contains(cells, c => work.FindWay(site, c) == null);          // the test world has more than one island
+        Assert.All(reachable.Take(20), c => Assert.Equal(c, work.FindWay(site, c)![^1]));
+    }
 }

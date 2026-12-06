@@ -50,6 +50,21 @@ Called back on the world map, `TurnHome` takes the cells already walked, reverse
 At the colony's cell, `ComeIn` puts them back on the colony's map at the edge they left by, and they walk to the
 meeting place as before.
 
+## Picking a cell you can see (step 44b2b)
+
+One world cell is only two or three pixels at the default zoom, so picking a destination was guesswork. Now, while
+picking, the map tells you about the cell under the mouse:
+
+- `MapView` raises `CellHovered` whenever the mouse moves onto **another** cell (not on every tiny move), and draws
+  `Hover` (a brass outline, as big as the colony's marks when zoomed out) and `Preview` (the way, faint).
+- `ColonyScreen.DescribeCell` works out what the cell means: "(66, 141): to the east, about 7 days there and back",
+  your colony, or "no way by land", and the way itself.
+
+Working out a way across a big island takes a few dozen milliseconds, but asking for a cell on another island would
+search all the land the party *can* reach before giving up: about a third of a second, a stutter on every move. So
+`Islands` marks once, for the whole world, which stretch of land each cell belongs to (a flood fill, like the colony's
+areas in lesson 22). Two cells on different stretches have no way, and `FindWay` says so at once.
+
 ## Exercise
 
 1. In `content/colony.json`, set every forest in `expedition_slower` to `0.3`. Plan an expedition through a forest:

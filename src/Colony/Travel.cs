@@ -46,6 +46,9 @@ public sealed partial class Work
                                        && ((x, y) == to || !NearThreat(x, y));
         if (!Passable(from.X, from.Y) && from != to || !Passable(to.X, to.Y))
             return null;
+        var islands = TerrainOf(world).Island;
+        if (islands[from.Y * size + from.X] != islands[to.Y * size + to.X])
+            return null;                                    // another stretch of land: no way, without searching
         var cost = new double[size * size];
         Array.Fill(cost, double.PositiveInfinity);
         var came = new int[size * size];
@@ -91,7 +94,7 @@ public sealed partial class Work
 
     // The world's cells as a party sees them, read once per world: water (0 land, 1 sea, 2 lake, 3 river), fresh
     // lakes, the share of the pace by biome, and the height in metres.
-    sealed record Terrain(ExportedWorld World, int[] Water, bool[] FreshLake, double[] BiomeShare, double[] Metres);
+    sealed record Terrain(ExportedWorld World, int[] Water, bool[] FreshLake, double[] BiomeShare, double[] Metres, int[] Island);
     Terrain? terrain;
 
     Terrain TerrainOf(ExportedWorld world)
@@ -103,8 +106,44 @@ public sealed partial class Work
         double peak = world.Data["peak_metres"] is System.Text.Json.Nodes.JsonValue p && p.TryGetValue(out double pm) ? pm : 0;
         terrain = new Terrain(world, world.Grid("water").Values, world.Grid("lakes").Values.Select(v => v == 1).ToArray(),
             biomes.Select(b => b > 0 && b - 1 < names.Count && content.ExpeditionSlower.TryGetValue(names[b - 1]!.ToString(), out double s) ? s : 1).ToArray(),
-            world.Grid("height").Values.Select(h => h / 65535.0 * peak).ToArray());
+            world.Grid("height").Values.Select(h => h / 65535.0 * peak).ToArray(), Islands(world));
         return terrain;
+    }
+
+    // Which stretch of land each cell belongs to (step 44b2b): cells a party can walk between, eight steps round,
+    // share a number (0 for the sea and lakes). A way between two stretches is answered at once, without searching.
+    static int[] Islands(ExportedWorld world)
+    {
+        int size = world.Size;
+        var water = world.Grid("water").Values;
+        var island = new int[size * size];
+        int next = 0;
+        var todo = new Stack<int>();
+        for (int start = 0; start < island.Length; start++)
+        {
+            if (island[start] != 0 || water[start] is not (0 or 3))
+                continue;
+            island[start] = ++next;
+            todo.Push(start);
+            while (todo.Count > 0)
+            {
+                int i = todo.Pop(), x = i % size, y = i / size;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int nx = x + dx, ny = y + dy;
+                        if (nx < 0 || ny < 0 || nx >= size || ny >= size)
+                            continue;
+                        int n = ny * size + nx;
+                        if (island[n] == 0 && water[n] is 0 or 3)
+                        {
+                            island[n] = next;
+                            todo.Push(n);
+                        }
+                    }
+            }
+        }
+        return island;
     }
 
     // Land a party can walk: land or a river (not the sea or a lake).

@@ -48,6 +48,27 @@ public partial class MapView : Node2D
     /// <summary>Called when the player picks a cell while `PickingCell`.</summary>
     public event Action<(int X, int Y)>? CellClicked;
 
+    /// <summary>Called when the mouse moves onto another cell while `PickingCell` (step 44b2b), or off the world
+    /// (null).</summary>
+    public event Action<(int X, int Y)?>? CellHovered;
+
+    (int X, int Y)? hover;
+    IReadOnlyList<(int X, int Y)> preview = Array.Empty<(int, int)>();
+
+    /// <summary>The cell under the mouse while picking (step 44b2b): outlined in brass with a dark edge.</summary>
+    public (int X, int Y)? Hover
+    {
+        get => hover;
+        set { hover = value; townLayer?.QueueRedraw(); }
+    }
+
+    /// <summary>The way a party would take to the cell under the mouse (step 44b2b): drawn as a faint line.</summary>
+    public IReadOnlyList<(int X, int Y)> Preview
+    {
+        get => preview;
+        set { preview = value; townLayer?.QueueRedraw(); }
+    }
+
     public MapView() : this(null!) { }
 
     public MapView(ExportedWorld world)
@@ -85,6 +106,16 @@ public partial class MapView : Node2D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        // Picking (step 44b2b): the cell under the mouse, each time it moves onto another.
+        if (PickingCell && @event is InputEventMouseMotion)
+        {
+            var at = GetGlobalMousePosition();
+            int hx = (int)Math.Floor(at.X), hy = (int)Math.Floor(at.Y);
+            (int X, int Y)? cell = hx >= 0 && hy >= 0 && hx < world.Size && hy < world.Size ? (hx, hy) : null;
+            if (cell != hover)
+                CellHovered?.Invoke(cell);
+            return;
+        }
         if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
             return;
         var point = GetGlobalMousePosition();
@@ -173,6 +204,19 @@ public partial class MapView : Node2D
             var triangle = new[] { p + new Vector2(0, -mark * 1.2f), p + new Vector2(mark, mark * 0.8f), p + new Vector2(-mark, mark * 0.8f) };
             layer.DrawColoredPolygon(triangle, Ledger.Brass);
             layer.DrawPolyline(triangle.Append(triangle[0]).ToArray(), Ledger.Ink, mark * 0.25f);
+        }
+        // Picking (step 44b2b): the way a party would take, faint, and the cell under the mouse, outlined.
+        // The outline is the cell itself when zoomed in, and grows with the marks when zoomed out, so it can be seen.
+        if (preview.Count > 1)
+            layer.DrawPolyline(preview.Select(c => new Vector2(c.X + 0.5f, c.Y + 0.5f)).ToArray(), new Color(Ledger.Parchment, 0.6f), Math.Max(0.3f, mark * 0.3f));
+        if (hover is var (ox, oy))
+        {
+            float half = Math.Max(0.5f, mark);
+            var cell = new Rect2(ox + 0.5f - half, oy + 0.5f - half, 2 * half, 2 * half);
+            layer.DrawRect(cell, Ledger.Ink, false, half * 0.35f);
+            layer.DrawRect(cell, Ledger.Brass, false, half * 0.18f);
+            if (half > 0.5f)
+                layer.DrawRect(new Rect2(ox, oy, 1, 1), Ledger.Parchment);      // the cell itself, filled
         }
         // Where expeditions head (step 44b1): a brass ring with a dark edge.
         foreach (var (dx, dy) in Destinations)

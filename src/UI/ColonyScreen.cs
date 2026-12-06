@@ -352,6 +352,22 @@ public partial class ColonyScreen : Node
 
     MapScreen? worldMap;
 
+    // Picking an expedition's destination (step 44b2b): what a cell would mean, and the way there. "(66, 141): to the
+    // east, about 7 days there and back"; the colony's own cell; or no way by land.
+    (string Words, IReadOnlyList<(int X, int Y)>? Way) DescribeCell((int X, int Y) cell)
+    {
+        var work = Colony.Work!;
+        string at = "(" + cell.X + ", " + cell.Y + ")";
+        if (Colony.Site is not var (sx, sy))
+            return (at, null);
+        if (cell == (sx, sy))
+            return (at + ": your colony.", null);
+        if (work.FindWay((sx, sy), cell) is not { } way || work.WayDays(way) is not double road)
+            return (at + ": no way by land.", null);
+        int days = (int)Math.Ceiling(2 * road);
+        return (at + ": to the " + work.EdgeFor(cell) + ", about " + days + (days == 1 ? " day" : " days") + " there and back.", way);
+    }
+
     // The colony's founders and what they told, for the hidden world's book (step 48): each founder's name, where they
     // came from (seen from the colony), and their rumours' words.
     List<BookPanel.Rumours> FoundersTold()
@@ -374,7 +390,7 @@ public partial class ColonyScreen : Node
         GetTree().Paused = true;
         worldMap = new MapScreen(main, world.World, world, "", Colony.Knowledge.Whole, CloseWorldMap, Colony.Site, FoundersTold())
         {
-            Pick = pick, Destinations = Colony.Work!.Expeditions.Select(e => e.Destination).ToList(),
+            Pick = pick, Describe = pick == null ? null : DescribeCell, Destinations = Colony.Work!.Expeditions.Select(e => e.Destination).ToList(),
             Parties = Colony.Work.Expeditions.Where(e => e.OffTheMap && e.Way.Count > 0)
                             .Select(e => (Colony.Work.WhereOnMap(e)!.Value, (IReadOnlyList<(int X, int Y)>)e.Way.Skip(e.At + 1).ToList())).ToList(),
         };
