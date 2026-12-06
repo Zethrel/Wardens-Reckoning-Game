@@ -129,10 +129,11 @@ public partial class ColonyScreen
     {
         if (managing != Manage.None && Colony.Now.Hour != shownHour)
             ShowManage();
-        // The Expeditions panel is drawn again when an expedition moves on to its next stage (or ends).
+        // The Expeditions panel is drawn again when an expedition moves on to its next stage (or ends), reaches another
+        // cell on the world map, or camps or sets off again.
         if (managing == Manage.Expeditions)
         {
-            string stages = string.Join("|", Colony.Work!.Expeditions.Select(e => e.Id.Value + ":" + e.Stage));
+            string stages = string.Join("|", Colony.Work!.Expeditions.Select(e => e.Id.Value + ":" + e.Stage + ":" + e.At + ":" + e.Camping));
             if (stages != expeditionsShown)
             {
                 expeditionsShown = stages;

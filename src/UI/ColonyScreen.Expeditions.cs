@@ -48,10 +48,10 @@ public partial class ColonyScreen
                                  + " · heading for (" + e.Destination.X + ", " + e.Destination.Y + ")", 12, Ledger.Faded));
             row.AddChild(words);
             var id = e.Id;
-            bool gone = e.Stage is ExpeditionStage.Leaving or ExpeditionStage.Away;
+            bool gone = e.Stage is ExpeditionStage.Leaving || e.OffTheMap;
             var call = new Button
             {
-                Text = gone ? "Call back" : "Call off", Disabled = e.Stage == ExpeditionStage.Back,
+                Text = gone ? "Call back" : "Call off", Disabled = e.Stage is ExpeditionStage.Back or ExpeditionStage.Homeward,
                 TooltipText = gone ? "They come back to the meeting place and put down what they carry"
                                    : "The members are free at once; what was packed goes back to the stores",
                 SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
@@ -211,6 +211,11 @@ public partial class ColonyScreen
         StatusLine(column);
     }
 
+    // On the world map: "on the way, at (54, 55), 3 of 9 cells, camping".
+    static string OnTheRoad(Expedition e, string going) =>
+        e.Way.Count == 0 ? going + " (no world map to travel)"
+        : going + ", at (" + e.Way[e.At].X + ", " + e.Way[e.At].Y + "), " + e.At + " of " + (e.Way.Count - 1) + " cells" + (e.Camping ? ", camping" : "");
+
     // Where an expedition is, in a few words.
     string StageWords(Expedition e)
     {
@@ -221,7 +226,9 @@ public partial class ColonyScreen
                 Colony.Content!.Goods[s.Key].Name + " " + Colony.Stocks[e.Pack].Count(s.Key) + " of " + s.Value)) + ")",
             ExpeditionStage.Gathering => "gathering at " + place,
             ExpeditionStage.Leaving => "leaving by the " + e.Edge + " edge",
-            ExpeditionStage.Away => "away, beyond the " + e.Edge + " edge (travel on the world map comes next)",
+            ExpeditionStage.Away => OnTheRoad(e, "on the way"),
+            ExpeditionStage.There => "there, at (" + e.Destination.X + ", " + e.Destination.Y + "), waiting",
+            ExpeditionStage.Homeward => OnTheRoad(e, "on the way home"),
             _ => "coming back to " + place,
         };
     }

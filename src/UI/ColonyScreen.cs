@@ -375,6 +375,8 @@ public partial class ColonyScreen : Node
         worldMap = new MapScreen(main, world.World, world, "", Colony.Knowledge.Whole, CloseWorldMap, Colony.Site, FoundersTold())
         {
             Pick = pick, Destinations = Colony.Work!.Expeditions.Select(e => e.Destination).ToList(),
+            Parties = Colony.Work.Expeditions.Where(e => e.OffTheMap && e.Way.Count > 0)
+                            .Select(e => (Colony.Work.WhereOnMap(e)!.Value, (IReadOnlyList<(int X, int Y)>)e.Way.Skip(e.At + 1).ToList())).ToList(),
         };
         AddChild(worldMap);
     }

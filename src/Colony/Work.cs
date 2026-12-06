@@ -742,6 +742,7 @@ public sealed partial class Work
         }
         if (colony.Now.MinuteOfDay % Calendar.MinutesPerHour == 0)
             TopUp();
+        Travel();                      // parties on the world map (step 44b2, Travel.cs)
         Asks();
         Mix();
         Notice();

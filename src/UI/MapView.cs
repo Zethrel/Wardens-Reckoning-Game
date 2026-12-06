@@ -36,6 +36,11 @@ public partial class MapView : Node2D
     /// <summary>Where the colony's expeditions head (step 44b1): each drawn as a brass ring.</summary>
     public IReadOnlyList<(int X, int Y)> Destinations { get; init; } = Array.Empty<(int, int)>();
 
+    /// <summary>The colony's parties on the world map (step 44b2): where each is, and the cells of its way still
+    /// ahead. Drawn as a brass triangle with a dark edge, its way as a line.</summary>
+    public IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead)> Parties { get; init; } =
+        Array.Empty<((double, double), IReadOnlyList<(int, int)>)>();
+
     /// <summary>Picking a cell (step 44b1, an expedition's destination): a left click anywhere gives its cell
     /// (CellClicked) instead of opening a site or a town.</summary>
     public bool PickingCell { get; init; }
@@ -147,19 +152,34 @@ public partial class MapView : Node2D
         DrawTownPictures(layer);
         var font = ThemeDB.FallbackFont;
         float size = SiteSize;
+        float mark = size * 0.6f;                       // the colony's own marks, smaller than a site's diamond
         // The colony's place (step 48): a brass square with a dark edge, so it shows on any land.
         if (Home is var (hx, hy))
         {
-            var square = new Rect2(hx + 0.5f - size, hy + 0.5f - size, 2 * size, 2 * size);
+            var square = new Rect2(hx + 0.5f - mark, hy + 0.5f - mark, 2 * mark, 2 * mark);
             layer.DrawRect(square, Ledger.Brass);
-            layer.DrawRect(square, Ledger.Ink, false, size * 0.2f);
+            layer.DrawRect(square, Ledger.Ink, false, mark * 0.25f);
+        }
+        // The parties (step 44b2): the way ahead as a dark line with brass inside, the party as a triangle.
+        foreach (var (at, ahead) in Parties)
+        {
+            var points = new[] { new Vector2((float)at.X, (float)at.Y) }.Concat(ahead.Select(c => new Vector2(c.X + 0.5f, c.Y + 0.5f))).ToArray();
+            if (points.Length > 1)
+            {
+                layer.DrawPolyline(points, Ledger.Ink, mark * 0.4f);
+                layer.DrawPolyline(points, Ledger.Brass, mark * 0.2f);
+            }
+            var p = points[0];
+            var triangle = new[] { p + new Vector2(0, -mark * 1.2f), p + new Vector2(mark, mark * 0.8f), p + new Vector2(-mark, mark * 0.8f) };
+            layer.DrawColoredPolygon(triangle, Ledger.Brass);
+            layer.DrawPolyline(triangle.Append(triangle[0]).ToArray(), Ledger.Ink, mark * 0.25f);
         }
         // Where expeditions head (step 44b1): a brass ring with a dark edge.
         foreach (var (dx, dy) in Destinations)
         {
             var middle = new Vector2(dx + 0.5f, dy + 0.5f);
-            layer.DrawArc(middle, size, 0, Mathf.Tau, 24, Ledger.Ink, size * 0.45f);
-            layer.DrawArc(middle, size, 0, Mathf.Tau, 24, Ledger.Brass, size * 0.25f);
+            layer.DrawArc(middle, mark, 0, Mathf.Tau, 24, Ledger.Ink, mark * 0.5f);
+            layer.DrawArc(middle, mark, 0, Mathf.Tau, 24, Ledger.Brass, mark * 0.3f);
         }
         foreach (var site in Sites ? world.FoundingSites : Array.Empty<FoundingSite>())
         {

@@ -98,7 +98,10 @@ public static class ColonySave
     // (each { id, name, members, destination [x, y], supplies { good: units }, margin, daylight, meeting_place, pack,
     // stage, edge, edge_tile [x, y], planned, left }); each colonist gains "expedition" (its id, or null) and "away"
     // (off the map with it); colonists away are listed with the others, by number.
-    public const int Version = 36;
+    // 37 (step 44b2, library Review 60): an expedition gains "way" (its cells on the world map, [x, y] each), "at" (the
+    // cell reached), "along" (kilometres on towards the next), "camping", and "threats_seen"; the stages "There" and
+    // "Homeward".
+    public const int Version = 37;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -271,6 +274,9 @@ public static class ColonySave
                 ["margin"] = e.MarginDays, ["daylight"] = e.DaylightOnly, ["meeting_place"] = e.MeetingPlace.Value, ["pack"] = e.Pack.Value,
                 ["stage"] = e.Stage.ToString(), ["edge"] = e.Edge, ["edge_tile"] = new JsonArray(e.EdgeTile.X, e.EdgeTile.Y),
                 ["planned"] = e.Planned, ["left"] = e.Left,
+                ["way"] = new JsonArray(e.Way.Select(c => (JsonNode?)new JsonArray(c.X, c.Y)).ToArray()),
+                ["at"] = e.At, ["along"] = e.Along, ["camping"] = e.Camping,
+                ["threats_seen"] = new JsonArray(e.ThreatsSeen.Select(n => (JsonNode?)n).ToArray()),
             }).ToArray()),
             ["news"] = new JsonArray(work.Told.Select(n => (JsonNode?)new JsonArray(n.Tick, n.Text)).ToArray()),
             ["talk"] = new JsonObject
@@ -1026,7 +1032,7 @@ public static class ColonySave
             if (Flag("away"))
             {
                 if (worker.Expedition == null || worker.Job != null || worker.Personal != null || worker.Heading != null
-                    || worker.Outing != null || worker.CommandSince != null || worker.Asleep)
+                    || worker.Outing != null || worker.CommandSince != null)
                     throw new ColonySaveException(at + ".away: a colonist away is with an expedition, and doing nothing here");
                 colony.Work!.PutAway(worker);
             }
@@ -1187,17 +1193,47 @@ public static class ColonySave
                 long planned = Number(o["planned"], at + ".planned");
                 long? left = o["left"] is null ? null : Number(o["left"], at + ".left");
                 if (planned > colony.Now.Tick || left > colony.Now.Tick || left < planned
-                    || stage == ExpeditionStage.Away && left == null || left != null && stage is not (ExpeditionStage.Away or ExpeditionStage.Back))
+                    || stage is ExpeditionStage.Away or ExpeditionStage.There or ExpeditionStage.Homeward && left == null
+                    || left != null && stage is not (ExpeditionStage.Away or ExpeditionStage.There or ExpeditionStage.Homeward or ExpeditionStage.Back))
                     throw new ColonySaveException(at + ": planned and left are not after now, in order, and left only once it has gone (away, or back)");
                 foreach (var m in members)
-                    if (expWork.Away.Any(x => x.Id == m) != (stage == ExpeditionStage.Away))
+                    if (expWork.Away.Any(x => x.Id == m) != stage is ExpeditionStage.Away or ExpeditionStage.There or ExpeditionStage.Homeward)
                         throw new ColonySaveException(at + ": its members are away exactly when it is");
-                expWork.Put(new Expedition
+                // Its way (step 44b2): cells on the world, one step apart; the cell reached on it; the kilometres on.
+                var way = new List<(int X, int Y)>();
+                foreach (var (c, k) in (o["way"] as JsonArray ?? throw new ColonySaveException(at + ".way is not a list")).Select((c, k) => (c, k)))
+                {
+                    if (c is not JsonArray cell || cell.Count != 2)
+                        throw new ColonySaveException(at + ".way[" + k + "] is not [x, y]");
+                    long wx = Number(cell[0], at + ".way"), wy = Number(cell[1], at + ".way");
+                    if (wx < 0 || wy < 0 || colony.WorldSize > 0 && (wx >= colony.WorldSize || wy >= colony.WorldSize)
+                        || way.Count > 0 && (Math.Abs(wx - way[^1].X) > 1 || Math.Abs(wy - way[^1].Y) > 1 || (wx, wy) == way[^1]))
+                        throw new ColonySaveException(at + ".way[" + k + "] is off the world, or not a step on from the cell before");
+                    way.Add(((int)wx, (int)wy));
+                }
+                long wayAt = Number(o["at"], at + ".at");
+                if (way.Count > 0 ? wayAt < 0 || wayAt >= way.Count : wayAt != 0)
+                    throw new ColonySaveException(at + ".at is not a cell of its way");
+                double along = Real(o, "along", at);
+                if (!(along >= 0) || !double.IsFinite(along))
+                    throw new ColonySaveException(at + ".along is not 0 or more kilometres");
+                bool camping = o["camping"] is JsonValue cmv && cmv.TryGetValue(out bool cm) ? cm : throw new ColonySaveException(at + ".camping is not true or false");
+                var threatsSeen = new SortedSet<int>();
+                foreach (var seenNode in o["threats_seen"] as JsonArray ?? throw new ColonySaveException(at + ".threats_seen is not a list"))
+                {
+                    long seenThreat = Number(seenNode, at + ".threats_seen");
+                    if (seenThreat < 0 || seenThreat > int.MaxValue || !threatsSeen.Add((int)seenThreat))
+                        throw new ColonySaveException(at + ".threats_seen holds " + seenThreat + " twice, or no threat's number");
+                }
+                var made = new Expedition
                 {
                     Id = new CaravanId(id), Name = name, Members = members, Destination = destination, Supplies = supplies,
                     MarginDays = (int)margin, DaylightOnly = daylight, MeetingPlace = new BuildingId(meeting), Pack = new InventoryId(pack),
                     Stage = stage, Edge = edge, EdgeTile = tile, Planned = planned, Left = left,
-                });
+                    Way = way, At = (int)wayAt, Along = along, Camping = camping,
+                };
+                made.ThreatsSeen.UnionWith(threatsSeen);
+                expWork.Put(made);
             }
             foreach (var x in all.Values.Where(x => x.Expedition is CaravanId e && !seen.Contains(e.Value)))
                 throw new ColonySaveException(x.Name + " is with expedition " + x.Expedition!.Value.Value + ", which is not under way");

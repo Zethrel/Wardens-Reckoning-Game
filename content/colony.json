@@ -6,5 +6,14 @@
   "drop_real_seconds": 5,
   "think_real_seconds": [2, 7],
   "expedition_carry_kg": 35,
-  "expedition_km_per_day": 25
+  "expedition_km_per_day": 25,
+  "expedition_slower": {
+    "temperate_forest": 0.7, "taiga": 0.7, "temperate_rainforest": 0.6, "rainforest": 0.6, "monsoon_forest": 0.6,
+    "bog": 0.5, "fen": 0.5, "marsh": 0.5, "swamp": 0.5,
+    "glacier": 0.4, "ice_field": 0.4, "permafrost": 0.7, "tundra": 0.85, "desert": 0.8
+  },
+  "expedition_river": 0.6,
+  "expedition_climb_m": 300,
+  "expedition_sight_cells": 2,
+  "expedition_daylight": [6, 20]
 }

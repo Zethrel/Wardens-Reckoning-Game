@@ -14,11 +14,15 @@ public enum ExpeditionStage
     Gathering,
     /// <summary>All are there: they shoulder the packs and walk together to the edge of the map.</summary>
     Leaving,
-    /// <summary>Off the map (on the world map from step 44b2).</summary>
+    /// <summary>Off the map, on its way across the world map to where it heads (step 44b2).</summary>
     Away,
     /// <summary>Called back, or called off: the members walk to the meeting place and put down what they carry,
     /// and it is carried back to the stores.</summary>
     Back,
+    /// <summary>Arrived where it headed, waiting there (step 44b2; the site's own map comes with step 44c).</summary>
+    There,
+    /// <summary>On its way home across the world map (step 44b2): in at the edge it left by, then Back.</summary>
+    Homeward,
 }
 
 /// <summary>
@@ -49,6 +53,23 @@ public sealed class Expedition
     /// <summary>When it was planned, and when it left the map (null until then).</summary>
     public long Planned { get; init; }
     public long? Left { get; internal set; }
+
+    /// <summary>Its way on the world map (step 44b2): the cells from the colony's to where it heads (homeward: back
+    /// again), worked out when it is planned. Empty for a colony without a world.</summary>
+    public List<(int X, int Y)> Way { get; internal set; } = new();
+    /// <summary>The cell of `Way` it has reached, and how many kilometres it is on towards the next.</summary>
+    public int At { get; internal set; }
+    public double Along { get; internal set; }
+    /// <summary>Camping: asleep for the night, or until rested (step 44b2).</summary>
+    public bool Camping { get; internal set; }
+    /// <summary>The threats it has seen on its way, by number (and gone round).</summary>
+    public SortedSet<int> ThreatsSeen { get; } = new();
+
+    /// <summary>Where it is on the world map: the cell reached, or null for a colony without a world.</summary>
+    public (int X, int Y)? Cell => Way.Count > 0 ? Way[At] : null;
+
+    /// <summary>Off the map: on its way, there, or on its way home (step 44b2).</summary>
+    public bool OffTheMap => Stage is ExpeditionStage.Away or ExpeditionStage.There or ExpeditionStage.Homeward;
 }
 
 /// <summary>
@@ -159,14 +180,17 @@ public sealed partial class Work
         : colony.WorldSize > 0 ? 1000.0 / colony.WorldSize : null;
 
     /// <summary>
-    /// The days an expedition to `destination` needs, there and back, on open land at colony.json
-    /// expedition_km_per_day, rounded up, plus `margin` (step 44b1: the straight way; rough land and the real way
-    /// come with step 44b2). Null without a world.
+    /// The days an expedition to `destination` needs, there and back, at colony.json expedition_km_per_day, rounded
+    /// up, plus `margin`: along its way by land and slowed by the land (step 44b2), or in a straight line on open land
+    /// without a world map to look at (the tests). Null without a site, or with no way by land.
     /// </summary>
     public int? DaysFor((int X, int Y) destination, int margin)
     {
         if (colony.Site is not var (sx, sy) || KmPerCell is not double km)
             return null;
+        // With a world (step 44b2): along the way it would take, by its land; none: null.
+        if (WorldMap != null)
+            return FindWay((sx, sy), destination) is { } way && WayDays(way) is double road ? (int)Math.Ceiling(2 * road) + margin : null;
         double cells = Math.Sqrt((destination.X - sx) * (double)(destination.X - sx) + (destination.Y - sy) * (double)(destination.Y - sy));
         return (int)Math.Ceiling(2 * cells * km / content.ExpeditionKmPerDay) + margin;
     }
@@ -232,6 +256,12 @@ public sealed partial class Work
         var (mx, my) = Ground.Centre(place.Area.X + place.Area.Width / 2, place.Area.Y + place.Area.Height / 2);
         if (EdgeTile(ground, edge, mx, my) is not var (ex, ey))
             return (null, "There is no way from " + place.Name + " to the " + edge + " edge of the map.");
+        // Its way on the world map (step 44b2), when the colony has a world: by land, round threats.
+        var way = new List<(int X, int Y)>();
+        if (WorldMap != null && colony.Site is var (sx, sy))
+            way = FindWay((sx, sy), destination) ?? new List<(int X, int Y)>();
+        if (WorldMap != null && way.Count == 0)
+            return (null, "There is no way by land to (" + destination.X + ", " + destination.Y + ").");
         int number = 1;
         var names = expeditions.Values.Select(e => e.Name).ToHashSet();
         while (names.Contains("Expedition " + number))
@@ -243,7 +273,7 @@ public sealed partial class Work
             Supplies = new SortedDictionary<string, int>(supplies.Where(s => s.Value > 0).ToDictionary(s => s.Key, s => s.Value), StringComparer.Ordinal),
             MarginDays = marginDays, DaylightOnly = daylightOnly, MeetingPlace = meetingPlace,
             Pack = Stocks.Open(name + "'s packs at " + place.Name, Holder.Expedition, mx, my).Id,
-            Stage = ExpeditionStage.Packing, Edge = edge, EdgeTile = (ex, ey), Planned = colony.Now.Tick,
+            Stage = ExpeditionStage.Packing, Edge = edge, EdgeTile = (ex, ey), Planned = colony.Now.Tick, Way = way,
         };
         expeditions[expedition.Id.Value] = expedition;
         foreach (var id in members)
@@ -282,24 +312,19 @@ public sealed partial class Work
     {
         if (!expeditions.TryGetValue(id.Value, out var expedition))
             throw new ArgumentException("no expedition " + id.Value, nameof(id));
-        if (expedition.Stage == ExpeditionStage.Back)
+        if (expedition.Stage is ExpeditionStage.Back or ExpeditionStage.Homeward)
             return expedition.Name + " is already coming back.";
-        if (expedition.Stage == ExpeditionStage.Away)
+        // On the world map (step 44b2): they turn round and walk home the way they came.
+        if (expedition.Stage is ExpeditionStage.Away or ExpeditionStage.There && expedition.Way.Count > 0)
         {
-            var (ex, ey) = Ground.Centre(expedition.EdgeTile.X, expedition.EdgeTile.Y);
-            foreach (var member in expedition.Members)
-            {
-                var w = away[member.Value];
-                away.Remove(member.Value);
-                w.X = ex;
-                w.Y = ey;
-                w.NextThink = colony.Now.Tick + 1;
-                workers[member.Value] = w;
-            }
+            TurnHome(expedition);
+            return null;
         }
+        if (expedition.OffTheMap)
+            ComeIn(expedition);
         // Before the packs are shouldered the members carry nothing of it: they are free at once. Once shouldered,
         // they come back to the meeting place to put it down.
-        bool carrying = expedition.Stage is ExpeditionStage.Leaving or ExpeditionStage.Away;
+        bool carrying = expedition.Stage is ExpeditionStage.Leaving or ExpeditionStage.Back;
         expedition.Stage = ExpeditionStage.Back;
         foreach (var member in expedition.Members)
         {
@@ -309,6 +334,25 @@ public sealed partial class Work
         }
         Pack(expedition);
         return null;
+    }
+
+    // The party comes in at the tile it left by (from the world map, or called back without one), and walks to the
+    // meeting place to put down what it carries (Back).
+    void ComeIn(Expedition expedition)
+    {
+        var (ex, ey) = Ground.Centre(expedition.EdgeTile.X, expedition.EdgeTile.Y);
+        foreach (var member in expedition.Members)
+        {
+            var w = away[member.Value];
+            away.Remove(member.Value);
+            w.X = ex;
+            w.Y = ey;
+            w.Asleep = false;
+            w.NextThink = colony.Now.Tick + 1;
+            workers[member.Value] = w;
+        }
+        expedition.Camping = false;
+        expedition.Stage = ExpeditionStage.Back;
     }
 
     // ---- Minute by minute -------------------------------------------------------------------------------------------

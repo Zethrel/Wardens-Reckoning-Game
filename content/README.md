@@ -33,7 +33,12 @@ what is wrong, before anything runs.
   drawn once for each colonist between the two, in whole ticks).
   Expeditions (step 44b1, library Review 60): `expedition_carry_kg` (what one
   person carries on an expedition, 35 to begin with) and `expedition_km_per_day`
-  (how far a party walks in a day on open land, 25 to begin with).
+  (how far a party walks in a day on open land, 25 to begin with). On the world
+  map (step 44b2): `expedition_slower` (each biome's share of that pace; a biome
+  not listed is open land), `expedition_river` (the share into a river cell),
+  `expedition_climb_m` (each this many metres climbed takes as long again),
+  `expedition_sight_cells` (how many cells round a party it sees) and
+  `expedition_daylight` (dawn and dusk, the hours it travels by daylight).
 - `needs.json`: how the needs grow (`hunger`, `thirst`, `fatigue`, `hygiene`): points an
   hour awake (`per_hour`) and asleep (`asleep_per_hour`), from 0 (none) to 100
   (the limit); the levels at which a colonist eats or drinks at mealtimes

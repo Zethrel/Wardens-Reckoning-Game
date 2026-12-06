@@ -1,0 +1,300 @@
+// Copyright (c) 2026 Zethrel. All rights reserved. See LICENSE.
+using WardensReckoning.World;
+
+namespace WardensReckoning.Colony;
+
+/// <summary>
+/// An expedition on the world map (step 44b2, library Review 60 E2, E3, E6, E7): the second part, from the edge of the
+/// colony's map to where it heads, and home again when called back.
+///
+/// **The way.** When the expedition is planned, its way is worked out over the world map's cells, from the colony's
+/// cell to the one it heads for (`FindWay`, the A* search): by land only (the sea and lakes can't be crossed yet; a
+/// river can), round any threat awake in the world this year (a threat's cell and those round it, E6), the quickest
+/// in time. A cell takes longer through forest, marsh or ice (colony.json expedition_slower), into a river
+/// (expedition_river), and uphill (each expedition_climb_m metres climbed takes as long again).
+///
+/// **A day on the road.** On every whole minute (`Travel`) the party's needs grow as at home; whoever is hungry or
+/// thirsty eats or drinks from the packs (from a river or a fresh lake where there is one, saving its own water). By
+/// daylight only, it walks from dawn to dusk (expedition_daylight) and camps at night; otherwise it walks until the
+/// most tired of them is urgently tired, and camps until all are rested. Walking, it goes on at the day's pace
+/// (expedition_km_per_day over the daylight hours) times the slowness of the cell it is going into. Anyone collapsed
+/// stops the party where it is, until they come round (eating and drinking from their own pack).
+///
+/// **What it sees.** Each cell it reaches, and those within expedition_sight_cells of it: the settlements standing
+/// there this year are discovered (WorldKnowledge, Review 52), with the factions holding them; threats are noted (it
+/// goes round them).
+///
+/// **Arriving.** Where it heads, it waits (There); the site's own map comes with step 44c. Called back, it turns round
+/// and walks home the way it came; at the colony's cell it comes in at the edge it left by (Back).
+/// </summary>
+public sealed partial class Work
+{
+    // The world the colony is in, or null (a colony founded without one: then a party away just waits).
+    ExportedWorld? WorldMap => colony.World?.World;
+
+    /// <summary>
+    /// The quickest way by land from cell `from` to cell `to` on the world map (A*, eight steps round a cell, a step on
+    /// the slant √2 as long): its cells, `from` first; null if there is none. Ties go to the cell with the lower
+    /// number (y × width + x), so the same world always gives the same way.
+    /// </summary>
+    public List<(int X, int Y)>? FindWay((int X, int Y) from, (int X, int Y) to)
+    {
+        if (WorldMap is not ExportedWorld world || KmPerCell is not double km)
+            return null;
+        int size = world.Size;
+        bool Passable(int x, int y) => x >= 0 && y >= 0 && x < size && y < size && Land(world, x, y)
+                                       && ((x, y) == to || !NearThreat(x, y));
+        if (!Passable(from.X, from.Y) && from != to || !Passable(to.X, to.Y))
+            return null;
+        var cost = new double[size * size];
+        Array.Fill(cost, double.PositiveInfinity);
+        var came = new int[size * size];
+        int start = from.Y * size + from.X, goal = to.Y * size + to.X;
+        cost[start] = 0;
+        var todo = new PriorityQueue<int, (double, int)>();
+        double Guess(int x, int y) => Math.Sqrt((x - to.X) * (double)(x - to.X) + (y - to.Y) * (double)(y - to.Y)) * km / content.ExpeditionKmPerDay;
+        todo.Enqueue(start, (Guess(from.X, from.Y), start));
+        while (todo.TryDequeue(out int i, out var priority))
+        {
+            if (i == goal)
+                break;
+            int x = i % size, y = i / size;
+            if (priority.Item1 - Guess(x, y) > cost[i] + 1e-12)
+                continue;                                   // an older entry: done already
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    if (dx == 0 && dy == 0 || !Passable(x + dx, y + dy))
+                        continue;
+                    int n = (y + dy) * size + x + dx;
+                    double through = cost[i] + StepDays(world, (x, y), (x + dx, y + dy), km);
+                    if (through < cost[n])
+                    {
+                        cost[n] = through;
+                        came[n] = i;
+                        todo.Enqueue(n, (through + Guess(x + dx, y + dy), n));
+                    }
+                }
+        }
+        if (double.IsPositiveInfinity(cost[goal]))
+            return null;
+        var way = new List<(int X, int Y)>();
+        for (int c = goal; ; c = came[c])
+        {
+            way.Add((c % size, c / size));
+            if (c == start)
+                break;
+        }
+        way.Reverse();
+        return way;
+    }
+
+    // The world's cells as a party sees them, read once per world: water (0 land, 1 sea, 2 lake, 3 river), fresh
+    // lakes, the share of the pace by biome, and the height in metres.
+    sealed record Terrain(ExportedWorld World, int[] Water, bool[] FreshLake, double[] BiomeShare, double[] Metres);
+    Terrain? terrain;
+
+    Terrain TerrainOf(ExportedWorld world)
+    {
+        if (terrain?.World == world)
+            return terrain;
+        var names = world.Data["biomes"] as System.Text.Json.Nodes.JsonArray ?? new System.Text.Json.Nodes.JsonArray();
+        var biomes = world.Grid("biomes").Values;
+        double peak = world.Data["peak_metres"] is System.Text.Json.Nodes.JsonValue p && p.TryGetValue(out double pm) ? pm : 0;
+        terrain = new Terrain(world, world.Grid("water").Values, world.Grid("lakes").Values.Select(v => v == 1).ToArray(),
+            biomes.Select(b => b > 0 && b - 1 < names.Count && content.ExpeditionSlower.TryGetValue(names[b - 1]!.ToString(), out double s) ? s : 1).ToArray(),
+            world.Grid("height").Values.Select(h => h / 65535.0 * peak).ToArray());
+        return terrain;
+    }
+
+    // Land a party can walk: land or a river (not the sea or a lake).
+    bool Land(ExportedWorld world, int x, int y) => TerrainOf(world).Water[y * world.Size + x] is 0 or 3;
+
+    // Whether a threat awake in the world this year stands on the cell or one round it (E6: gone round).
+    bool NearThreat(int x, int y) => ThreatsNow().Any(t => Math.Abs(t.X - x) <= 1 && Math.Abs(t.Y - y) <= 1);
+
+    // The threats risen and not ended in the world's year now, with their numbers.
+    List<(int Number, int X, int Y, string Kind)> ThreatsNow()
+    {
+        if (colony.World is not WardensReckoning.Sim.Game game)
+            return new();
+        int year = game.Year;
+        return game.Threats.Select((t, i) => (t, i))
+                   .Where(p => p.t.Risen <= year && (p.t.Ended == null || p.t.Ended > year))
+                   .Select(p => (p.i, p.t.X, p.t.Y, p.t.Kind.Replace('_', ' '))).ToList();
+    }
+
+    // The days a step from one cell to the next takes on the way (for finding the way and estimating).
+    double StepDays(ExportedWorld world, (int X, int Y) from, (int X, int Y) to, double km) =>
+        StepKm(from, to, km) / (content.ExpeditionKmPerDay * Slowness(world, from, to));
+
+    static double StepKm((int X, int Y) from, (int X, int Y) to, double km) =>
+        from.X != to.X && from.Y != to.Y ? km * Math.Sqrt(2) : km;
+
+    /// <summary>The share of the open-land pace going from cell `from` into cell `to`: the biome's
+    /// (expedition_slower), a river's, and climbing's.</summary>
+    double Slowness(ExportedWorld world, (int X, int Y) from, (int X, int Y) to)
+    {
+        var land = TerrainOf(world);
+        int i = to.Y * world.Size + to.X;
+        double share = land.BiomeShare[i];
+        if (land.Water[i] == 3)
+            share *= content.ExpeditionRiver;
+        double climb = land.Metres[i] - land.Metres[from.Y * world.Size + from.X];
+        if (climb > 0)
+            share /= 1 + climb / content.ExpeditionClimbMetres;
+        return share;
+    }
+
+    /// <summary>The days a party takes along `way` (on the road, not counting nights).</summary>
+    public double? WayDays(IReadOnlyList<(int X, int Y)> way)
+    {
+        if (WorldMap is not ExportedWorld world || KmPerCell is not double km)
+            return null;
+        double days = 0;
+        for (int i = 1; i < way.Count; i++)
+            days += StepDays(world, way[i - 1], way[i], km);
+        // A day's walking is the daylight hours; the rest of the day is camp.
+        return days;
+    }
+
+    /// <summary>Where a party is on the world map, in cells (the middle of a cell is x + 0.5): between the cell it has
+    /// reached and the next, as far as it has got; null if it is not on the world map.</summary>
+    public (double X, double Y)? WhereOnMap(Expedition expedition)
+    {
+        if (!expedition.OffTheMap || expedition.Way.Count == 0)
+            return null;
+        var cell = expedition.Way[expedition.At];
+        if (expedition.At + 1 >= expedition.Way.Count || KmPerCell is not double km)
+            return (cell.X + 0.5, cell.Y + 0.5);
+        var next = expedition.Way[expedition.At + 1];
+        double share = Math.Min(1, expedition.Along / StepKm(cell, next, km));
+        return (cell.X + 0.5 + (next.X - cell.X) * share, cell.Y + 0.5 + (next.Y - cell.Y) * share);
+    }
+
+    // ---- On the road ------------------------------------------------------------------------------------------------
+
+    /// <summary>Every party on the world map, a minute on (from `Minute`).</summary>
+    void Travel()
+    {
+        foreach (var expedition in expeditions.Values.Where(e => e.Stage is ExpeditionStage.Away or ExpeditionStage.There or ExpeditionStage.Homeward).ToList())
+        {
+            if (WorldMap is not ExportedWorld world || KmPerCell is not double km || expedition.Way.Count == 0)
+                continue;                                   // no world: they wait, as in step 44b1
+            var party = expedition.Members.Select(m => away[m.Value]).ToList();
+            // Camp: by daylight only, at night; otherwise when the most tired is urgently tired, until all are rested.
+            int hour = colony.Now.Hour;
+            bool day = hour >= content.ExpeditionDaylight.Dawn && hour < content.ExpeditionDaylight.Dusk;
+            if (expedition.DaylightOnly)
+                expedition.Camping = !day;
+            else if (party.Any(w => w.Needs[content.Fatigue.Name].Level >= content.Fatigue.Urgent))
+                expedition.Camping = true;
+            else if (expedition.Camping && party.All(w => w.Needs[content.Fatigue.Name].Level < content.Fatigue.Peckish))
+                expedition.Camping = false;
+            var cell = expedition.Way[expedition.At];
+            bool water = Fresh(world, cell.X, cell.Y);
+            foreach (var w in party)
+            {
+                w.Asleep = expedition.Camping && w.Collapsed == null || w.Collapsed == content.Fatigue.Name;
+                Grow(w);
+                GrowFree(w);
+                Fed(w, party, water);
+                if (w.Collapsed != null)
+                    Recover(w);
+                w.NextThink = long.MaxValue;               // (a need turning critical urged them: nothing to decide away)
+            }
+            if (expedition.Stage == ExpeditionStage.There || expedition.Camping || party.Any(w => w.Collapsed != null))
+                continue;
+            // Walking: the day's pace, over the daylight hours, slowed by the cell they go into.
+            var next = expedition.Way[expedition.At + 1];
+            var (dawn, dusk) = content.ExpeditionDaylight;
+            expedition.Along += content.ExpeditionKmPerDay / (dusk - dawn) / Calendar.MinutesPerHour * Slowness(world, cell, next);
+            double step = StepKm(cell, next, km);
+            if (expedition.Along < step)
+                continue;
+            expedition.Along = 0;
+            expedition.At++;
+            Sight(expedition, world);
+            if (expedition.At == expedition.Way.Count - 1)
+                Arrive(expedition);
+        }
+    }
+
+    // Whether a cell has water to drink on the way: a river, or a fresh lake.
+    bool Fresh(ExportedWorld world, int x, int y) =>
+        TerrainOf(world).Water[y * world.Size + x] == 3 || TerrainOf(world).FreshLake[y * world.Size + x];
+
+    // A member eats when they want to (hunger at "wants" or more), a ration from their own pack or, if theirs is
+    // empty, from another's (the lowest number first); and drinks the same way, from the river or lake if there is one.
+    void Fed(Worker w, List<Worker> party, bool freshWater)
+    {
+        if (w.Collapsed != null)
+            return;                                         // (Recover feeds the collapsed from their own pack)
+        if (w.Needs[content.Hunger.Name].Level >= content.Hunger.Wants && Take(w, party, content.Eat.Good))
+            w.Needs[content.Hunger.Name].Level = Math.Max(0, w.Needs[content.Hunger.Name].Level - content.Eat.Eases);
+        if (w.Needs[content.Thirst.Name].Level >= content.Thirst.Wants && (freshWater || Take(w, party, content.Drink.Good)))
+            w.Needs[content.Thirst.Name].Level = Math.Max(0, w.Needs[content.Thirst.Name].Level - content.Drink.Eases);
+    }
+
+    // One unit of `good` used up from a pack: the member's own, or the first of the others' that has some.
+    bool Take(Worker w, List<Worker> party, string good)
+    {
+        foreach (var carrier in party.OrderBy(p => p.Id == w.Id ? 0 : 1).ThenBy(p => p.Id.Value))
+            if (Stocks.Free(carrier.Arms, good) > 0)
+            {
+                var claim = Stocks.Reserve(carrier.Arms, good, 1, "eaten on the road").Reservation!;
+                Stocks.Make(colony.Ids.Next<OperationId>(), colony.Now.Tick, new[] { claim.Id }, carrier.Arms, new Dictionary<string, int>());
+                return true;
+            }
+        return false;
+    }
+
+    // What the party sees from where it is: settlements standing this year (discovered, with who holds them) and
+    // threats (noted) within sight.
+    void Sight(Expedition expedition, ExportedWorld world)
+    {
+        if (colony.World is not WardensReckoning.Sim.Game game)
+            return;
+        var (cx, cy) = expedition.Way[expedition.At];
+        int r = content.ExpeditionSight;
+        for (int i = 0; i < world.Towns.Count; i++)
+        {
+            var town = world.Towns[i];
+            if (Math.Abs(town.X - cx) > r || Math.Abs(town.Y - cy) > r || world.Town(i, game.Year) is not TownState state)
+                continue;
+            if (colony.Knowledge.Towns.Add(i))
+                Tell(expedition.Name + " found " + town.Name + (state.Ruined ? ", in ruins." : "."));
+            if (state.Holder is int holder && colony.Knowledge.Factions.Add(holder))
+                Tell(expedition.Name + " met the " + world.Factions[holder].Name + ".");
+        }
+        foreach (var (number, x, y, kind) in ThreatsNow())
+            if (Math.Abs(x - cx) <= r + 1 && Math.Abs(y - cy) <= r + 1 && expedition.ThreatsSeen.Add(number))
+                Tell(expedition.Name + " saw signs of a " + kind + " and went round it.");
+    }
+
+    void Arrive(Expedition expedition)
+    {
+        if (expedition.Stage == ExpeditionStage.Homeward)
+        {
+            ComeIn(expedition);
+            foreach (var m in expedition.Members)
+                Urge(workers[m.Value]);
+            Tell(expedition.Name + " is back.");
+            return;
+        }
+        expedition.Stage = ExpeditionStage.There;
+        Tell(expedition.Name + " has reached (" + expedition.Destination.X + ", " + expedition.Destination.Y + ").");
+    }
+
+    // Called back on the world map: the way they came, back from where they are.
+    void TurnHome(Expedition expedition)
+    {
+        var back = expedition.Way.Take(expedition.At + 1).Reverse().ToList();
+        expedition.Way = back;
+        expedition.At = 0;
+        expedition.Along = 0;
+        expedition.Stage = ExpeditionStage.Homeward;
+        if (back.Count == 1)
+            Arrive(expedition);                             // still at the colony's cell: straight in
+    }
+}

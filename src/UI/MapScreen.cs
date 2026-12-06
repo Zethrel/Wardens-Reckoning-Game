@@ -66,6 +66,10 @@ public partial class MapScreen : Node
     /// <summary>The colony's expeditions' destinations, drawn on the map (step 44b1).</summary>
     public IReadOnlyList<(int X, int Y)> Destinations { get; init; } = Array.Empty<(int, int)>();
 
+    /// <summary>The colony's parties on the world map, where each is and its way ahead (step 44b2).</summary>
+    public IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead)> Parties { get; init; } =
+        Array.Empty<((double, double), IReadOnlyList<(int, int)>)>();
+
     /// <summary>The world shown.</summary>
     public ExportedWorld World => world;
 
@@ -151,7 +155,7 @@ public partial class MapScreen : Node
         middle.AddChild(frame);
         var view = new SubViewport { HandleInputLocally = true };
         frame.AddChild(view);
-        map = new MapView(world) { Hidden = !whole, Sites = back == null, Home = home, Destinations = Destinations, PickingCell = Pick != null };
+        map = new MapView(world) { Hidden = !whole, Sites = back == null, Home = home, Destinations = Destinations, Parties = Parties, PickingCell = Pick != null };
         if (Pick != null)
             map.CellClicked += cell =>
             {
@@ -516,6 +520,8 @@ public partial class MapScreen : Node
                 legend.AddChild(Ledger.Label("\u25a0 Your colony", Ledger.Body, Ledger.Brass));
             if (Destinations.Count > 0)
                 legend.AddChild(Ledger.Label("\u25cb Where expeditions head", Ledger.Body, Ledger.Brass));
+            if (Parties.Count > 0)
+                legend.AddChild(Ledger.Label("\u25b2 Your parties, and their way", Ledger.Body, Ledger.Brass));
             legend.AddChild(new HSeparator());
         }
         else
