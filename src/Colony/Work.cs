@@ -981,6 +981,19 @@ public sealed partial class Work
         return ground.Metres(tx, ty, gx, gy, limit);
     }
 
+    /// <summary>Whether no colonist can get to (x, y) at all: from the areas (Ground.CanReach), the same answer as asking
+    /// each one's way for infinity, without working out any way (step 47e2/47e3: planning a template asked twenty new
+    /// ways, one a piece, and the game stuttered).</summary>
+    bool NoneCanReach(double x, double y)
+    {
+        if (workers.Count == 0)
+            return false;
+        if (Ground is not Ground ground)
+            return false;                 // without ground every place is a straight walk away (Far)
+        var (gx, gy) = Ground.TileOf(x, y);
+        return workers.Values.All(w => Ground.TileOf(w.X, w.Y) is var (wx, wy) && !ground.CanReach(wx, wy, gx, gy));
+    }
+
     /// <summary>The nearest of `places` by walking from (x, y) that can be reached (the lower number on a tie).</summary>
     Inventory? Nearest(IEnumerable<Inventory> places, double x, double y) =>
         places.Select(i => (Place: i, Far: Far(x, y, i.X, i.Y))).Where(p => !double.IsPositiveInfinity(p.Far))

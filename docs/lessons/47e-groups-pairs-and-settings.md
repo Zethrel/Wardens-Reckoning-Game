@@ -100,6 +100,23 @@ Whether a way exists at all is already known from the *areas* (lesson 22): `Grou
 up two numbers, with the same answer. Now the check asks that instead, and the same measurement gives about 0.1 ms
 a tile.
 
+## Placing it stuttered too (step 47e3, `Work.NoneCanReach`)
+
+Outside the editor, dragging was smooth (the editor's debugger had added its own share), but clicking to place the
+house still hitched. Planning the house checked each piece again, and then `Supply` asked, for each of its twenty
+new pieces, whether any colonist could walk there, by working out a way to each: about 670 ms in one click,
+measured in the cloud.
+
+Those questions now go through one small method, used by the placing checks, felling and `Supply`:
+
+```csharp
+bool NoneCanReach(double x, double y)
+```
+
+It asks the areas, as 47e2 did, so placing the house takes under a millisecond. The ways themselves are still
+worked out, but later, one at a time, when a colonist first sets off to a new piece (about 40 ms each in the cloud,
+spread over minutes of play).
+
 ## Exercise
 
 1. In `SettingsPanel._Ready`, change `Columns = 3` to `Columns = 2`. What happens to the rows, and why? Put it back.

@@ -130,12 +130,10 @@ public sealed partial class Work
                 return new Placement(false, "It is used from (" + ax + ", " + ay + "), which must be open ground.");
         }
         string? warning = null;
-        // Whether anyone can get there at all, from the areas (Ground.CanReach), without working out a way: the same
-        // answer as asking for the way's length, but working out ways for every piece of a template, each time the
-        // mouse moved to another tile, made the game stutter (step 47e, the maintainer saw it with the small house).
-        var spot = WorkSpot(kind, x, y);
-        var (cx, cy) = Ground.TileOf(spot.X, spot.Y);
-        if (workers.Count > 0 && workers.Values.All(w => Ground.TileOf(w.X, w.Y) is var (wx, wy) && !ground.CanReach(wx, wy, cx, cy)))
+        // Whether anyone can get there at all, from the areas, without working out a way: working out ways for every
+        // piece of a template, each time the mouse moved to another tile, made the game stutter (step 47e2).
+        var (cx, cy) = WorkSpot(kind, x, y);
+        if (NoneCanReach(cx, cy))
             warning = "No colonist can reach it now; it waits until there is a way.";
         return new Placement(true, Warning: warning);
     }
@@ -308,7 +306,7 @@ public sealed partial class Work
             return new Placement(false, "It is already marked for felling.");
         string? warning = null;
         var (cx, cy) = Ground.Centre(x, y);
-        if (workers.Count > 0 && workers.Values.All(w => double.IsPositiveInfinity(Far(w.X, w.Y, cx, cy))))
+        if (NoneCanReach(cx, cy))
             warning = "No colonist can reach it now; it waits until there is a way.";
         return new Placement(true, Warning: warning);
     }
@@ -411,7 +409,8 @@ public sealed partial class Work
             return;
         // Nobody can get to it (walled in): nothing is brought until there is a way. (A tree stands on its tile; the
         // way to a tile that blocks ends beside it, so a tree is reached as a wall is.)
-        if (workers.Count > 0 && workers.Values.All(w => double.IsPositiveInfinity(Far(w.X, w.Y, cx, cy))))
+        // From the areas, without working out a way (step 47e3: placing a small house asked twenty new ways at once).
+        if (NoneCanReach(cx, cy))
         {
             (project.Blocked, project.NextStep) = ("no colonist can reach it", "Open a way to it: leave a gap or put a door in the wall.");
             return;
