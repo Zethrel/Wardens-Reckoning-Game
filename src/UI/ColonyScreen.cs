@@ -17,7 +17,8 @@ namespace WardensReckoning.UI;
 /// Keys: Space pauses or plays; 1, 2 and 3 choose the speed; Tab picks the next colonist; B opens the build panel
 /// (ColonyScreen.Build.cs); J lists the buildings that wait, and why (FP-06); F3 shows the developer's trace beside
 /// the player's words; P, X and R do what the picked tile offers (pause, cancel or take down, remove a stockpile);
-/// I hides or shows the inspector, keeping what is picked; M shows more of it, or less (step 26a); holding V shows the
+/// I hides or shows the inspector, keeping what is picked; U turns a colonist's card to its next tab, Now, Skills or
+/// Past (step 46b); M opens the world map (step 43); holding V shows the
 /// trees see-through, as the bar's Trees button does while it is on (step 27b); Esc stops
 /// building, or else lets go of what is picked, or else opens the menu. The mouse: a left click inspects the colonist or the tile under it, and
 /// selects that colonist for command; a left drag selects everyone in the box, Shift and a click adds or takes one out;
@@ -38,15 +39,20 @@ public partial class ColonyScreen : Node
     VBoxContainer? inspector;
     VBoxContainer? commandBox;
     // The inspector panel (step 26a): over the map's right side, shown while something is picked and not hidden;
-    // compact unless `expanded`. Hidden with something picked, a small tab at the right edge brings it back.
+    // a colonist's card in tabs (step 46b). Hidden with something picked, a small tab at the right edge brings it back.
     const int InspectorWidth = 320;
     PanelContainer? side;
     Button? reopen;
     Control? stage;                          // the middle: the map and what lies over it
     SubViewportContainer? mapFrame;
-    Button? more;
     bool hidden;
-    bool expanded;
+    // A colonist's card in tabs (step 46b, the maintainer's decision of 6 Dec 2026, against the wall of text): Now
+    // (who, what they do, their needs, where), Skills (one short line a skill) and Past (a founder's past and what
+    // they told; only for a founder).
+    enum CardTab { Now, Skills, Past }
+    CardTab cardTab = CardTab.Now;
+    HBoxContainer? tabRow;
+    readonly Dictionary<CardTab, Button> tabButtons = new();
     string shownCommands = "";
     Label? inspectorTitle;
     CanvasLayer? hudLayer;
@@ -123,19 +129,33 @@ public partial class ColonyScreen : Node
         var column = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         column.AddThemeConstantOverride("separation", 4);
         scroll.AddChild(column);
-        // Its head: the title, More/Less, and × to hide it.
+        // Its head: the title, and × to hide it; under it a colonist's tabs (step 46b).
         var head = new HBoxContainer();
         column.AddChild(head);
         inspectorTitle = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         inspectorTitle.AddThemeFontSizeOverride("font_size", 18);
         inspectorTitle.AddThemeColorOverride("font_color", Ledger.Parchment);
         head.AddChild(inspectorTitle);
-        more = new Button { Text = "More", TooltipText = "Show everything about it (U)", FocusMode = Control.FocusModeEnum.None };
-        more.Pressed += ToggleMore;
-        head.AddChild(more);
         var close = new Button { Text = "×", TooltipText = "Hide the inspector; what is picked stays picked (I)", FocusMode = Control.FocusModeEnum.None };
         close.Pressed += ToggleHidden;
         head.AddChild(close);
+        tabRow = new HBoxContainer();
+        tabRow.AddThemeConstantOverride("separation", 4);
+        column.AddChild(tabRow);
+        foreach (var tab in Enum.GetValues<CardTab>())
+        {
+            var chosen = tab;
+            var button = new Button { Text = tab.ToString(), ToggleMode = true, FocusMode = Control.FocusModeEnum.None,
+                                      TooltipText = tab switch
+                                      {
+                                          CardTab.Now => "What they are doing, their needs, where they are (U: the next tab)",
+                                          CardTab.Skills => "Their skills and interests (U: the next tab)",
+                                          _ => "Where they came from, and what they told (U: the next tab)",
+                                      } };
+            button.Pressed += () => { cardTab = chosen; ShowInspection(); };
+            tabRow.AddChild(button);
+            tabButtons[tab] = button;
+        }
         // The tab that brings a hidden inspector back, at the map's right edge.
         reopen = new Button { Text = "◂ Inspector", TooltipText = "Show the inspector again (I)", Visible = false,
                               FocusMode = Control.FocusModeEnum.None };
@@ -392,10 +412,17 @@ public partial class ColonyScreen : Node
         ShowInspection();
     }
 
-    // U, More/Less: all the lines, or the brief ones (step 26a; the key was M until step 43 gave M to the world map).
+    // U: a colonist's card turns to its next tab (step 46b; More/Less until then, step 26a, on M until step 43). Past
+    // only for a founder.
     void ToggleMore()
     {
-        expanded = !expanded;
+        bool past = view!.SelectedWorker is ColonistId id && Colony.Pasts.ContainsKey(id);
+        cardTab = cardTab switch
+        {
+            CardTab.Now => CardTab.Skills,
+            CardTab.Skills when past => CardTab.Past,
+            _ => CardTab.Now,
+        };
         ShowInspection();
     }
 
@@ -432,10 +459,14 @@ public partial class ColonyScreen : Node
         bool any = shown != null || card != null;
         side!.Visible = any && !hidden;
         reopen!.Visible = any && hidden;
-        // More/Less is for a colonist's card; a tile shows all it has.
-        more!.Visible = card != null;
-        more.Text = expanded ? "Less" : "More";
-        more.TooltipText = expanded ? "Show only the main things (U)" : "Show skills, interests, where and what they carry (U)";
+        // The tabs are for a colonist's card; a tile shows all it has. Past only for a founder: without one, Now.
+        bool hasPast = card != null && card.More.Any(l => l.Label == "Past");
+        if (cardTab == CardTab.Past && !hasPast)
+            cardTab = CardTab.Now;
+        tabRow!.Visible = card != null;
+        tabButtons[CardTab.Past].Visible = hasPast;
+        foreach (var (tab, button) in tabButtons)
+            button.ButtonPressed = tab == cardTab;
         if (card != null)
             ShowCard(card);
         else if (shown != null)
@@ -455,27 +486,49 @@ public partial class ColonyScreen : Node
     }
 
     /// <summary>
-    /// A colonist's card (step 26b, UI plan UI-02), in groups: their status and schedule under the name; what they are
-    /// doing; what needs seeing to now (lacking, unwell); their needs as bars, a fuller bar a more pressing need; and,
-    /// with More, their skills and interests, where they are and what they carry; with F3, the developer's trace.
+    /// A colonist's card (step 26b, UI plan UI-02; in tabs since step 46b). Now: their status and schedule under the
+    /// name; what they are doing, and why; what needs seeing to now (lacking, unwell); their needs as bars, a fuller bar
+    /// a more pressing need; where they are and what they carry. Skills: their interests, and one short line a skill.
+    /// Past (a founder): where they came from and what they told. With F3, the developer's trace under any tab.
     /// </summary>
     void ShowCard(ColonistCard card)
     {
         inspectorTitle!.Text = card.Name;
+        switch (cardTab)
+        {
+            case CardTab.Skills:
+                ShowSkills(card);
+                break;
+            case CardTab.Past:
+                ShowPast(card);
+                break;
+            default:
+                ShowNow(card);
+                break;
+        }
+        if (card.Diagnostics.Count > 0)
+        {
+            inspector!.AddChild(Gap());
+            inspector.AddChild(Ledger.Heading("Developer's trace (F3)"));
+            foreach (var line in card.Diagnostics)
+                inspector.AddChild(Line(line.Text, Ledger.Faded, 12));
+        }
+    }
+
+    void ShowNow(ColonistCard card)
+    {
         inspector!.AddChild(Line(card.Status, Ledger.Parchment, 14));
         inspector.AddChild(Line(card.Schedule, Ledger.Faded, 12));
         inspector.AddChild(Gap());
         inspector.AddChild(Ledger.Heading("Doing"));
         inspector.AddChild(Line(card.Doing));
-        // Why (step 26c, UI plan UI-03): the short reason under it; hovering over it, or More, shows what would help.
+        // Why (step 26c, UI plan UI-03): the short reason under it; hovering over it shows what would help.
         if (card.Why.Player != "")
         {
             var why = Line("ⓘ " + card.Why.Player, Ledger.Faded, 12);
             why.MouseFilter = Control.MouseFilterEnum.Stop;          // so its tooltip shows
             why.TooltipText = card.Why.NextStep != "" ? "What would help: " + card.Why.NextStep : "Nothing needs doing about it.";
             inspector.AddChild(why);
-            if (expanded && card.Why.NextStep != "")
-                inspector.AddChild(Line("What would help: " + card.Why.NextStep, Ledger.Brass, 12));
         }
         foreach (var alert in card.Alerts)
             inspector.AddChild(Line(alert.Label + ": " + alert.Text, Ledger.Warning));
@@ -485,23 +538,48 @@ public partial class ColonyScreen : Node
         inspector.AddChild(Ledger.Heading("Needs: how pressing"));
         foreach (var need in card.Needs)
             inspector.AddChild(NeedRow(need));
-        if (expanded)
+        inspector.AddChild(Gap());
+        foreach (var line in card.More.Where(l => l.Label is "Where" or "Carrying"))
+            inspector.AddChild(Line(line.Label + ": " + line.Text, Ledger.Faded, 12));
+    }
+
+    // Skills: the interests, then a short line a skill: "Carpentry · Novice · 70% · enjoys", the full words in its
+    // tooltip.
+    void ShowSkills(ColonistCard card)
+    {
+        inspector!.AddChild(Ledger.Heading("Skills: rank · pace"));
+        foreach (var line in card.Skills)
         {
-            inspector.AddChild(Gap());
-            inspector.AddChild(Ledger.Heading("Skills and interests"));
-            foreach (var line in card.Skills)
-                inspector.AddChild(Line(line.Label + ": " + line.Text));
-            inspector.AddChild(Gap());
-            inspector.AddChild(Ledger.Heading(card.More.Any(l => l.Label == "Past") ? "Where, carrying, and before" : "Where and carrying"));
-            foreach (var line in card.More)
-                inspector.AddChild(Line(line.Label + ": " + line.Text));
+            if (line.Label == "Interests")
+                continue;
+            var label = Line(line.Label + " · " + Inspect.ShortSkill(line.Text));
+            label.MouseFilter = Control.MouseFilterEnum.Stop;
+            label.TooltipText = line.Label + ": " + line.Text;
+            inspector.AddChild(label);
         }
-        if (card.Diagnostics.Count > 0)
+        if (card.Skills.FirstOrDefault(l => l.Label == "Interests") is Line interests)
         {
             inspector.AddChild(Gap());
-            inspector.AddChild(Ledger.Heading("Developer's trace (F3)"));
-            foreach (var line in card.Diagnostics)
-                inspector.AddChild(Line(line.Text, Ledger.Faded, 12));
+            inspector.AddChild(Ledger.Heading("Interests"));
+            inspector.AddChild(Line(char.ToUpperInvariant(interests.Text[0]) + interests.Text[1..]));
+        }
+    }
+
+    // Past (step 44a): where they came from, and what they told the colony.
+    void ShowPast(ColonistCard card)
+    {
+        if (card.More.FirstOrDefault(l => l.Label == "Past") is Line past)
+        {
+            inspector!.AddChild(Ledger.Heading("Came from"));
+            inspector.AddChild(Line(char.ToUpperInvariant(past.Text[0]) + past.Text[1..]));
+        }
+        var told = card.More.Where(l => l.Label == "Told").ToList();
+        if (told.Count > 0)
+        {
+            inspector!.AddChild(Gap());
+            inspector.AddChild(Ledger.Heading("What they told"));
+            foreach (var line in told)
+                inspector.AddChild(Line("\u201c" + line.Text + "\u201d"));
         }
     }
 

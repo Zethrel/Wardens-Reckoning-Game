@@ -208,6 +208,17 @@ public static class Inspect
         return new Inspection(w.Name, lines);
     }
 
+    /// <summary>A skill's words made short: "Novice, works at 70% of the usual pace; enjoys it" becomes
+    /// "Novice · 70% · enjoys"; anything else is kept as it is.</summary>
+    public static string ShortSkill(string text)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(text, @"^(?<rank>[^,]+), works at (?<pace>\d+)% of the usual pace(?:; (?<feel>enjoys|dislikes) it)?(?<rest>.*)$");
+        if (!m.Success)
+            return text;
+        return m.Groups["rank"].Value + " · " + m.Groups["pace"].Value + "%" + (m.Groups["feel"].Success ? " · " + m.Groups["feel"].Value : "")
+               + m.Groups["rest"].Value;
+    }
+
     /// <summary>
     /// A colonist's card (step 26b): the full list (`Worker`) sorted into its groups, word for word, with the needs as
     /// levels for bars and a status in a few words.

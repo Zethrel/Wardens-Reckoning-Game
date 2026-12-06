@@ -28,6 +28,23 @@ public partial class SettingsPanel : Control
         };
         column.AddChild(fullscreen);
 
+        // The window's size (step 46): used when not fullscreen.
+        var windowRow = new HBoxContainer();
+        windowRow.AddChild(new Label { Text = "Window size" });
+        var window = new OptionButton { Disabled = Settings.Fullscreen, TooltipText = "The window's size when not fullscreen" };
+        foreach (var (w, h) in Settings.WindowSizes)
+            window.AddItem(w + " × " + h);
+        window.Selected = Math.Max(0, Array.IndexOf(Settings.WindowSizes, Settings.WindowSize));
+        window.ItemSelected += index =>
+        {
+            Settings.WindowSize = Settings.WindowSizes[(int)index];
+            Settings.Apply();
+            Changed?.Invoke();
+        };
+        windowRow.AddChild(window);
+        column.AddChild(windowRow);
+        fullscreen.Toggled += on => window.Disabled = on;
+
         column.AddChild(new Label { Text = "Border strength" });
         var borders = new HSlider { MinValue = 0, MaxValue = 255, Step = 1, Value = Settings.BorderAlpha,
                                     CustomMinimumSize = new Vector2(260, 24) };

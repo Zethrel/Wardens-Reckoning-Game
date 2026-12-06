@@ -143,6 +143,18 @@ Applied as each piece of the interface is reworked, from step 26b (the
 inspector); the colours are kept in one place (`src/UI/Ledger.cs`). The full
 art pass stays deferred (section 6).
 
+## 5b. Decisions of 6-12-2026 (the maintainer)
+
+- **The inspector in tabs** (step 46b), against the wall of text: a colonist's card has three tabs, **Now** (status,
+  what they are doing and why, alerts, needs, where they are and what they carry), **Skills** (one short line a
+  skill, "Carpentry · Novice · 70% · enjoys", with the full words in its tooltip; then interests) and **Past** (a
+  founder's home and what they told; only for a founder). U turns to the next tab. More/Less is gone.
+- **The window's size** (step 46): a choice in Settings of 1280 × 720, 1600 × 900, 1920 × 1080 and 2560 × 1440,
+  made to fit the screen; fullscreen uses the screen's own size. The map and panels take the room they get; Interface
+  size stays separate, for the text.
+- **A UI brief for the art desk** (with screenshots of the screens as they are), rather than sending it the whole
+  project: the art desk proposes the interface's look and layout; what is adopted is built here.
+
 ## 6. Explicitly deferred
 
 Do **not** treat the following as requirements for the immediate UI improvement:

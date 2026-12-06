@@ -16,6 +16,14 @@ public static class Settings
 
     public static bool Fullscreen { get; set; }
 
+    /// <summary>The window's sizes to choose from (step 46, the maintainer's decision of 6 Dec 2026), smallest first.
+    /// Fullscreen uses the screen's own size instead.</summary>
+    public static readonly (int Width, int Height)[] WindowSizes = { (1280, 720), (1600, 900), (1920, 1080), (2560, 1440) };
+
+    /// <summary>The window's size when not fullscreen (step 46): one of `WindowSizes`. A window larger than the screen
+    /// is made to fit it.</summary>
+    public static (int Width, int Height) WindowSize { get; set; } = (1280, 720);
+
     /// <summary>"Show the whole world" (step 38, library Review 52 K3): a new game shows every faction, town and the
     /// whole book from the start, as before Review 52. Off by default: the world is hidden until discovered.</summary>
     public static bool ShowWholeWorld { get; set; }
@@ -58,6 +66,8 @@ public static class Settings
         LastWorld = config.GetValue("game", "last_world", "").AsString();
         ShowWholeWorld = config.GetValue("game", "show_whole_world", false).AsBool();
         Fullscreen = config.GetValue("display", "fullscreen", false).AsBool();
+        string size = config.GetValue("display", "window_size", "1280x720").AsString();
+        WindowSize = WindowSizes.FirstOrDefault(s => s.Width + "x" + s.Height == size, WindowSizes[0]);
         BorderAlpha = Math.Clamp(config.GetValue("map", "border_alpha", 105).AsInt32(), 0, 255);
         YearsPerSecond = Math.Clamp(config.GetValue("game", "years_per_second", 2.0).AsDouble(), 0.5, 20);
         InterfaceSize = Math.Clamp(config.GetValue("display", "interface_size", 1.0).AsDouble(), 0.75, 2);
@@ -74,6 +84,7 @@ public static class Settings
         config.SetValue("game", "last_world", LastWorld);
         config.SetValue("game", "show_whole_world", ShowWholeWorld);
         config.SetValue("display", "fullscreen", Fullscreen);
+        config.SetValue("display", "window_size", WindowSize.Width + "x" + WindowSize.Height);
         config.SetValue("map", "border_alpha", BorderAlpha);
         config.SetValue("game", "years_per_second", YearsPerSecond);
         config.SetValue("display", "interface_size", InterfaceSize);
@@ -91,8 +102,22 @@ public static class Settings
         var mode = Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
         if (DisplayServer.WindowGetMode() != mode)
             DisplayServer.WindowSetMode(mode);
+        // The window's size (step 46): the chosen one, made to fit the screen's usable area, and centred on it. The
+        // map and the panels take the room they get; Interface size (below) keeps text readable.
+        if (Engine.GetMainLoop() is not SceneTree tree)
+            return;
+        if (!Fullscreen)
+        {
+            var usable = DisplayServer.ScreenGetUsableRect(DisplayServer.WindowGetCurrentScreen());
+            var size = new Vector2I(Math.Min(WindowSize.Width, usable.Size.X), Math.Min(WindowSize.Height, usable.Size.Y));
+            if (tree.Root.Size != size)
+            {
+                // Through the game's own window (its root), so what it draws is resized with it.
+                tree.Root.Size = size;
+                tree.Root.Position = usable.Position + (usable.Size - size) / 2;
+            }
+        }
         // The whole window's drawing is scaled: text, buttons, panels.
-        if (Engine.GetMainLoop() is SceneTree tree)
-            tree.Root.ContentScaleFactor = (float)InterfaceSize;
+        tree.Root.ContentScaleFactor = (float)InterfaceSize;
     }
 }
