@@ -22,10 +22,14 @@ namespace WardensReckoning.UI;
 /// The founders (step 44a, library Review 58): drawn once per game by `FoundingSeed` (Founders.Draw), the same at
 /// every site. The founding offer lists them, each with their past and what they heard, seen from that site.
 ///
-/// Looking only (step 42, library Review 56; on the colony bar since step 43, Review 57): from a colony in a world
-/// shown whole, the bar's "World" (or M) opens this screen over the colony with `back` given. The world is shown as
-/// it stands, with the years it has run beside the colony; nothing can be run, founded or saved from it. Back, Esc or
-/// M return to the colony.
+/// Looking only (step 42, library Review 56; on the colony bar since step 43, Review 57; in every game since step 48,
+/// Review 59): the colony bar's "World" (or M) opens this screen over the colony with `back` given. The world is shown
+/// as it stands, with the years it has run beside the colony, and the colony's place as a brass square; no founding
+/// sites, and nothing can be run, founded or saved from it. With the world hidden, only the land and the colony, and
+/// the book holds the colony's founders and what they told. Back, Esc or M return to the colony.
+///
+/// "Show the whole world" (step 48, Review 59) is a row in the settings: turned on or off from this screen's menu, the
+/// screen is made again when the settings close, as the game now shows it (the same founders: `FoundingSeed` kept).
 /// </summary>
 public partial class MapScreen : Node
 {
@@ -51,6 +55,9 @@ public partial class MapScreen : Node
     CanvasLayer? hudLayer;
     // Looking only (step 42): what to do to go back; null for the ordinary map screen.
     readonly Action? back;
+    // Looking only from a colony (step 48): the colony's place, and its founders' rumours for the hidden world's book.
+    readonly (int X, int Y)? home;
+    readonly IReadOnlyList<BookPanel.Rumours>? told;
 
     /// <summary>The world shown.</summary>
     public ExportedWorld World => world;
@@ -82,10 +89,14 @@ public partial class MapScreen : Node
     public MapScreen() : this(null!, null!, null, "", true) { }
 
     /// <summary>`game` is null when the world cannot be played on; `note` then says why. `whole`: whether the whole
-    /// world is shown, or only what the founders know (step 38).</summary>
-    public MapScreen(Main main, ExportedWorld world, Game? game, string note, bool whole, Action? back = null)
+    /// world is shown, or only what the founders know (step 38). Looking only from a colony: `back`, and the colony's
+    /// place (`home`) and its founders' rumours (`told`).</summary>
+    public MapScreen(Main main, ExportedWorld world, Game? game, string note, bool whole, Action? back = null,
+                     (int X, int Y)? home = null, IReadOnlyList<BookPanel.Rumours>? told = null)
     {
         this.back = back;
+        this.home = home;
+        this.told = told;
         this.main = main;
         this.world = world;
         this.game = game;
@@ -125,7 +136,7 @@ public partial class MapScreen : Node
 
         // The book, on the left: the whole book or one faction's history (BookPanel.cs).
         book = new BookPanel(world, () => game?.BookEntries ?? (exportBook ??= Book.FromExport(world)),
-                             whole ? null : RumourLines());
+                             whole ? null : told ?? RumourLines());
         middle.AddChild(book);
 
         var frame = new SubViewportContainer { Stretch = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
@@ -133,7 +144,7 @@ public partial class MapScreen : Node
         middle.AddChild(frame);
         var view = new SubViewport { HandleInputLocally = true };
         frame.AddChild(view);
-        map = new MapView(world) { Hidden = !whole };
+        map = new MapView(world) { Hidden = !whole, Sites = back == null, Home = home };
         map.TownClicked += town => { if (whole && town.Faction is int f) OpenFaction(f); };
         if (back == null)
             map.SiteClicked += OpenSite;
@@ -200,8 +211,18 @@ public partial class MapScreen : Node
         {
             var menuLayer = new CanvasLayer { Layer = 10 };
             AddChild(menuLayer);
-            var menu = new PauseMenu(main, game == null ? null : Save);
+            var menu = new PauseMenu(main, game == null ? null : Save)
+            {
+                // "Show the whole world" for this game (step 48): when the settings close, the screen is made again
+                // as the game now shows it.
+                Whole = game == null ? null : new WholeWorldChoice(() => game.WholeWorld, on => game.WholeWorld = on),
+            };
             menu.SettingsChanged += () => map.Redraw();
+            menu.SettingsClosed += () =>
+            {
+                if (game != null && game.WholeWorld != whole)
+                    main.ShowWorld(game, FoundingSeed);
+            };
             menuLayer.AddChild(menu);
         }
 
@@ -473,11 +494,20 @@ public partial class MapScreen : Node
             why.AddThemeColorOverride("font_color", Ledger.Warning);      // the ledger's warning colour, not orange (step 47e)
             legend.AddChild(why);
         }
-        ShowSites();
+        // From a colony (step 48): its place instead of the founding sites.
+        if (back != null)
+        {
+            if (home != null)
+                legend.AddChild(Ledger.Label("\u25a0 Your colony", Ledger.Body, Ledger.Brass));
+            legend.AddChild(new HSeparator());
+        }
+        else
+            ShowSites();
         if (!whole)
         {
             // The hidden world (step 38): no factions to list; who lives out there is for the rumours to tell.
-            var unknown = new Label { Text = "Beyond your sites the world is unknown. Rumours (B) tell what the founders heard.",
+            var unknown = new Label { Text = (back != null ? "Beyond your colony" : "Beyond your sites")
+                                             + " the world is unknown. Rumours (B) tell what the founders heard.",
                                       AutowrapMode = TextServer.AutowrapMode.WordSmart };
             unknown.AddThemeFontSizeOverride("font_size", 12);
             legend.AddChild(unknown);

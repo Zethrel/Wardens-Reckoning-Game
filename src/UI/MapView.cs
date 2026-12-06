@@ -27,6 +27,12 @@ public partial class MapView : Node2D
     /// no borders and no towns, and towns can't be clicked.</summary>
     public bool Hidden { get; init; }
 
+    /// <summary>Whether the founding sites are drawn (and can be clicked): not on a colony's world map (step 48).</summary>
+    public bool Sites { get; init; } = true;
+
+    /// <summary>The colony's place on the world, drawn as a brass square (step 48), or null.</summary>
+    public (int X, int Y)? Home { get; init; }
+
     public MapView() : this(null!) { }
 
     public MapView(ExportedWorld world)
@@ -80,7 +86,7 @@ public partial class MapView : Node2D
     float SiteSize => Math.Max(1.5f, side * 0.6f);
 
     /// <summary>The founding site whose diamond is at map point `point`, or null.</summary>
-    public FoundingSite? SiteAt(Vector2 point) =>
+    public FoundingSite? SiteAt(Vector2 point) => !Sites ? null :
         world.FoundingSites.FirstOrDefault(s => Math.Abs(point.X - (s.X + 0.5f)) + Math.Abs(point.Y - (s.Y + 0.5f)) <= SiteSize);
 
     /// <summary>The town drawn at map point `point` in the year shown (the topmost, as drawn last), or null.</summary>
@@ -124,7 +130,14 @@ public partial class MapView : Node2D
         DrawTownPictures(layer);
         var font = ThemeDB.FallbackFont;
         float size = SiteSize;
-        foreach (var site in world.FoundingSites)
+        // The colony's place (step 48): a brass square with a dark edge, so it shows on any land.
+        if (Home is var (hx, hy))
+        {
+            var square = new Rect2(hx + 0.5f - size, hy + 0.5f - size, 2 * size, 2 * size);
+            layer.DrawRect(square, Ledger.Brass);
+            layer.DrawRect(square, Ledger.Ink, false, size * 0.2f);
+        }
+        foreach (var site in Sites ? world.FoundingSites : Array.Empty<FoundingSite>())
         {
             var middle = new Vector2(site.X + 0.5f, site.Y + 0.5f);
             var diamond = new[] { middle + new Vector2(0, -size), middle + new Vector2(size, 0), middle + new Vector2(0, size), middle + new Vector2(-size, 0) };

@@ -202,6 +202,14 @@ public partial class Main : Node
     static bool WholeWorldAsked => Settings.ShowWholeWorld || Array.IndexOf(OS.GetCmdlineUserArgs(), "--whole-world") >= 0;
 
     /// <summary>Loads a saved game; back to the main menu with the reason if it cannot.</summary>
+    /// <summary>Shows the map screen of `game` again, as it now shows the world (step 48: after "Show the whole world"
+    /// was turned on or off in its settings), with the same founders (`foundingSeed`).</summary>
+    public void ShowWorld(Game game, long foundingSeed)
+    {
+        GetTree().Paused = false;
+        Show(new MapScreen(this, game.World, game, "", game.WholeWorld) { FoundingSeed = foundingSeed });
+    }
+
     public void LoadGame(string path)
     {
         Game game;

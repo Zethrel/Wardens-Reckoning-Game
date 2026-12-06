@@ -58,6 +58,23 @@ public class HiddenWorldTests
     }
 
     [Fact]
+    public void The_whole_world_can_be_turned_on_and_off_and_what_was_discovered_stays_known()
+    {
+        // Step 48, library Review 59 W2: on and off as the player likes; saved with the colony either way.
+        var (colony, _) = Founding.Found(7, new Moment(Calendar.TickOf(1, 1, 1, 8, 0)), Real, 24, 20);
+        colony.Knowledge.Factions.Add(2);                                            // as a later discovery would
+        colony.Knowledge.Whole = true;
+        Assert.True(colony.Knowledge.Knows(3));
+        var loaded = ColonySave.Read(ColonySave.Text(colony), Real);
+        Assert.True(loaded.Knowledge.Whole);
+        loaded.Knowledge.Whole = false;
+        var again = ColonySave.Read(ColonySave.Text(loaded), Real);
+        Assert.False(again.Knowledge.Whole);
+        Assert.False(again.Knowledge.Knows(3));
+        Assert.True(again.Knowledge.Knows(2));
+    }
+
+    [Fact]
     public void A_colony_save_with_a_town_known_twice_is_refused()
     {
         var (colony, _) = Founding.Found(7, new Moment(Calendar.TickOf(1, 1, 1, 8, 0)), Real, 24, 20);

@@ -10,9 +10,23 @@ namespace WardensReckoning.UI;
 /// Laid out as the art desk's proposal shows it (step 47e, mockup 18): one row a setting, its name on the left, its
 /// control on the right, and a slider's value after it. The longer explanation of each is in its tooltip (hover over
 /// the name or the control). A GridContainer with three columns keeps the rows lined up: name, control, value.
+///
+/// "Show the whole world" (step 48, library Review 59): from the main menu, the choice for new games; in a game, that
+/// game's own choice (`whole`), saved with it. Turning it on in a game asks once, with the warning; it can be turned
+/// off again at any time, and the map goes back to what was discovered.
 /// </summary>
 public partial class SettingsPanel : Control
 {
+    /// <summary>The words of the warning (library Review 59 W3).</summary>
+    public const string WholeWorldWarning = "Shows every people, border and settlement. You will not discover them.";
+
+    readonly WholeWorldChoice? whole;
+
+    public SettingsPanel() : this(null) { }
+
+    /// <summary>`whole`: the game's own "Show the whole world", or null for the choice for new games (the main menu).</summary>
+    public SettingsPanel(WholeWorldChoice? whole) => this.whole = whole;
+
     /// <summary>Called when the panel closes, so whoever opened it can show itself again.</summary>
     public event Action? Closed;
 
@@ -103,6 +117,7 @@ public partial class SettingsPanel : Control
         // Step 41, library Review 55: the game pauses by itself on a new serious or middle alert.
         OnOff("Pause on alerts", Settings.PauseOnAlerts, "A new serious or middle alert pauses the game",
               "On · new serious and middle alerts", on => Settings.PauseOnAlerts = on);
+        WholeWorldRow();
 
         // Done, the chosen action, at the bottom right.
         var footer = new HBoxContainer();
@@ -113,6 +128,37 @@ public partial class SettingsPanel : Control
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
         column.AddChild(footer);
         done.GrabFocus();
+    }
+
+    // "Show the whole world": for new games from the main menu; this game's own in a game, asking once when turned on.
+    void WholeWorldRow()
+    {
+        if (whole == null)
+        {
+            OnOff("Show the whole world", Settings.ShowWholeWorld, "For new games. " + WholeWorldWarning, "On · new games",
+                  on => Settings.ShowWholeWorld = on);
+            return;
+        }
+        CheckBox? box = null;
+        box = OnOff("Show the whole world", whole.Get(), "In this game. " + WholeWorldWarning, "On · this game", on =>
+        {
+            if (!on)
+            {
+                whole.Set(false);
+                return;
+            }
+            // Turned on: asked once, with the warning. "Cancel" leaves it off.
+            var ask = new ConfirmationDialog { Title = "Show the whole world?", DialogText = WholeWorldWarning,
+                                               OkButtonText = "Show it", CancelButtonText = "Cancel" };
+            ask.Confirmed += () => whole.Set(true);
+            ask.Canceled += () =>
+            {
+                box!.SetPressedNoSignal(false);
+                box.Text = "Off";
+            };
+            AddChild(ask);
+            ask.PopupCentered();
+        });
     }
 
     // One row of the grid: the setting's name, its control, and its value (or nothing). The tooltip on both.
@@ -179,3 +225,7 @@ public partial class SettingsPanel : Control
         }
     }
 }
+
+/// <summary>A game's own "Show the whole world" (step 48, library Review 59): how to read it and how to change it.
+/// The map screen gives the game's; a colony gives its own (what it knows of the world, and its world's).</summary>
+public sealed record WholeWorldChoice(Func<bool> Get, Action<bool> Set);

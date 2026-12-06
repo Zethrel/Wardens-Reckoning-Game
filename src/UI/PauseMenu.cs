@@ -18,6 +18,13 @@ public partial class PauseMenu : Control
     /// <summary>Called when a setting changed, so the map can redraw.</summary>
     public event Action? SettingsChanged;
 
+    /// <summary>Called when the settings close (step 48: the map screen is made again if the whole world was turned
+    /// on or off).</summary>
+    public event Action? SettingsClosed;
+
+    /// <summary>This game's "Show the whole world" (step 48, library Review 59), for the settings; null with no game.</summary>
+    public WholeWorldChoice? Whole { get; init; }
+
     public PauseMenu() : this(null!, null) { }
 
     /// <summary>`save` saves the game and returns what to tell the player; null when there is no game. `loader`
@@ -79,8 +86,12 @@ public partial class PauseMenu : Control
     void OpenSettings()
     {
         panel!.Visible = false;
-        var settings = new SettingsPanel();
-        settings.Closed += () => panel.Visible = true;
+        var settings = new SettingsPanel(Whole);
+        settings.Closed += () =>
+        {
+            panel.Visible = true;
+            SettingsClosed?.Invoke();
+        };
         settings.Changed += () => SettingsChanged?.Invoke();
         AddChild(settings);
     }

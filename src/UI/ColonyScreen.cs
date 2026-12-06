@@ -217,7 +217,7 @@ public partial class ColonyScreen : Node
         colonyMenu.GetPopup().AddItem("Work   Alt+W", 1);
         colonyMenu.GetPopup().AddItem("Squads   Alt+Q", 2);
         colonyMenu.GetPopup().IdPressed += id => ToggleManage(id switch { 0 => Manage.Schedules, 1 => Manage.Work, _ => Manage.Squads });
-        // The world map (step 43, library Review 57): only with the whole world shown, for now.
+        // The world map (step 43, library Review 57; in every game since step 48, Review 59).
         if (WorldShown)
             Bar(row, "World  M", "The world as it stands; the colony waits while it is open (M)", OpenWorldMap);
         // Seeing through the trees (step 27b, B10): every crown faded while it is on; kept in the settings.
@@ -256,7 +256,17 @@ public partial class ColonyScreen : Node
 
         var menuLayer = new CanvasLayer { Layer = 10 };
         AddChild(menuLayer);
-        menuLayer.AddChild(new PauseMenu(main, Save, LoadPanel.Colonies));
+        // "Show the whole world" for this colony (step 48, Review 59): what it knows of the world, and its world's own
+        // choice, kept the same; the World map shows it the next time it opens.
+        menuLayer.AddChild(new PauseMenu(main, Save, LoadPanel.Colonies)
+        {
+            Whole = new WholeWorldChoice(() => Colony.Knowledge.Whole, on =>
+            {
+                Colony.Knowledge.Whole = on;
+                if (Colony.World != null)
+                    Colony.World.WholeWorld = on;
+            }),
+        });
 
         ShowSpeed();
         newsShown = Colony.Work!.Told.Count;
@@ -335,10 +345,22 @@ public partial class ColonyScreen : Node
 
     // ---- The world map (step 43, library Review 57) -------------------------------------------------------------------
 
-    // Whether the colony has a world to show: one that runs on beside it (step 42) and is shown whole (Review 52 K3).
-    bool WorldShown => Colony.World != null && Colony.Knowledge.Whole;
+    // Whether the colony has a world to show: one that runs on beside it (step 42). Whole or hidden, as the colony
+    // knows it (step 48, Review 59).
+    bool WorldShown => Colony.World != null;
 
     MapScreen? worldMap;
+
+    // The colony's founders and what they told, for the hidden world's book (step 48): each founder's name, where they
+    // came from (seen from the colony), and their rumours' words.
+    List<BookPanel.Rumours> FoundersTold()
+    {
+        var site = Colony.Site ?? (Colony.WorldSize / 2, Colony.WorldSize / 2);
+        return Colony.Pasts.Values.Select(past => new BookPanel.Rumours(
+                   past.Name, Founders.PastLine(past, Colony.WorldSize, site.X, site.Y, Colony.Content!.Rumours)[(past.Name.Length + 2)..],
+                   Colony.Rumours.Where(r => r.Teller == past.Name).Select(r => r.Words).ToList()))
+               .ToList();
+    }
 
     // Opens the world map over the colony (the button, or M). The whole scene tree is paused while it is open, as
     // the in-game menu pauses it (M2): no ticks run, and the colony carries on at its speed when the map is closed.
@@ -348,7 +370,7 @@ public partial class ColonyScreen : Node
         if (worldMap != null || Colony.World is not WardensReckoning.Sim.Game world)
             return;
         GetTree().Paused = true;
-        worldMap = new MapScreen(main, world.World, world, "", true, CloseWorldMap);
+        worldMap = new MapScreen(main, world.World, world, "", Colony.Knowledge.Whole, CloseWorldMap, Colony.Site, FoundersTold());
         AddChild(worldMap);
     }
 
