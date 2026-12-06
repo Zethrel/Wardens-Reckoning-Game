@@ -52,6 +52,7 @@ public partial class ColonyScreen : Node
     enum CardTab { Now, Skills, Past }
     CardTab cardTab = CardTab.Now;
     HBoxContainer? tabRow;
+    Label? inspectorKind;
     readonly Dictionary<CardTab, Button> tabButtons = new();
     string shownCommands = "";
     Label? inspectorTitle;
@@ -139,6 +140,10 @@ public partial class ColonyScreen : Node
         var close = new Button { Text = "×", TooltipText = "Hide the inspector; what is picked stays picked (I)", FocusMode = Control.FocusModeEnum.None };
         close.Pressed += ToggleHidden;
         head.AddChild(close);
+        // Under the title, what it is and its keys (the art desk's proposal, step 47d): "COLONIST · U: next tab · I: hide".
+        inspectorKind = Ledger.Label("", Ledger.Small, Ledger.Faded);
+        inspectorKind.AutowrapMode = TextServer.AutowrapMode.Off;
+        column.AddChild(inspectorKind);
         tabRow = new HBoxContainer();
         tabRow.AddThemeConstantOverride("separation", 4);
         column.AddChild(tabRow);
@@ -514,6 +519,7 @@ public partial class ColonyScreen : Node
         else if (shown != null)
         {
             inspectorTitle!.Text = shown.Title;
+            inspectorKind!.Text = "I: hide";
             foreach (var line in shown.Lines)
                 inspector.AddChild(Line(line.Label + ": " + line.Text, line.Label == "Trace" ? Ledger.Faded : null));
         }
@@ -536,6 +542,7 @@ public partial class ColonyScreen : Node
     void ShowCard(ColonistCard card)
     {
         inspectorTitle!.Text = card.Name;
+        inspectorKind!.Text = "COLONIST \u00b7 U: next tab \u00b7 I: hide";
         switch (cardTab)
         {
             case CardTab.Skills:

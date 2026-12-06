@@ -49,11 +49,13 @@ public partial class ColonyScreen
     /// <summary>A block's colour in the panels. The letter on each cell says the same (no meaning by colour alone).</summary>
     static Color BlockColour(Block block) => block switch
     {
-        Block.Sleep => new Color(0.24f, 0.31f, 0.48f),
-        Block.Work => new Color(0.55f, 0.42f, 0.22f),
-        Block.Meals => new Color(0.52f, 0.29f, 0.27f),
-        Block.Recreation => new Color(0.29f, 0.44f, 0.34f),
-        _ => new Color(0.37f, 0.36f, 0.34f),
+        // The art desk's colours (step 47d): told apart by lightness and by the letter in each cell, not by red and
+        // green (the maintainer is red-green colour blind).
+        Block.Sleep => Ledger.Sleep,
+        Block.Work => Ledger.Work,
+        Block.Meals => Ledger.Meals,
+        Block.Recreation => Ledger.Recreation,
+        _ => Ledger.Free,
     };
 
     static string BlockName(Block block) => block == Block.Flexible ? "Flexible Time" : block.ToString();
@@ -133,7 +135,7 @@ public partial class ColonyScreen
         words.AddChild(Words(title + " (" + key + ")", 22));
         words.AddChild(Words(help, 13, Ledger.Faded));
         head.AddChild(words);
-        var close = new Button { Text = "×", TooltipText = "Close (Esc)" };
+        var close = new Button { Text = "×", TooltipText = "Close (Esc)", SizeFlagsVertical = Control.SizeFlags.ShrinkBegin };
         close.Pressed += () => CloseManage();
         head.AddChild(close);
         column.AddChild(head);
@@ -533,13 +535,30 @@ public partial class ColonyScreen
         _ => Colony.Content!.Workshops.TryGetValue(kind, out var shop) ? shop.Name : kind,
     };
 
-    // A Yes / No / Some button, coloured to match (the word says it too).
+    // A Yes / No / Some button (step 47d, the art desk's proposal): Yes filled brass with dark words, as anything
+    // chosen is; No dark with faded words; Some outlined in brass. The word always says it (not red against green).
     static Button Toggle(string word, string tooltip, Action pressed)
     {
-        var colour = word switch { "Yes" => new Color(0.36f, 0.5f, 0.32f), "No" => new Color(0.55f, 0.27f, 0.24f), _ => Ledger.CharcoalLight };
-        var button = new Button { Text = word, TooltipText = tooltip, CustomMinimumSize = new Vector2(84, 30) };
-        button.AddThemeStyleboxOverride("normal", Ledger.Flat(colour));
-        button.AddThemeStyleboxOverride("hover", Ledger.Flat(colour.Lightened(0.15f)));
+        var button = new Button { Text = word, TooltipText = tooltip, CustomMinimumSize = new Vector2(84, Ledger.ButtonHeight) };
+        StyleBoxFlat Box(Color bg, Color edge)
+        {
+            var box = Ledger.Flat(bg);
+            box.BorderColor = edge;
+            box.SetBorderWidthAll(1);
+            return box;
+        }
+        var (normal, font) = word switch
+        {
+            "Yes" => (Box(Ledger.Brass, Ledger.Brass), Ledger.Ink),
+            "No" => (Box(Ledger.Inset, Ledger.Border), Ledger.Faded),
+            _ => (Box(Ledger.CharcoalLight, Ledger.Brass), Ledger.Parchment),
+        };
+        button.AddThemeStyleboxOverride("normal", normal);
+        var hover = (StyleBoxFlat)normal.Duplicate();
+        hover.BorderColor = Ledger.Focus;
+        button.AddThemeStyleboxOverride("hover", hover);
+        button.AddThemeColorOverride("font_color", font);
+        button.AddThemeColorOverride("font_hover_color", font);
         button.Pressed += pressed;
         return button;
     }

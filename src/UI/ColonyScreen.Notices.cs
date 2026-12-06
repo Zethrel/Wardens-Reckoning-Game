@@ -149,20 +149,23 @@ public partial class ColonyScreen
             alertColumn.AddChild(Ledger.Label("and " + (shown.Count - MostAlerts) + " more", 12, Ledger.Faded));
     }
 
-    // One alert: a charcoal strip with a mark for how serious (! for danger, • for want, · for work held up, so not by
-    // colour alone), its words (a click goes to it), and × to put it away.
+    // One alert: a charcoal strip with a mark and a word for how serious (! URGENT, • WATCH, · NOTICE: the art desk's
+    // proposal, step 47d, so never by colour alone), NEW while it is new, its words (a click goes to it), and × to put
+    // it away.
     Control AlertRow(Alert alert, bool isNew)
     {
         var strip = new PanelContainer();
         var style = Ledger.Panel();
         style.SetContentMarginAll(3);
         style.SetBorderWidthAll(isNew ? 2 : 1);
-        style.BorderColor = isNew ? Ledger.Parchment : Ledger.Brass;
+        style.BorderColor = isNew ? Ledger.Focus : alert.Severity >= 3 ? Ledger.Warning : alert.Severity == 2 ? Ledger.Brass : Ledger.Border;
         strip.AddThemeStyleboxOverride("panel", style);
         var row = new HBoxContainer();
         strip.AddChild(row);
-        var colour = alert.Severity >= 3 ? Ledger.Warning : alert.Severity == 2 ? Ledger.Brass : Ledger.Parchment;
-        string mark = alert.Severity >= 3 ? "! " : alert.Severity == 2 ? "• " : "· ";
+        var colour = alert.Severity >= 3 ? Ledger.Warning : alert.Severity == 2 ? Ledger.Brass : Ledger.Faded;
+        string mark = alert.Severity >= 3 ? "!  URGENT \u00b7 " : alert.Severity == 2 ? "\u2022  WATCH \u00b7 " : "\u00b7  NOTICE \u00b7 ";
+        if (isNew)
+            mark = "NEW  " + mark;
         var go = new Button { Text = mark + alert.Text, Flat = true, FocusMode = Control.FocusModeEnum.None,
                               Alignment = HorizontalAlignment.Left,
                               TooltipText = alert.Who != null || alert.Where != null ? "Go to it" : "" };

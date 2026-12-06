@@ -375,58 +375,83 @@ public partial class MapScreen : Node
         box.MouseFilter = Control.MouseFilterEnum.Ignore;
         hudLayer!.AddChild(box);
         siteBox = box;
+        // Laid out as the art desk's proposal (step 47d): the title and where, the water, the season to arrive in; the
+        // founders in a box of their own that scrolls; the two buttons fixed at the bottom, side by side.
         var column = Ui.CentredColumn(box);
-        column.AddChild(Ui.Label("Founding site " + site.Site, 24));
-        string drink = site.FreshWater ? "The founders can drink from " + WaterWords(site) + "."
+        column.AddThemeConstantOverride("separation", 8);
+        column.CustomMinimumSize = new Vector2(480, 0);
+        var title = Ledger.Label("Founding site " + site.Site, 18);
+        title.AutowrapMode = TextServer.AutowrapMode.Off;
+        column.AddChild(title);
+        column.AddChild(Ledger.Heading((site.Biome ?? "Unknown land").Replace('_', ' ') + " \u00b7 world (" + site.X + ", " + site.Y + ")"));
+        string drink = site.FreshWater ? "Fresh water: the founders can drink from " + WaterWords(site) + "."
                                        : "No fresh water: the founders live on the 60 litres they bring until they build a well.";
-        var about = Ui.Label((site.Biome ?? "Unknown land").Replace('_', ' ') + ", at " + site.X + ", " + site.Y + " on the world map. " + drink, 14);
-        about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        about.CustomMinimumSize = new Vector2(420, 0);
-        column.AddChild(about);
+        column.AddChild(Ledger.Label(drink, Ledger.Body));
+        if (site.Biome != null && main.Content?.Water.ColdBiomes.Contains(site.Biome) == true)
+            column.AddChild(Ledger.Label("Its water freezes in winter.", Ledger.Small, Ledger.Faded));
         // The season to start in (step 33, library Review 50 S1): spring by default; a winter start is a harder one.
-        var season = new OptionButton();
+        var season = new OptionButton { CustomMinimumSize = new Vector2(150, Ledger.ButtonHeight) };
         foreach (string name in Calendar.SeasonNames)
             season.AddItem(name);
         season.Selected = 0;
         season.TooltipText = "The season the founders arrive in. A winter start is a harder start.";
         var seasonRow = new HBoxContainer();
-        seasonRow.AddChild(Ui.Label("Arrive in", 14));
+        seasonRow.AddThemeConstantOverride("separation", 12);
+        var arriveIn = Ledger.Label("Arrive in", Ledger.Body);
+        arriveIn.AutowrapMode = TextServer.AutowrapMode.Off;
+        arriveIn.CustomMinimumSize = new Vector2(80, 0);
+        seasonRow.AddChild(arriveIn);
         seasonRow.AddChild(season);
         column.AddChild(seasonRow);
-        if (site.Biome != null && main.Content?.Water.ColdBiomes.Contains(site.Biome) == true)
-            column.AddChild(Ui.Label("Its water freezes in winter.", 13));
         // The founders (step 44a, library Review 58): the same at every site; who they are, where they come from and
         // what they heard, seen from this site.
         if (FoundingParty is { Count: > 0 } founders && main.Content is { } content)
         {
-            column.AddChild(Ui.Label("Your founders, and what they heard before setting out", 15));
+            column.AddChild(new HSeparator());
+            column.AddChild(Ledger.Heading("Founders & what they heard"));
             // In a box that scrolls when there is more than fits, so the buttons below stay on the screen.
-            var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(440, 0), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             var told = new VBoxContainer();
+            told.AddThemeConstantOverride("separation", 2);
             scroll.AddChild(told);
             column.AddChild(scroll);
             foreach (var founder in founders)
             {
-                var who = Ui.Label(Founders.PastLine(founder.Past, world.Size, site.X, site.Y, content.Rumours), 13);
-                who.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-                who.CustomMinimumSize = new Vector2(420, 0);
+                var past = founder.Past;
+                var name = Ledger.Label(past.Name, Ledger.Body);
+                name.AddThemeFontSizeOverride("font_size", Ledger.Body + 1);
+                told.AddChild(name);
+                var who = Ledger.Label(Founders.PastLine(past, world.Size, site.X, site.Y, content.Rumours)[(past.Name.Length + 2)..], Ledger.Small, Ledger.Faded);
+                who.CustomMinimumSize = new Vector2(440, 0);
                 told.AddChild(who);
                 foreach (var rumour in founder.Rumours)
                 {
                     var placed = Founders.Place(rumour, founder.Past, world.Size, site.X, site.Y, 0, content.Rumours);
-                    var said = Ui.Label("    \u201c" + placed.Words + "\u201d", 13);
-                    said.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-                    said.CustomMinimumSize = new Vector2(420, 0);
+                    var said = Ledger.Label("\u201c" + placed.Words + "\u201d", Ledger.Body - 1);
+                    said.CustomMinimumSize = new Vector2(440, 0);
                     told.AddChild(said);
                 }
+                told.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
             }
             // As tall as what it holds, up to 300 pixels; then it scrolls.
-            scroll.CustomMinimumSize = new Vector2(440, Math.Min(300, told.GetCombinedMinimumSize().Y));
+            scroll.CustomMinimumSize = new Vector2(460, Math.Min(300, told.GetCombinedMinimumSize().Y));
         }
-        var found = Ui.Button("Found a colony here", () => main.FoundColony(world, game, site.Site, season.Selected, whole,
-                                                                          founders: FoundingParty, seed: FoundingSeed));
-        column.AddChild(found);
-        column.AddChild(Ui.Button("Not here", CloseSite));
+        column.AddChild(new HSeparator());
+        var footer = new HBoxContainer();
+        footer.AddThemeConstantOverride("separation", 12);
+        column.AddChild(footer);
+        // "Found a colony here" is the chosen action: filled brass, as a pressed button is (it says so in words too).
+        var found = new Button { Text = "Found a colony here", CustomMinimumSize = new Vector2(0, 36), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                                 SizeFlagsStretchRatio = 2 };
+        found.AddThemeStyleboxOverride("normal", (StyleBox)found.GetThemeStylebox("pressed").Duplicate());
+        found.AddThemeColorOverride("font_color", Ledger.Ink);
+        found.AddThemeColorOverride("font_hover_color", Ledger.Ink);
+        found.AddThemeColorOverride("font_focus_color", Ledger.Ink);
+        found.Pressed += () => main.FoundColony(world, game, site.Site, season.Selected, whole, founders: FoundingParty, seed: FoundingSeed);
+        footer.AddChild(found);
+        var notHere = new Button { Text = "Not here", CustomMinimumSize = new Vector2(0, 36), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        notHere.Pressed += CloseSite;
+        footer.AddChild(notHere);
         found.GrabFocus();
     }
 
