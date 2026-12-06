@@ -155,6 +155,12 @@ art pass stays deferred (section 6).
 - **A UI brief for the art desk** (with screenshots of the screens as they are), rather than sending it the whole
   project: the art desk proposes the interface's look and layout; what is adopted is built here.
 
+- **The art desk's proposal adopted** (the maintainer, 6-12-2026, 12:00): the Warden's Ledger proposal of 6-12-2026
+  (`_Temporary_Files_need_review/ui/wardens_ledger_proposal_06-12-2026` in the design folder: mockups, tokens,
+  handoff), with one change: **the colonists gathered behind one Colonists button** (a list), as more will join
+  later. Godot's built-in font (Arial, used in the mockups, is not shipped). The schedule's third kind of block is
+  Meals (the brief's "Wash" was wrong). Built in steps: 47a the theme, 47b the bottom bar, 47c the panels.
+
 ## 6. Explicitly deferred
 
 Do **not** treat the following as requirements for the immediate UI improvement:

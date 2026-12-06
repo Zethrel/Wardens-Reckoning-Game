@@ -18,6 +18,12 @@ public partial class Main : Node
     {
         Settings.Load();
         Settings.Apply();
+        // The Warden's Ledger look for every control (step 47a): merged into Godot's default theme, which every control
+        // falls back to. (Set on the window only, it did not reach the screens: they hang under this node, and a
+        // plain node does not pass a theme on.)
+        ThemeDB.GetDefaultTheme().MergeWith(Ledger.Theme());
+        // Behind everything, where no screen draws: the ledger's darkest colour, not Godot's grey.
+        RenderingServer.SetDefaultClearColor(Ledger.Inset);
         // Started with `-- --world <folder or world.json>`, the game opens that world at once
         // (for testing: Godot passes everything after "--" to the game).
         var arguments = OS.GetCmdlineUserArgs();

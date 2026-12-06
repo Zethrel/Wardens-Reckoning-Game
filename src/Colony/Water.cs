@@ -235,7 +235,7 @@ public sealed partial class Work
                 continue;
             string water = WaterIn(from.Id)!;
             int load = Math.Min(Math.Min(content.Water.LoadLitres, room), Stocks.Free(from.Id, water));
-            NewHaul(from.Id, container.Id, water, load, "fetch water for the " + container.Name.ToLowerInvariant()
+            NewHaul(from.Id, container.Id, water, load, "fetch water for " + Named(container.Name)
                                                          + " at (" + Ground.TileOf(container.X, container.Y).X + ", " + Ground.TileOf(container.X, container.Y).Y + ")");
         }
     }
@@ -303,4 +303,12 @@ public sealed partial class Work
 
     /// <summary>For a save: puts a water source back as it was.</summary>
     internal void PutSpring(InventoryId spring, WaterSource source) => springs[spring.Value] = source;
+
+    // A store's name in a sentence, lowered, with "the" in front unless it has one already ("the founders' barrel",
+    // not "the the founders' barrel").
+    static string Named(string name)
+    {
+        string lowered = name.ToLowerInvariant();
+        return lowered.StartsWith("the ", StringComparison.Ordinal) ? lowered : "the " + lowered;
+    }
 }

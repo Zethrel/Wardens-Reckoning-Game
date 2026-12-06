@@ -599,7 +599,7 @@ public partial class ColonyScreen : Node
             CustomMinimumSize = new Vector2(0, 10),
             TooltipText = need.Name + ": " + Math.Round(need.Level) + " of 100, " + need.Word + " (a fuller bar is a more pressing need)",
         };
-        bar.AddThemeStyleboxOverride("background", Ledger.Flat(Ledger.CharcoalLight));
+        bar.AddThemeStyleboxOverride("background", Ledger.Flat(Ledger.Inset));
         bar.AddThemeStyleboxOverride("fill", Ledger.Flat(Ledger.Pressing(need.Pressing)));
         row.AddChild(bar);
         var value = Ledger.Label(Math.Round(need.Level) + " · " + need.Word, 12, need.Pressing >= 2 ? Ledger.Warning : Ledger.Faded);
