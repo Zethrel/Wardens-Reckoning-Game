@@ -68,12 +68,17 @@ numbers every later tile gets.
 ## Exercise
 
 1. In `content/local_maps.json`, change `"clearing": 14` to `30`.
-2. In PowerShell, in `D:\Zethrel-Github-Projects\Wardens-Reckoning-game`, run the game on a cell (Godot's path is
-   your own):
+2. In PowerShell, in `D:\Zethrel-Github-Projects\Wardens-Reckoning-game`, build the game (Godot started from
+   PowerShell runs the last build; it doesn't compile the C# itself), then run it on a cell:
 
    ```powershell
-   & "<your Godot .NET exe>" --path . -- --world "<your world-7 export folder>" --found-cell 60,140
+   dotnet build
+   $G = "D:\Zethrel-Github-Projects\_Needed stuff\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
+   $W = "D:\Zethrel-Github-Projects\Wardens-Reckoning\output\world-7\h7\export"
+   & $G --path . -- --world $W --found-cell 60,140
    ```
+
+   (Changing only `content/local_maps.json` needs no build: the game reads it when it starts.)
 
 3. The open ground round where the founders stand is now twice as wide. Put it back to 14 afterwards.
 

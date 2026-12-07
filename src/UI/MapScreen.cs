@@ -11,7 +11,7 @@ namespace WardensReckoning.UI;
 /// the year shown, the factions alive that year on the right, and the in-game menu (Esc).
 /// With a game (a world exported with "continue"), the years run on: Next year runs one, Play runs them one
 /// after another. Without one (an older export), the world can only be looked at.
-/// The export's founding sites (step 18a) are on the map as numbered diamonds and listed on the right; picking one
+/// The export's founding sites (step 18a) are on the map as numbered survey tags (step 44c2, MapMarkers) and listed on the right; picking one
 /// shows what it is like and offers to found a colony there.
 ///
 /// The hidden world (step 38, library Review 52, adopted 3 Dec 2026): unless the game shows the whole world, the
@@ -24,7 +24,7 @@ namespace WardensReckoning.UI;
 ///
 /// Looking only (step 42, library Review 56; on the colony bar since step 43, Review 57; in every game since step 48,
 /// Review 59): the colony bar's "World" (or M) opens this screen over the colony with `back` given. The world is shown
-/// as it stands, with the years it has run beside the colony, and the colony's place as a brass square; no founding
+/// as it stands, with the years it has run beside the colony, and the colony's place as its camp (MapMarkers); no founding
 /// sites, and nothing can be run, founded or saved from it. With the world hidden, only the land and the colony, and
 /// the book holds the colony's founders and what they told. Back, Esc or M return to the colony.
 ///
@@ -68,12 +68,14 @@ public partial class MapScreen : Node
     /// east, about 7 days there and back"), and the way a party would take there (null: none).</summary>
     public Func<(int X, int Y), (string Words, IReadOnlyList<(int X, int Y)>? Way)>? Describe { get; init; }
 
-    /// <summary>The colony's expeditions' destinations, drawn on the map (step 44b1).</summary>
-    public IReadOnlyList<(int X, int Y)> Destinations { get; init; } = Array.Empty<(int, int)>();
+    /// <summary>The colony's expeditions' destinations, drawn on the map (step 44b1), and whether a party has got
+    /// there (step 44c2).</summary>
+    public IReadOnlyList<(int X, int Y, bool Reached)> Destinations { get; init; } = Array.Empty<(int, int, bool)>();
 
-    /// <summary>The colony's parties on the world map, where each is and its way ahead (step 44b2).</summary>
-    public IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead)> Parties { get; init; } =
-        Array.Empty<((double, double), IReadOnlyList<(int, int)>)>();
+    /// <summary>The colony's parties on the world map, where each is, its way ahead (step 44b2) and how it looks
+    /// (step 44c2).</summary>
+    public IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead, PartyLook Look)> Parties { get; init; } =
+        Array.Empty<((double, double), IReadOnlyList<(int, int)>, PartyLook)>();
 
     /// <summary>The world shown.</summary>
     public ExportedWorld World => world;
@@ -175,6 +177,7 @@ public partial class MapScreen : Node
                 map.Hover = cell;
                 var (words, way) = cell is var (x, y) ? Describe((x, y)) : ("Off the world.", null);
                 map.Preview = way ?? (IReadOnlyList<(int X, int Y)>)Array.Empty<(int, int)>();
+                map.NoWay = cell != null && way == null;
                 if (hoverWords != null)
                     hoverWords.Text = words;
             };
@@ -425,6 +428,7 @@ public partial class MapScreen : Node
     public void OpenSite(FoundingSite site)
     {
         siteBox?.QueueFree();
+        map.ChosenSite = site.Site;             // its tag on the map gets a tick (step 44c2)
         var box = new Control();
         box.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         box.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -507,10 +511,25 @@ public partial class MapScreen : Node
         found.GrabFocus();
     }
 
+    // A legend row: the marker's 16-pixel picture, then what it means.
+    static Control MarkerRow(string marker, string words)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        if (MapMarkers.Picture(marker, 16) is Texture2D picture)
+            row.AddChild(new TextureRect { Texture = picture, StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+                                           TextureFilter = CanvasItem.TextureFilterEnum.Nearest, CustomMinimumSize = new Vector2(16, 16) });
+        var label = Ledger.Label(words, Ledger.Body);
+        label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;     // the words take the rest of the row
+        row.AddChild(label);
+        return row;
+    }
+
     void CloseSite()
     {
         siteBox?.QueueFree();
         siteBox = null;
+        map.ChosenSite = null;
     }
 
     // The year shown, and the factions alive in it, the most people first, each with its colour and path.
@@ -536,12 +555,17 @@ public partial class MapScreen : Node
                 hoverWords = Ledger.Label("Move the mouse over the map.", Ledger.Body);
                 legend.AddChild(hoverWords);
             }
+            // Each marker on the map, with its own picture (step 44c2), only for what is there.
             if (home != null)
-                legend.AddChild(Ledger.Label("\u25a0 Your colony", Ledger.Body, Ledger.Brass));
-            if (Destinations.Count > 0)
-                legend.AddChild(Ledger.Label("\u25cb Where expeditions head", Ledger.Body, Ledger.Brass));
-            if (Parties.Count > 0)
-                legend.AddChild(Ledger.Label("\u25b2 Your parties, and their way", Ledger.Body, Ledger.Brass));
+                legend.AddChild(MarkerRow("M1_colony_normal", "Your colony"));
+            if (Destinations.Any(d => !d.Reached))
+                legend.AddChild(MarkerRow("M3_destination_planned", "Where an expedition heads"));
+            if (Destinations.Any(d => d.Reached))
+                legend.AddChild(MarkerRow("M3_destination_reached", "Where a party has got to"));
+            foreach (var (look, words) in new[] { (PartyLook.Walking, "A party on its way"), (PartyLook.Camping, "A party camping for the night"),
+                                                  (PartyLook.Waiting, "A party waiting where it headed"), (PartyLook.Homeward, "A party returning home") })
+                if (Parties.Any(p => p.Look == look))
+                    legend.AddChild(MarkerRow("M2_party_" + look.ToString().ToLowerInvariant(), words));
             legend.AddChild(new HSeparator());
         }
         else

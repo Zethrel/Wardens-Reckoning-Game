@@ -390,12 +390,22 @@ public partial class ColonyScreen : Node
         GetTree().Paused = true;
         worldMap = new MapScreen(main, world.World, world, "", Colony.Knowledge.Whole, CloseWorldMap, Colony.Site, FoundersTold())
         {
-            Pick = pick, Describe = pick == null ? null : DescribeCell, Destinations = Colony.Work!.Expeditions.Select(e => e.Destination).ToList(),
+            Pick = pick, Describe = pick == null ? null : DescribeCell,
+            Destinations = Colony.Work!.Expeditions.Select(e => (e.Destination.X, e.Destination.Y, e.Stage == ExpeditionStage.There)).ToList(),
             Parties = Colony.Work.Expeditions.Where(e => e.OffTheMap && e.Way.Count > 0)
-                            .Select(e => (Colony.Work.WhereOnMap(e)!.Value, (IReadOnlyList<(int X, int Y)>)e.Way.Skip(e.At + 1).ToList())).ToList(),
+                            .Select(e => (Colony.Work.WhereOnMap(e)!.Value, (IReadOnlyList<(int X, int Y)>)e.Way.Skip(e.At + 1).ToList(), Look(e))).ToList(),
         };
         AddChild(worldMap);
     }
+
+    // How a party looks on the world map (step 44c2): waiting where it headed, returning home, camping for the night,
+    // or walking.
+    static PartyLook Look(Expedition e) => e.Stage switch
+    {
+        ExpeditionStage.There => PartyLook.Waiting,
+        ExpeditionStage.Homeward => PartyLook.Homeward,
+        _ => e.Camping ? PartyLook.Camping : PartyLook.Walking,
+    };
 
     // Back, Esc or M on the map.
     void CloseWorldMap()

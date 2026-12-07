@@ -4,10 +4,24 @@ using WardensReckoning.World;
 
 namespace WardensReckoning.UI;
 
+/// <summary>How a party looks on the world map (its M2 marker, step 44c2).</summary>
+public enum PartyLook
+{
+    /// <summary>On its way: a pack, boots and a staff.</summary>
+    Walking,
+    /// <summary>Stopped for the night: a low tent.</summary>
+    Camping,
+    /// <summary>Where it headed, waiting there: a seated traveller.</summary>
+    Waiting,
+    /// <summary>On its way home: a return arrow ("Returning home", not the way it faces).</summary>
+    Homeward,
+}
+
 /// <summary>
-/// The map of one year: the terrain, the borders over the land, the towns with their pictures, and the export's
-/// founding sites (step 18a: white diamonds with their numbers, where the player may found a colony).
-/// One map cell is one unit here, so the map is Size units wide and the camera zooms in on it.
+/// The map of one year: the terrain, the borders over the land, the towns with their pictures, the export's
+/// founding sites (step 18a, where the player may found a colony), and the colony's own markers.
+/// One map cell is one unit here, so the map is Size units wide and the camera zooms in on it. The markers (step
+/// 44c2, MapMarkers) are drawn in screen pixels instead, at their own size however far the map is zoomed.
 /// </summary>
 public partial class MapView : Node2D
 {
@@ -30,16 +44,39 @@ public partial class MapView : Node2D
     /// <summary>Whether the founding sites are drawn (and can be clicked): not on a colony's world map (step 48).</summary>
     public bool Sites { get; init; } = true;
 
-    /// <summary>The colony's place on the world, drawn as a brass square (step 48), or null.</summary>
+    /// <summary>The colony's place on the world (step 48), drawn as its camp (M1), or null.</summary>
     public (int X, int Y)? Home { get; init; }
 
-    /// <summary>Where the colony's expeditions head (step 44b1): each drawn as a brass ring.</summary>
-    public IReadOnlyList<(int X, int Y)> Destinations { get; init; } = Array.Empty<(int, int)>();
+    /// <summary>Where the colony's expeditions head (step 44b1), each a survey flag (M3), with a tick once a party
+    /// has got there (`Reached`).</summary>
+    public IReadOnlyList<(int X, int Y, bool Reached)> Destinations { get; init; } = Array.Empty<(int, int, bool)>();
 
-    /// <summary>The colony's parties on the world map (step 44b2): where each is, and the cells of its way still
-    /// ahead. Drawn as a brass triangle with a dark edge, its way as a line.</summary>
-    public IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead)> Parties { get; init; } =
-        Array.Empty<((double, double), IReadOnlyList<(int, int)>)>();
+    /// <summary>The colony's parties on the world map (step 44b2): where each is, the cells of its way still ahead,
+    /// and how it looks (step 44c2). Drawn as its M2 marker, its way as a brass line.</summary>
+    public IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead, PartyLook Look)> Parties { get; init; } =
+        Array.Empty<((double, double), IReadOnlyList<(int, int)>, PartyLook)>();
+
+    int markerSize = 16;                // the marker pictures' size now (16, 32 or 64; MapMarkers.BucketFor)
+    Transform2D drawnAt;                // the map's place on screen when last drawn, to draw again when it moves
+    int? hoverSite;                     // the founding site under the mouse (its M6 tag gets side brackets)
+    int? chosenSite;
+
+    /// <summary>The founding site open on the right (its M6 tag gets a tick), or null.</summary>
+    public int? ChosenSite
+    {
+        get => chosenSite;
+        set { chosenSite = value; townLayer?.QueueRedraw(); }
+    }
+
+    bool noWay;
+
+    /// <summary>While picking: true when there is no way by land to the cell under the mouse (its brackets get a
+    /// cross, M5).</summary>
+    public bool NoWay
+    {
+        get => noWay;
+        set { noWay = value; townLayer?.QueueRedraw(); }
+    }
 
     /// <summary>Picking a cell (step 44b1, an expedition's destination): a left click anywhere gives its cell
     /// (CellClicked) instead of opening a site or a town.</summary>
@@ -55,14 +92,14 @@ public partial class MapView : Node2D
     (int X, int Y)? hover;
     IReadOnlyList<(int X, int Y)> preview = Array.Empty<(int, int)>();
 
-    /// <summary>The cell under the mouse while picking (step 44b2b): outlined in brass with a dark edge.</summary>
+    /// <summary>The cell under the mouse while picking (step 44b2b): marked by corner brackets (M5).</summary>
     public (int X, int Y)? Hover
     {
         get => hover;
         set { hover = value; townLayer?.QueueRedraw(); }
     }
 
-    /// <summary>The way a party would take to the cell under the mouse (step 44b2b): drawn as a faint line.</summary>
+    /// <summary>The way a party would take to the cell under the mouse (step 44b2b): drawn as a narrow dashed line.</summary>
     public IReadOnlyList<(int X, int Y)> Preview
     {
         get => preview;
@@ -92,7 +129,7 @@ public partial class MapView : Node2D
         borders = new Sprite2D { Centered = false, TextureFilter = TextureFilterEnum.Nearest };
         AddChild(borders);
         // A node draws itself before its children, so the towns get a child of their own, added last: on top.
-        townLayer = new Node2D();
+        townLayer = new Node2D { TextureFilter = TextureFilterEnum.Nearest };       // marker pixels stay sharp
         townLayer.Draw += DrawTowns;
         AddChild(townLayer);
         ShowYear(world.Years);
@@ -104,8 +141,25 @@ public partial class MapView : Node2D
     /// <summary>Called when the player clicks a founding site on the map (a site is picked before a town under it).</summary>
     public event Action<FoundingSite>? SiteClicked;
 
+    // The markers keep their size on screen, so they are drawn again whenever the map moves or zooms under them.
+    public override void _Process(double delta)
+    {
+        if (townLayer != null && townLayer.GetGlobalTransformWithCanvas() != drawnAt)
+            townLayer.QueueRedraw();
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
+        // The founding site under the mouse (step 44c2): its tag gets side brackets.
+        if (!PickingCell && Sites && @event is InputEventMouseMotion)
+        {
+            int? under = SiteAt(GetGlobalMousePosition())?.Site;
+            if (under != hoverSite)
+            {
+                hoverSite = under;
+                townLayer?.QueueRedraw();
+            }
+        }
         // Picking (step 44b2b): the cell under the mouse, each time it moves onto another.
         if (PickingCell && @event is InputEventMouseMotion)
         {
@@ -135,12 +189,16 @@ public partial class MapView : Node2D
         GetViewport().SetInputAsHandled();
     }
 
-    // How big a site's diamond is, in map cells: at least a cell and a half, so it can be clicked when zoomed out.
-    float SiteSize => Math.Max(1.5f, side * 0.6f);
-
-    /// <summary>The founding site whose diamond is at map point `point`, or null.</summary>
-    public FoundingSite? SiteAt(Vector2 point) => !Sites ? null :
-        world.FoundingSites.FirstOrDefault(s => Math.Abs(point.X - (s.X + 0.5f)) + Math.Abs(point.Y - (s.Y + 0.5f)) <= SiteSize);
+    /// <summary>The founding site whose tag is at map point `point` (the last drawn, so the one on top), or null.
+    /// A tag can be clicked anywhere in its picture, at least 24 screen pixels square (MapMarkers.Box).</summary>
+    public FoundingSite? SiteAt(Vector2 point)
+    {
+        if (!Sites || townLayer == null)
+            return null;
+        var toScreen = townLayer.GetGlobalTransformWithCanvas();
+        var on = toScreen * point;
+        return world.FoundingSites.LastOrDefault(s => MapMarkers.Box(markerSize, toScreen * new Vector2(s.X + 0.5f, s.Y + 0.5f)).HasPoint(on));
+    }
 
     /// <summary>The town drawn at map point `point` in the year shown (the topmost, as drawn last), or null.</summary>
     public TownDrawing? TownAt(Vector2 point) => Hidden ? null : MapYear.TownAt(towns, point.X, point.Y, side);
@@ -175,70 +233,64 @@ public partial class MapView : Node2D
         townLayer?.QueueRedraw();
     }
 
-    // Draws every town on townLayer (its Draw signal calls this whenever it is asked to redraw), then the
-    // founding sites over them.
+    // Draws every town on townLayer (its Draw signal calls this whenever it is asked to redraw), then the markers
+    // over them.
     void DrawTowns()
     {
         var layer = townLayer!;
         DrawTownPictures(layer);
-        var font = ThemeDB.FallbackFont;
-        float size = SiteSize;
-        float mark = size * 0.6f;                       // the colony's own marks, smaller than a site's diamond
-        // The colony's place (step 48): a brass square with a dark edge, so it shows on any land.
-        if (Home is var (hx, hy))
+        DrawMarkers(layer);
+    }
+
+    // The markers (step 44c2, MapMarkers), in screen pixels, in the art desk's order: routes first, then where
+    // expeditions head, the colony, the parties, the cell being picked, and the founding sites on top.
+    void DrawMarkers(Node2D layer)
+    {
+        // From here on the layer draws in screen pixels: undo the map's place and zoom, and turn map points into
+        // screen points ourselves (`Screen`).
+        var toScreen = layer.GetGlobalTransformWithCanvas();
+        drawnAt = toScreen;
+        markerSize = MapMarkers.BucketFor(toScreen.X.Length(), markerSize);
+        int size = markerSize;
+        layer.DrawSetTransformMatrix(toScreen.AffineInverse());
+        Vector2 Screen(double x, double y) => toScreen * new Vector2((float)x, (float)y);
+        Vector2 Middle((int X, int Y) cell) => Screen(cell.X + 0.5, cell.Y + 0.5);
+
+        // Routes: each party's way ahead, starting at the edge of its marker (MapMarkers.FromEdge), and while
+        // picking, the way a party would take.
+        foreach (var (at, ahead, _) in Parties)
         {
-            var square = new Rect2(hx + 0.5f - mark, hy + 0.5f - mark, 2 * mark, 2 * mark);
-            layer.DrawRect(square, Ledger.Brass);
-            layer.DrawRect(square, Ledger.Ink, false, mark * 0.25f);
+            var anchor = Screen(at.X, at.Y);
+            var points = new[] { anchor }.Concat(ahead.Select(Middle)).ToArray();
+            MapMarkers.DrawAhead(layer, MapMarkers.FromEdge(points, MapMarkers.Box(size, anchor)), size);
         }
-        // The parties (step 44b2): the way ahead as a dark line with brass inside, the party as a triangle.
-        foreach (var (at, ahead) in Parties)
-        {
-            var points = new[] { new Vector2((float)at.X, (float)at.Y) }.Concat(ahead.Select(c => new Vector2(c.X + 0.5f, c.Y + 0.5f))).ToArray();
-            if (points.Length > 1)
-            {
-                layer.DrawPolyline(points, Ledger.Ink, mark * 0.4f);
-                layer.DrawPolyline(points, Ledger.Brass, mark * 0.2f);
-            }
-            var p = points[0];
-            var triangle = new[] { p + new Vector2(0, -mark * 1.2f), p + new Vector2(mark, mark * 0.8f), p + new Vector2(-mark, mark * 0.8f) };
-            layer.DrawColoredPolygon(triangle, Ledger.Brass);
-            layer.DrawPolyline(triangle.Append(triangle[0]).ToArray(), Ledger.Ink, mark * 0.25f);
-        }
-        // Picking (step 44b2b): the way a party would take, faint, and the cell under the mouse, outlined.
-        // The outline is the cell itself when zoomed in, and grows with the marks when zoomed out, so it can be seen.
         if (preview.Count > 1)
-            layer.DrawPolyline(preview.Select(c => new Vector2(c.X + 0.5f, c.Y + 0.5f)).ToArray(), new Color(Ledger.Parchment, 0.6f), Math.Max(0.3f, mark * 0.3f));
+            MapMarkers.DrawPreview(layer, preview.Select(Middle).ToArray(), size);
+
+        foreach (var (dx, dy, reached) in Destinations)
+            MapMarkers.Draw(layer, reached ? "M3_destination_reached" : "M3_destination_planned", size, Middle((dx, dy)));
+        if (Home is (int hx, int hy))
+            MapMarkers.Draw(layer, "M1_colony_normal", size, Middle((hx, hy)));
+        foreach (var (at, _, look) in Parties)
+            MapMarkers.Draw(layer, look switch
+            {
+                PartyLook.Camping => "M2_party_camping",
+                PartyLook.Waiting => "M2_party_waiting",
+                PartyLook.Homeward => "M2_party_homeward",
+                _ => "M2_party_walking",
+            }, size, Screen(at.X, at.Y));
+        // Picking (step 44b2b): brackets round the cell under the mouse, with a cross when no way by land reaches it.
         if (hover is var (ox, oy))
-        {
-            float half = Math.Max(0.5f, mark);
-            var cell = new Rect2(ox + 0.5f - half, oy + 0.5f - half, 2 * half, 2 * half);
-            layer.DrawRect(cell, Ledger.Ink, false, half * 0.35f);
-            layer.DrawRect(cell, Ledger.Brass, false, half * 0.18f);
-            if (half > 0.5f)
-                layer.DrawRect(new Rect2(ox, oy, 1, 1), Ledger.Parchment);      // the cell itself, filled
-        }
-        // Where expeditions head (step 44b1): a brass ring with a dark edge.
-        foreach (var (dx, dy) in Destinations)
-        {
-            var middle = new Vector2(dx + 0.5f, dy + 0.5f);
-            layer.DrawArc(middle, mark, 0, Mathf.Tau, 24, Ledger.Ink, mark * 0.5f);
-            layer.DrawArc(middle, mark, 0, Mathf.Tau, 24, Ledger.Brass, mark * 0.3f);
-        }
+            MapMarkers.Draw(layer, noWay ? "M5_pick_no_land_way" : "M5_pick_land_way", size, Middle((ox, oy)), middleAnchor: true);
+
         foreach (var site in Sites ? world.FoundingSites : Array.Empty<FoundingSite>())
         {
-            var middle = new Vector2(site.X + 0.5f, site.Y + 0.5f);
-            var diamond = new[] { middle + new Vector2(0, -size), middle + new Vector2(size, 0), middle + new Vector2(0, size), middle + new Vector2(-size, 0) };
-            layer.DrawColoredPolygon(diamond, new Color(0.98f, 0.97f, 0.92f));
-            layer.DrawPolyline(diamond.Append(diamond[0]).ToArray(), new Color(0.1f, 0.1f, 0.1f), size * 0.15f);
-            // The number, at a size of its own (fonts are drawn in pixels, so it is drawn small and scaled up).
-            string number = site.Site.ToString();
-            float scale = size / 12f;
-            layer.DrawSetTransform(middle, 0, new Vector2(scale, scale));
-            float width = font.GetStringSize(number, HorizontalAlignment.Left, -1, 14).X;
-            layer.DrawString(font, new Vector2(-width / 2, 5), number, HorizontalAlignment.Left, -1, 14, new Color(0.1f, 0.1f, 0.1f));
-            layer.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+            var anchor = Middle((site.X, site.Y));
+            string state = site.Site == chosenSite ? "chosen" : site.Site == hoverSite ? "hover" : "normal";
+            MapMarkers.Draw(layer, "M6_founding_" + state, size, anchor);
+            MapMarkers.DrawNumber(layer, site.Site, size, anchor);
         }
+        layer.DrawSetTransformMatrix(Transform2D.Identity);
     }
 
     void DrawTownPictures(Node2D layer)
