@@ -167,6 +167,16 @@ public partial class Main : Node
         AddChild(next);
     }
 
+    /// <summary>The colony screen of `session` showing its colony at home, or the site of expedition `visit` (step
+    /// 44c2b): switching maps makes a new screen; the session, and both maps, run on as they were.</summary>
+    public void ShowColony(Session session, string name, CaravanId? visit, string? message = null)
+    {
+        var shown = new ColonyScreen(this, session, name, visit);
+        Show(shown);
+        if (message != null)
+            shown.Tell(message);
+    }
+
     public void ShowMainMenu(string message = "")
     {
         GetTree().Paused = false;

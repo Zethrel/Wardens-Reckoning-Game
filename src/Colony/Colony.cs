@@ -75,7 +75,33 @@ public sealed class Colony
     /// <summary>The colony's time now.</summary>
     public Moment Now { get; private set; }
 
-    public IdCounters Ids { get; } = new();
+    /// <summary>The identifier counters: shared with the colony's visits (step 44c2b), so a colonist, their arms
+    /// and the goods in them keep their numbers on the site's map and back, and no number is given out twice.</summary>
+    public IdCounters Ids { get; }
+
+    /// <summary>
+    /// The places the colony's expeditions are at (step 44c2b, library Review 60 E5, E11): each a colony of its own on
+    /// the site's local map, by expedition number, running in step with this one. Only the party is there; it lives
+    /// there as at home, with what it carries, until it leaves.
+    /// </summary>
+    public IReadOnlyDictionary<long, Colony> Visits => visits;
+    readonly SortedDictionary<long, Colony> visits = new();
+
+    /// <summary>The visit of expedition `expedition`, or null.</summary>
+    public Colony? VisitOf(CaravanId expedition) => visits.GetValueOrDefault(expedition.Value);
+
+    /// <summary>For a visit (step 44c2b): the expedition it is the site of, at home. Null for a colony at home.</summary>
+    public CaravanId? VisitFor { get; internal set; }
+
+    internal void AddVisit(CaravanId expedition, Colony site)
+    {
+        if (site.Ids != Ids || site.Now != Now)
+            throw new InvalidOperationException("a visit shares the colony's numbers and time");
+        site.VisitFor = expedition;
+        visits[expedition.Value] = site;
+    }
+
+    internal void RemoveVisit(CaravanId expedition) => visits.Remove(expedition.Value);
 
     /// <summary>The colony's goods: inventories, reservations and the ledger (step 13).</summary>
     public Stocks Stocks { get; }
@@ -105,11 +131,14 @@ public sealed class Colony
     /// <summary>Puts back the ground a save kept.</summary>
     internal void SetGround(Ground? ground) => Ground = ground;
 
-    public Colony(long seed, Moment founded, Content? content = null)
+    /// <summary>A colony from `seed`, founded at `founded`; `ids`: the counters of the colony it is a visit of (step
+    /// 44c2b), or null for new ones.</summary>
+    public Colony(long seed, Moment founded, Content? content = null, IdCounters? ids = null)
     {
         Seed = seed;
         Founded = founded;
         Now = founded;
+        Ids = ids ?? new IdCounters();
         Stocks = new Stocks(Ids);
         Content = content;
         Work = content == null ? null : new Work(this, content);
@@ -136,6 +165,9 @@ public sealed class Colony
     ///
     /// At midnight on the first day of a year (a tick that is a whole number of years) the world runs the year just
     /// lived (step 42, Review 56 Y2): at the start of 302 it runs 301. `%` is the remainder, as in Python.
+    ///
+    /// The visits (step 44c2b) run their second first, then the colony's own work, so a visit made during this
+    /// second (a party arriving) starts with the next one, at the same time as the colony.
     /// </summary>
     public void Run(long ticks, Action<Colony>? eachTick = null)
     {
@@ -146,6 +178,8 @@ public sealed class Colony
             Now = Now.After(1);
             if (World != null && Now.Tick % Calendar.TicksPerYear == 0)
                 YearCore.RunYear(World);
+            foreach (var visit in visits.Values.ToList())
+                visit.Run(1);
             Work?.Tick();
             eachTick?.Invoke(this);
         }

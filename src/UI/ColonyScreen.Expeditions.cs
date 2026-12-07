@@ -30,14 +30,15 @@ public partial class ColonyScreen
     void BuildExpeditions(VBoxContainer column)
     {
         Head(column, "Expeditions", "Plan a party: who goes, where it heads, and what it takes.", "Alt+E");
-        var work = Colony.Work!;
+        var work = Home.Work!;
         column.CustomMinimumSize = new Vector2(560, 0);
 
         // ---- Under way.
         column.AddChild(Ledger.Heading("Under way"));
         if (work.Expeditions.Count == 0)
             column.AddChild(Words("None", 14, Ledger.Faded));
-        var everyone = work.Workers.Concat(work.Away).ToDictionary(w => w.Id.Value);
+        // Everyone, wherever they are: at home, on the road, or at a site (step 44c2b).
+        var everyone = work.Workers.Concat(work.Away).Concat(Home.Visits.Values.SelectMany(v => v.Work!.Workers)).ToDictionary(w => w.Id.Value);
         foreach (var e in work.Expeditions)
         {
             var row = new HBoxContainer();
@@ -76,7 +77,7 @@ public partial class ColonyScreen
             {
                 var line = new VBoxContainer();
                 line.AddThemeConstantOverride("separation", 0);
-                line.AddChild(Words(Colony.Shown(new Moment(entry.Tick)), 12, Ledger.Faded));
+                line.AddChild(Words(Home.Shown(new Moment(entry.Tick)), 12, Ledger.Faded));
                 line.AddChild(Words(entry.Expedition + " " + entry.Text, 13));
                 entries.AddChild(line);
             }
@@ -87,7 +88,14 @@ public partial class ColonyScreen
 
         // ---- A new expedition.
         column.AddChild(Ledger.Heading("A new expedition"));
-        if (Colony.Site == null || Colony.World == null)
+        if (visit != null)
+        {
+            // Planned at home (step 44c2b): its members, meeting place and supplies are home's.
+            column.AddChild(Words("Plan new expeditions at home.", 14, Ledger.Faded));
+            StatusLine(column);
+            return;
+        }
+        if (Home.Site == null || Home.World == null)
         {
             column.AddChild(Words("This colony has no world to set out into.", 14, Ledger.Faded));
             StatusLine(column);
@@ -186,8 +194,8 @@ public partial class ColonyScreen
         void Weigh()
         {
             double kg = work.Kilograms(new Dictionary<string, int> { ["ration"] = expeditionRations, ["water"] = expeditionWater });
-            double most = expeditionMembers.Count * Colony.Content!.ExpeditionCarryKg;
-            weight.Text = Math.Round(kg, 1) + " kg of the " + most + " kg the party can carry (" + Colony.Content.ExpeditionCarryKg + " kg each)";
+            double most = expeditionMembers.Count * Home.Content!.ExpeditionCarryKg;
+            weight.Text = Math.Round(kg, 1) + " kg of the " + most + " kg the party can carry (" + Home.Content.ExpeditionCarryKg + " kg each)";
             weight.AddThemeColorOverride("font_color", kg > most ? Ledger.Warning : Ledger.Faded);
         }
         rations.ValueChanged += v => { expeditionRations = (int)v; Weigh(); };
@@ -238,21 +246,23 @@ public partial class ColonyScreen
     string OnTheRoad(Expedition e, string going) =>
         e.Way.Count == 0 ? going + " (no world map to travel)"
         : going + ", at (" + e.Way[e.At].X + ", " + e.Way[e.At].Y + "), " + e.At + " of " + (e.Way.Count - 1) + " cells"
-          + (e.Left is long left && e.PlannedDays > 0 ? ", day " + ((Colony.Now.Tick - left) / Calendar.TicksPerDay + 1) + " of " + e.PlannedDays : "")
+          + (e.Left is long left && e.PlannedDays > 0 ? ", day " + ((Home.Now.Tick - left) / Calendar.TicksPerDay + 1) + " of " + e.PlannedDays : "")
           + (e.Camping ? ", camping" : "");
 
     // Where an expedition is, in a few words.
     string StageWords(Expedition e)
     {
-        string place = Colony.Work!.MeetingPlaces.FirstOrDefault(m => m.Id == e.MeetingPlace)?.Name ?? "the meeting place";
+        string place = Home.Work!.MeetingPlaces.FirstOrDefault(m => m.Id == e.MeetingPlace)?.Name ?? "the meeting place";
         return e.Stage switch
         {
             ExpeditionStage.Packing => "packing at " + place + " (" + string.Join(", ", e.Supplies.Select(s =>
-                Colony.Content!.Goods[s.Key].Name + " " + Colony.Stocks[e.Pack].Count(s.Key) + " of " + s.Value)) + ")",
+                Home.Content!.Goods[s.Key].Name + " " + Home.Stocks[e.Pack].Count(s.Key) + " of " + s.Value)) + ")",
             ExpeditionStage.Gathering => "gathering at " + place,
             ExpeditionStage.Leaving => "leaving by the " + e.Edge + " edge",
             ExpeditionStage.Away => OnTheRoad(e, "on the way"),
-            ExpeditionStage.There => "there, at (" + e.Destination.X + ", " + e.Destination.Y + "), waiting",
+            ExpeditionStage.There => Home.VisitOf(e.Id) != null
+                ? "at its site, (" + e.Destination.X + ", " + e.Destination.Y + "): see it with the maps button on the bar"
+                : "there, at (" + e.Destination.X + ", " + e.Destination.Y + "), waiting",
             ExpeditionStage.Homeward => OnTheRoad(e, "on the way home"),
             _ => "coming back to " + place,
         };

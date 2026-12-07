@@ -290,6 +290,9 @@ public enum Change
     Made,
     /// <summary>Food that spoiled, and rotted away (step 31b, library Review 47).</summary>
     Spoiled,
+    /// <summary>Goods that left for another map, in a colonist's arms (step 44c2b: a party arriving at its site, or
+    /// leaving it); on the other map they arrive (Arrived).</summary>
+    Left,
 }
 
 /// <summary>One line of the ledger: which operation, when, what changed, how much, from where and to where.</summary>
@@ -514,7 +517,7 @@ public sealed class Stocks(IdCounters ids)
     public int Accounted(string good) => ledger.Where(e => e.Good == good).Sum(e => e.Change switch
     {
         Change.Arrived or Change.Made => e.Amount,
-        Change.Used or Change.Spoiled => -e.Amount,
+        Change.Used or Change.Spoiled or Change.Left => -e.Amount,
         _ => 0,
     });
 
@@ -527,6 +530,37 @@ public sealed class Stocks(IdCounters ids)
         this[id].Pile?.tiles.Remove(this[id]);           // a stockpile's tile: no longer one of its tiles
         inventories.Remove(id.Value);
         closed.Add(id.Value);
+    }
+
+    /// <summary>
+    /// Hands inventory `id` over to another map (step 44c2b: a colonist's arms, as a party arrives at its site or leaves
+    /// it): it leaves these stocks, with everything in it, each good written in the ledger as having left. It may have
+    /// no claims on it. Its number is kept among the closed ones (the ledger names it) until it comes back (`Take`).
+    /// </summary>
+    public Inventory Hand(OperationId operation, long tick, InventoryId id)
+    {
+        var inventory = this[id];
+        if (reservations.Values.Any(r => r.Inventory == id) || inventory.Pile != null)
+            throw new InvalidOperationException(inventory.Name + " has claims on it, or is a stockpile's tile");
+        foreach (var (good, amount) in inventory.Goods.OrderBy(g => g.Key, StringComparer.Ordinal))
+            Record(new Entry(operation, tick, Change.Left, good, amount, id, null));
+        done.Add(operation.Value);
+        inventories.Remove(id.Value);
+        closed.Add(id.Value);
+        return inventory;
+    }
+
+    /// <summary>Takes in an inventory handed over from another map (step 44c2b), with everything in it, each good
+    /// written in the ledger as arrived. It keeps its number (and its goods their age).</summary>
+    public void Take(OperationId operation, long tick, Inventory inventory)
+    {
+        if (inventories.ContainsKey(inventory.Id.Value))
+            throw new InvalidOperationException(inventory.Name + " is here already");
+        closed.Remove(inventory.Id.Value);
+        inventories[inventory.Id.Value] = inventory;
+        foreach (var (good, amount) in inventory.Goods.OrderBy(g => g.Key, StringComparer.Ordinal))
+            Record(new Entry(operation, tick, Change.Arrived, good, amount, null, inventory.Id));
+        done.Add(operation.Value);
     }
 
     // Inventories closed (step 16): the ledger may still name them, so a save keeps their numbers.

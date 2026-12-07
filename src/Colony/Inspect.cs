@@ -301,7 +301,8 @@ public static class Inspect
                 alerts.Add(new Alert("left command:" + w.Id.Value, 2, w.Name + " left command: too " + Work.NeedWord(left), w.Id));
         }
         var stores = colony.Stocks.Inventories.Where(i => i.Holder == Holder.Store).ToList();
-        if (work.Workers.Count > 0 && content.Eat.Good != "" && stores.Sum(i => colony.Stocks.Free(i.Id, content.Eat.Good)) == 0)
+        // (Not at an expedition's site, step 44c2b: there are no stores there; the party eats from its packs.)
+        if (colony.VisitFor == null && work.Workers.Count > 0 && content.Eat.Good != "" && stores.Sum(i => colony.Stocks.Free(i.Id, content.Eat.Good)) == 0)
             alerts.Add(new Alert("no food", 2, "No " + content.Goods[content.Eat.Good].Name.ToLowerInvariant() + " left free in the stores"));
         // Food that will rot by tomorrow morning (step 31b, library Review 47 S6), one alert a store.
         foreach (var store in colony.Stocks.Inventories)

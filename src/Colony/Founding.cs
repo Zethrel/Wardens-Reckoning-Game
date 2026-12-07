@@ -66,7 +66,7 @@ public static class Founding
     /// <summary>The open tile beside fresh water (across, not on the slant) that is the shortest walk from (x, y),
     /// and not taken by the carts, a founder or a bedroll; or null if there is none the founders can reach. On a
     /// tie, the first row by row.</summary>
-    static (int X, int Y)? Bank(Ground ground, LocalMap map, int x, int y, HashSet<(int, int)> used)
+    internal static (int X, int Y)? Bank(Ground ground, LocalMap map, int x, int y, HashSet<(int, int)> used)
     {
         (int, int)? best = null;
         double near = double.PositiveInfinity;
@@ -198,7 +198,7 @@ public static class Founding
     }
 
     /// <summary>The open tile nearest (x, y) not yet used: rings outwards, each ring row by row.</summary>
-    static (int X, int Y) OpenNear(Ground ground, int x, int y, HashSet<(int, int)> used)
+    internal static (int X, int Y) OpenNear(Ground ground, int x, int y, HashSet<(int, int)> used)
     {
         for (int r = 0; r < Math.Max(ground.Width, ground.Height); r++)
             for (int ty = y - r; ty <= y + r; ty++)

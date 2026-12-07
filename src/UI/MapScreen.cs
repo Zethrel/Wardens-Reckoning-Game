@@ -185,9 +185,11 @@ public partial class MapScreen : Node
         if (back == null)
             map.SiteClicked += OpenSite;
         view.AddChild(map);
-        view.AddChild(new MapCamera(world.Size));
+        // From the colony (step 44c2b, the maintainer's choice), the map opens close over the colony, a world cell 11
+        // screen pixels wide, so the cells near it can be told apart; zoom out (the wheel) for the whole world.
+        view.AddChild(new MapCamera(world.Size) { Start = back != null && home is var (hx, hy) ? (new Vector2(hx + 0.5f, hy + 0.5f), 11f) : null });
 
-        var side = new PanelContainer { CustomMinimumSize = new Vector2(300, 0) };
+        var side = new PanelContainer { CustomMinimumSize = new Vector2(300, 0), Visible = !PanelHidden };
         middle.AddChild(side);
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         side.AddChild(scroll);
@@ -208,6 +210,12 @@ public partial class MapScreen : Node
                             TooltipText = game == null ? note : "Run one year (N)" };
         next.Pressed += () => RunYears(1);
         row.AddChild(next);
+        // The panel on the right folds away for more map (step 44c2b), and stays so until shown again (this run).
+        var panelButton = new Button { Text = PanelHidden ? "Show panel" : "Hide panel", FocusMode = Control.FocusModeEnum.None,
+                                       TooltipText = "Fold away the panel on the right for more map, or bring it back (L)" };
+        panelButton.Pressed += () => TogglePanel(side, panelButton);
+        togglePanel = () => TogglePanel(side, panelButton);
+        row.AddChild(panelButton);
         var bookButton = new Button { Text = "Book", FocusMode = Control.FocusModeEnum.None,
                                       TooltipText = "Everything that happened (B); click a faction or a town for its own history" };
         bookButton.Pressed += () => { book.ShowYear(map.Year); book.Toggle(); };
@@ -330,10 +338,27 @@ public partial class MapScreen : Node
         wanted = -1;
     }
 
+    // Whether the panel on the right is folded away (step 44c2b): kept while the game runs, for every map screen.
+    static bool PanelHidden;
+    Action? togglePanel;
+
+    void TogglePanel(Control side, Button button)
+    {
+        PanelHidden = !PanelHidden;
+        side.Visible = !PanelHidden;
+        button.Text = PanelHidden ? "Show panel" : "Hide panel";
+    }
+
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false } key)
             return;
+        if (key.Keycode == Key.L)
+        {
+            togglePanel?.Invoke();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (key.Keycode == Key.B)
         {
             book!.ShowYear(map!.Year);

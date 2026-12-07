@@ -24,8 +24,9 @@ namespace WardensReckoning.Colony;
 /// there this year are discovered (WorldKnowledge, Review 52), with the factions holding them; threats are noted (it
 /// goes round them).
 ///
-/// **Arriving.** Where it heads, it waits (There); the site's own map comes with step 44c. Called back, it turns round
-/// and walks home the way it came; at the colony's cell it comes in at the edge it left by (Back).
+/// **Arriving.** Where it heads, the party moves onto the site's own map (step 44c2b, Visits.cs), and lives there until
+/// it is called back, its days are used up, or its food or water is down to the way home. Then it turns round and
+/// walks home the way it came; at the colony's cell it comes in at the edge it left by (Back).
 /// </summary>
 public sealed partial class Work
 {
@@ -220,6 +221,11 @@ public sealed partial class Work
         {
             if (WorldMap is not ExportedWorld world || KmPerCell is not double km || expedition.Way.Count == 0)
                 continue;                                   // no world: they wait, as in step 44b1
+            if (colony.VisitOf(expedition.Id) != null)
+            {
+                TurnHomeIfNeeded(expedition);               // on the site's map, living there (step 44c2b)
+                continue;
+            }
             var party = expedition.Members.Select(m => away[m.Value]).ToList();
             // Camp: by daylight only, at night; otherwise when the most tired is urgently tired, until all are rested.
             int hour = colony.Now.Hour;
@@ -316,8 +322,9 @@ public sealed partial class Work
                 Log(expedition, "saw signs of a " + kind + " near (" + x + ", " + y + ") and went round it.");
     }
 
-    // At the end of its way: home (in at the edge), or where it headed. There (step 44b3, until the site's own map
-    // comes with step 44c) its job is done: it looks about and turns home.
+    // At the end of its way: home (in at the edge), or where it headed: onto the site's own map (step 44c2b), or,
+    // on a world the game has no local maps for (content without local_maps.json's ground), it looks about and turns
+    // home (as in step 44b3).
     void Arrive(Expedition expedition)
     {
         if (expedition.Stage == ExpeditionStage.Homeward)
@@ -328,26 +335,32 @@ public sealed partial class Work
             Log(expedition, "is back.");
             return;
         }
+        if (WorldMap is ExportedWorld world && content.Local.Ground.Count > 0)
+        {
+            Visit(expedition, world);
+            TurnHomeIfNeeded(expedition);
+            return;
+        }
         expedition.Stage = ExpeditionStage.There;
         Log(expedition, "reached (" + expedition.Destination.X + ", " + expedition.Destination.Y + "), looked about, and turned home.");
         TurnHome(expedition);
     }
 
     /// <summary>
-    /// Why a party on its way out should turn home now (step 44b3, library Review 60 E7), or null: its days are used up
-    /// (the days planned, less the way home); or its food, or its water, is down to what the way home needs, with half
-    /// a day to spare. Water found on the way (rivers, fresh lakes) is not counted on.
+    /// Why a party on its way out, or at its site (step 44c2b), should turn home now (step 44b3, library Review 60 E7),
+    /// or null: its days are used up (the days planned, less the way home); or its food, or its water, is down to what
+    /// the way home needs, with half a day to spare. Water found on the way (rivers, fresh lakes) is not counted on.
     /// </summary>
     public string? WhyHome(Expedition expedition)
     {
-        if (expedition.Stage != ExpeditionStage.Away || expedition.Way.Count == 0 || expedition.Left is not long left
+        if (expedition.Stage is not (ExpeditionStage.Away or ExpeditionStage.There) || expedition.Way.Count == 0 || expedition.Left is not long left
             || WayDays(expedition.Way.Take(expedition.At + 1).Reverse().ToList()) is not double home)
             return null;
         double out_ = (colony.Now.Tick - left) / (double)Calendar.TicksPerDay;
         if (expedition.PlannedDays > 0 && out_ + home >= expedition.PlannedDays)
             return "its days were used up";
-        var party = expedition.Members.Select(m => away[m.Value]).ToList();
-        double DaysOf(string good, int perDay) => party.Sum(w => Stocks.Free(w.Arms, good)) / (double)(perDay * party.Count);
+        var party = PartyOf(expedition);
+        double DaysOf(string good, int perDay) => party.Sum(p => p.Stocks.Free(p.Worker.Arms, good)) / (double)(perDay * party.Count);
         if (DaysOf(content.Eat.Good, RationsPerDay) <= home + 0.5)
             return "its food was down to the way home";
         if (DaysOf(content.Drink.Good, WaterPerDay) <= home + 0.5)
@@ -379,9 +392,11 @@ public sealed partial class Work
         }
     }
 
-    // Called back on the world map: the way they came, back from where they are.
+    // Called back on the world map: the way they came, back from where they are (leaving the site's map first, if
+    // they are on it).
     void TurnHome(Expedition expedition)
     {
+        Leave(expedition);
         var back = expedition.Way.Take(expedition.At + 1).Reverse().ToList();
         expedition.Way = back;
         expedition.At = 0;

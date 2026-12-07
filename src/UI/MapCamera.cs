@@ -21,9 +21,16 @@ public partial class MapCamera : Camera2D
     // room for it changes (the window resized, the book opened or closed).
     bool touched;
 
+    /// <summary>Where to start (step 44c2b: the colony's world map opens close over the colony), or null: the whole
+    /// map in view.</summary>
+    public (Vector2 At, float Zoom)? Start { get; init; }
+
     public override void _Ready()
     {
-        Fit();
+        if (Start is var (at, zoom))
+            Look(at, zoom);
+        else
+            Fit();
         GetViewport().SizeChanged += () => { if (!touched) Fit(); };
     }
 

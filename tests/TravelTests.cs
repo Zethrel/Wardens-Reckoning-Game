@@ -66,10 +66,12 @@ public class TravelTests
         RunUntil(colony, () => e.Stage == ExpeditionStage.Away, 6);
         int carried = colony.Work!.Away.Sum(w => colony.Stocks[w.Arms].Count("ration"));
         SavesAndLoadsTheSame(colony);
-        // There (step 44b3) it looks about and turns home by itself.
-        RunUntil(colony, () => e.Stage == ExpeditionStage.Homeward, 6 * 24);
+        // There (step 44c2b) it moves onto the site's map; called back at once, it walks home.
+        RunUntil(colony, () => e.Stage == ExpeditionStage.There, 6 * 24);
+        Assert.Null(colony.Work!.CallBack(e.Id));
+        Assert.Equal(ExpeditionStage.Homeward, e.Stage);
         SavesAndLoadsTheSame(colony);
-        Assert.Contains(colony.Work.Journal, j => j.Text.StartsWith("reached (50, 55)"));
+        Assert.Contains(colony.Work.Journal, j => j.Text == "reached (50, 55) and made camp.");
         Assert.Contains(Omyze(world), colony.Knowledge.Towns);
         Assert.True(colony.Work.Away.Sum(w => colony.Stocks[w.Arms].Count("ration")) < carried, "they ate on the way");
         Assert.Contains(colony.Work.Told, n => n.Text.Contains("found Omyze"));

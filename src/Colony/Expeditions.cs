@@ -23,7 +23,8 @@ public enum ExpeditionStage
     /// <summary>Called back, or called off: the members walk to the meeting place and put down what they carry,
     /// and it is carried back to the stores.</summary>
     Back,
-    /// <summary>Arrived where it headed, waiting there (step 44b2; the site's own map comes with step 44c).</summary>
+    /// <summary>Arrived where it headed: on the site's own map (step 44c2b, a visit), or waiting there on a world
+    /// without local maps.</summary>
     There,
     /// <summary>On its way home across the world map (step 44b2): in at the edge it left by, then Back.</summary>
     Homeward,
@@ -479,26 +480,10 @@ public sealed partial class Work
     }
 
     // A member steps off the map: whatever they were doing ends, they leave every squad, and they are kept away from
-    // the colony's work as they are, with what they carry.
+    // the colony's work as they are, with what they carry (Detach, in Visits.cs).
     void Depart(Worker w)
     {
-        EndOuting(w, interrupted: true);
-        if (w.Personal is Personal p)
-        {
-            if (p.Claim is ReservationId claim)
-                Stocks.Release(claim);
-            w.Personal = null;
-        }
-        w.Heading = null;
-        w.ActionDue = null;
-        w.NextThink = long.MaxValue;                    // nothing to decide while away (until they come back)
-        w.BetweenSince = null;
-        w.WorkedAt = null;
-        w.Asleep = false;
-        w.OnBedroll = false;
-        foreach (var squad in squads.Values)
-            squad.members.Remove(w.Id.Value);
-        workers.Remove(w.Id.Value);
+        Detach(w);
         away[w.Id.Value] = w;
     }
 

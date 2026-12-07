@@ -102,7 +102,9 @@ public static class ColonySave
     // cell reached), "along" (kilometres on towards the next), "camping", and "threats_seen"; the stages "There" and
     // "Homeward".
     // 38 (step 44b3): an expedition gains "planned_days"; "work" gains "journal" (each [tick, expedition, text]).
-    public const int Version = 38;
+    // 39 (step 44c2b): "visits" (each { expedition, colony }: a party's site, a colony save of its own inside this one,
+    // sharing its identifier counters and time); the ledger's change "Left".
+    public const int Version = 39;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -148,6 +150,10 @@ public static class ColonySave
             },
         }).ToArray()),
         ["ids"] = new JsonObject(colony.Ids.Last.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)JsonValue.Create(p.Value)))),
+        ["visits"] = new JsonArray(colony.Visits.Select(v => (JsonNode?)new JsonObject
+        {
+            ["expedition"] = v.Key, ["colony"] = Write(v.Value),
+        }).ToArray()),
         ["dice"] = new JsonObject(colony.AllDice.Select(p => KeyValuePair.Create(p.Key,
             (JsonNode?)new JsonArray(p.Value.State.Select(n => (JsonNode?)n.ToString(CultureInfo.InvariantCulture)).ToArray())))),
         ["closed_inventories"] = new JsonArray(colony.Stocks.Closed.Select(c => (JsonNode?)c.Value).ToArray()),
@@ -482,6 +488,13 @@ public static class ColonySave
         {
             throw new ColonySaveException("not a colony save (broken JSON: " + e.Message + ")");
         }
+        return Build(save, content, null);
+    }
+
+    // The colony a save's JSON holds. `shared`: for a visit (step 44c2b), the identifier counters of the colony it is
+    // a visit of (its own "ids" are then the same, and not read again).
+    static Colony Build(JsonObject save, Content? content, IdCounters? shared)
+    {
         if (Get<string>(save, "format") != Format)
             throw new ColonySaveException("not a colony save of this game");
         int version = Get<int>(save, "version");
@@ -495,7 +508,7 @@ public static class ColonySave
             throw new ColonySaveException("its clock is impossible (founded at tick " + founded + ", now " + now + ")");
         if (save.ContainsKey("work") && save["work"] is not null && content == null)
             throw new ColonySaveException("it holds work (workers, workshops, jobs), which needs the colony's content to load");
-        var colony = new Colony(seed, new Moment(founded), save["work"] is null ? null : content);
+        var colony = new Colony(seed, new Moment(founded), save["work"] is null ? null : content, shared);
         colony.SetNow(new Moment(now));
         colony.Knowledge = ReadKnowledge(Get<JsonObject>(save, "knowledge"));
         ReadWorld(Get<JsonObject>(save, "world"), colony);
@@ -503,11 +516,35 @@ public static class ColonySave
         var ids = Get<JsonObject>(save, "ids");
         try
         {
-            colony.Ids.Restore(ids.Select(p => KeyValuePair.Create(p.Key, Number(p.Value, "ids." + p.Key))));
+            if (shared == null)
+                colony.Ids.Restore(ids.Select(p => KeyValuePair.Create(p.Key, Number(p.Value, "ids." + p.Key))));
         }
         catch (ArgumentOutOfRangeException e)
         {
             throw new ColonySaveException("an identifier counter is wrong: " + e.Message);
+        }
+        // The visits (step 44c2b): each a colony of its own, at the same time, sharing these counters; its expedition
+        // is checked with the expeditions (ReadWork).
+        foreach (var (node, i) in Get<JsonArray>(save, "visits").Select((n, i) => (n, i)))
+        {
+            string at = "visits[" + i + "]";
+            if (node is not JsonObject v || v["colony"] is not JsonObject inner)
+                throw new ColonySaveException(at + " is not { expedition, colony }");
+            long expedition = Number(v["expedition"], at + ".expedition");
+            if (colony.Visits.ContainsKey(expedition) || content == null)
+                throw new ColonySaveException(at + ": expedition " + expedition + " has two visits, or there is no content");
+            Colony site;
+            try
+            {
+                site = Build(inner, content, colony.Ids);
+            }
+            catch (ColonySaveException e)
+            {
+                throw new ColonySaveException(at + ": " + e.Message);
+            }
+            if (site.Now != colony.Now || site.Visits.Count > 0 || site.Work == null)
+                throw new ColonySaveException(at + " is not at the colony's time, holds visits of its own, or has no work");
+            colony.AddVisit(new CaravanId(expedition), site);
         }
         foreach (var (system, state) in Get<JsonObject>(save, "dice"))
         {
@@ -809,6 +846,8 @@ public static class ColonySave
         if (claimsNow.Count > 0)
             throw new ColonySaveException("claim " + claimsNow.Min() + " belongs to no job"); 
         var workerIds = new HashSet<long>();
+        // The party at a site (step 44c2b) are still the colony's: what is theirs at home (a bedroll) stays theirs.
+        workerIds.UnionWith(colony.Visits.Values.SelectMany(v => v.Work!.Workers).Select(x => x.Id.Value));
         foreach (var (node, i) in (work["workers"] as JsonArray ?? throw new ColonySaveException("work.workers is not a list")).Select((n, i) => (n, i)))
         {
             string at = "work.workers[" + i + "]";
@@ -1147,7 +1186,9 @@ public static class ColonySave
                 foreach (var m in o["members"] as JsonArray ?? throw new ColonySaveException(at + ".members is not a list"))
                 {
                     long member = Number(m, at + ".members");
-                    if (!all.TryGetValue(member, out var who) || who.Expedition?.Value != id || !going.Add(member))
+                    // At home or away, a member is with the expedition; at its site (step 44c2b) they are one of the visit's.
+                    bool atSite = colony.VisitOf(new CaravanId(id)) is Colony v && v.Work!.Workers.Any(x => x.Id.Value == member);
+                    if ((all.TryGetValue(member, out var who) ? who.Expedition?.Value != id || atSite : !atSite) || !going.Add(member))
                         throw new ColonySaveException(at + ".members: " + member + " is no colonist of this expedition, or named twice");
                     members.Add(new ColonistId(member));
                 }
@@ -1198,8 +1239,12 @@ public static class ColonySave
                     || stage is ExpeditionStage.Away or ExpeditionStage.There or ExpeditionStage.Homeward && left == null
                     || left != null && stage is not (ExpeditionStage.Away or ExpeditionStage.There or ExpeditionStage.Homeward or ExpeditionStage.Back))
                     throw new ColonySaveException(at + ": planned and left are not after now, in order, and left only once it has gone (away, or back)");
+                // Its members are away exactly when it is, except at its site (step 44c2b): then they are all there.
+                bool visiting = colony.VisitOf(new CaravanId(id)) != null;
+                if (visiting && stage != ExpeditionStage.There)
+                    throw new ColonySaveException(at + " has a visit, so it is there");
                 foreach (var m in members)
-                    if (expWork.Away.Any(x => x.Id == m) != stage is ExpeditionStage.Away or ExpeditionStage.There or ExpeditionStage.Homeward)
+                    if (expWork.Away.Any(x => x.Id == m) != (stage is ExpeditionStage.Away or ExpeditionStage.There or ExpeditionStage.Homeward && !visiting))
                         throw new ColonySaveException(at + ": its members are away exactly when it is");
                 // Its way (step 44b2): cells on the world, one step apart; the cell reached on it; the kilometres on.
                 var way = new List<(int X, int Y)>();
@@ -1242,6 +1287,9 @@ public static class ColonySave
             }
             foreach (var x in all.Values.Where(x => x.Expedition is CaravanId e && !seen.Contains(e.Value)))
                 throw new ColonySaveException(x.Name + " is with expedition " + x.Expedition!.Value.Value + ", which is not under way");
+            foreach (var (visitOf, site) in colony.Visits)
+                if (!seen.Contains(visitOf) || site.Work!.Workers.Count(x => going.Contains(x.Id.Value)) != site.Work.Workers.Count)
+                    throw new ColonySaveException("the visit of expedition " + visitOf + " is not of an expedition under way, or holds others than its party");
             foreach (var inv in colony.Stocks.Inventories.Where(inv => inv.Holder == Holder.Expedition && !packs.Contains(inv.Id.Value)))
                 throw new ColonySaveException(inv.Name + " is an expedition's inventory, of no expedition");
         }

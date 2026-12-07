@@ -279,9 +279,20 @@ public partial class MapView : Node2D
                 PartyLook.Homeward => "M2_party_homeward",
                 _ => "M2_party_walking",
             }, size, Screen(at.X, at.Y));
-        // Picking (step 44b2b): brackets round the cell under the mouse, with a cross when no way by land reaches it.
+        // Picking (step 44b2b): brackets round the cell under the mouse, with a cross when no way by land reaches it;
+        // and (step 44c2b, the maintainer's choice) the cell itself outlined on its own edges, a dark line with a light
+        // one inside, once a cell is big enough on screen to tell its edges (4 pixels).
         if (hover is var (ox, oy))
+        {
+            var corner = Screen(ox, oy);
+            var cellBox = new Rect2(corner.Round(), (Screen(ox + 1, oy + 1) - corner).Round());
+            if (cellBox.Size.X >= 4)
+            {
+                layer.DrawRect(cellBox.Grow(1), Ledger.Ink, false, 2);
+                layer.DrawRect(cellBox, Ledger.Focus, false, 1);
+            }
             MapMarkers.Draw(layer, noWay ? "M5_pick_no_land_way" : "M5_pick_land_way", size, Middle((ox, oy)), middleAnchor: true);
+        }
 
         foreach (var site in Sites ? world.FoundingSites : Array.Empty<FoundingSite>())
         {

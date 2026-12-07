@@ -67,15 +67,24 @@ public partial class ColonyScreen : Node
 
     public ColonyScreen() : this(null!, null!, "") { }
 
-    /// <summary>`name` names the colony in its saves ("colony-1234", the seed it was founded with).</summary>
-    public ColonyScreen(Main main, Session session, string name)
+    /// <summary>`name` names the colony in its saves ("colony-1234", the seed it was founded with); `visit`: show the
+    /// site of that expedition (step 44c2b) instead of the colony at home.</summary>
+    public ColonyScreen(Main main, Session session, string name, CaravanId? visit = null)
     {
         this.main = main;
         this.session = session;
         this.name = name;
+        this.visit = visit;
     }
 
-    Colony.Colony Colony => session.Colony;
+    // The map shown (step 44c2b): an expedition's site, or (null) home.
+    readonly CaravanId? visit;
+
+    /// <summary>The colony at home: its world, its expeditions, its saves.</summary>
+    Colony.Colony Home => session.Colony;
+
+    /// <summary>The colony on the map shown: home, or the site of the expedition shown (step 44c2b).</summary>
+    Colony.Colony Colony => visit is CaravanId v && Home.VisitOf(v) is Colony.Colony site ? site : Home;
 
     public override void _ExitTree()
     {
@@ -218,6 +227,12 @@ public partial class ColonyScreen : Node
         colonyMenu.GetPopup().AddItem("Squads   Alt+Q", 2);
         colonyMenu.GetPopup().AddItem("Expeditions   Alt+E", 3);
         colonyMenu.GetPopup().IdPressed += id => ToggleManage(id switch { 0 => Manage.Schedules, 1 => Manage.Work, 2 => Manage.Squads, _ => Manage.Expeditions });
+        // The maps (step 44c2b): home, and each expedition's site while a party is there; shown only while there is
+        // more than one. The button names the map shown.
+        mapsMenu = MenuOnBar(row, "", "Switch between home and the places your expeditions are at");
+        mapsMenu.GetPopup().AboutToPopup += FillMaps;
+        mapsMenu.GetPopup().IdPressed += id => main.ShowColony(session, name, id == 0 ? null : new CaravanId(id));
+        ShowMaps();
         // The world map (step 43, library Review 57; in every game since step 48, Review 59).
         if (WorldShown)
             Bar(row, "World  M", "The world as it stands; the colony waits while it is open (M)", () => OpenWorldMap());
@@ -261,16 +276,16 @@ public partial class ColonyScreen : Node
         // choice, kept the same; the World map shows it the next time it opens.
         menuLayer.AddChild(new PauseMenu(main, Save, LoadPanel.Colonies)
         {
-            Whole = new WholeWorldChoice(() => Colony.Knowledge.Whole, on =>
+            Whole = new WholeWorldChoice(() => Home.Knowledge.Whole, on =>
             {
-                Colony.Knowledge.Whole = on;
-                if (Colony.World != null)
-                    Colony.World.WholeWorld = on;
+                Home.Knowledge.Whole = on;
+                if (Home.World != null)
+                    Home.World.WholeWorld = on;
             }),
         });
 
         ShowSpeed();
-        newsShown = Colony.Work!.Told.Count;
+        newsShown = Home.Work!.Told.Count;
         if (pending.Count > 0)
         {
             said.Text = pending[^1];
@@ -304,6 +319,13 @@ public partial class ColonyScreen : Node
     public override void _Process(double delta)
     {
         session.Frame(delta);
+        // The site shown was left (step 44c2b: the party called back, or its days used up): back home.
+        if (visit is CaravanId shownVisit && Home.VisitOf(shownVisit) == null)
+        {
+            main.ShowColony(session, name, null, ExpeditionName(shownVisit) + " has left its site, and is on its way home.");
+            return;
+        }
+        ShowMaps();
         view!.Due = session.Speed == Speed.Paused ? 1 : session.Pacer.Due;
         view.Paused = session.Speed == Speed.Paused;     // step A5: paused, figures hold their pose
         if (session.Speed != Speed.Paused)
@@ -320,8 +342,8 @@ public partial class ColonyScreen : Node
             reportsShown = session.Reports.Count;
         }
         // News from the colony (step 19b: a sign seen at the water, someone ill): the newest on the bar, the last ten
-        // in its tooltip.
-        var told = Colony.Work!.Told;
+        // in its tooltip. Home's, wherever the map shown is (an expedition's news is told at home).
+        var told = Home.Work!.Told;
         if (told.Count > newsShown)
         {
             said!.Text = told[^1].Text;
@@ -348,7 +370,30 @@ public partial class ColonyScreen : Node
 
     // Whether the colony has a world to show: one that runs on beside it (step 42). Whole or hidden, as the colony
     // knows it (step 48, Review 59).
-    bool WorldShown => Colony.World != null;
+    bool WorldShown => Home.World != null;
+
+    MenuButton? mapsMenu;
+
+    // The maps button (step 44c2b): its words (the map shown), and whether there is more than one map.
+    void ShowMaps()
+    {
+        if (mapsMenu == null)
+            return;
+        mapsMenu.Visible = Home.Visits.Count > 0;
+        mapsMenu.Text = (visit is CaravanId v ? ExpeditionName(v) : "Home") + " \u25be";
+    }
+
+    string ExpeditionName(CaravanId id) => Home.Work!.Expeditions.FirstOrDefault(e => e.Id == id)?.Name ?? "Expedition";
+
+    // The maps to switch to: home, then each site a party is at.
+    void FillMaps()
+    {
+        var popup = mapsMenu!.GetPopup();
+        popup.Clear();
+        popup.AddItem("Home", 0);
+        foreach (var (id, site) in Home.Visits)
+            popup.AddItem(ExpeditionName(new CaravanId(id)) + " at (" + site.Site?.X + ", " + site.Site?.Y + ")", (int)id);
+    }
 
     MapScreen? worldMap;
 
@@ -356,9 +401,9 @@ public partial class ColonyScreen : Node
     // east, about 7 days there and back"; the colony's own cell; or no way by land.
     (string Words, IReadOnlyList<(int X, int Y)>? Way) DescribeCell((int X, int Y) cell)
     {
-        var work = Colony.Work!;
+        var work = Home.Work!;
         string at = "(" + cell.X + ", " + cell.Y + ")";
-        if (Colony.Site is not var (sx, sy))
+        if (Home.Site is not var (sx, sy))
             return (at, null);
         if (cell == (sx, sy))
             return (at + ": your colony.", null);
@@ -372,10 +417,10 @@ public partial class ColonyScreen : Node
     // came from (seen from the colony), and their rumours' words.
     List<BookPanel.Rumours> FoundersTold()
     {
-        var site = Colony.Site ?? (Colony.WorldSize / 2, Colony.WorldSize / 2);
-        return Colony.Pasts.Values.Select(past => new BookPanel.Rumours(
-                   past.Name, Founders.PastLine(past, Colony.WorldSize, site.X, site.Y, Colony.Content!.Rumours)[(past.Name.Length + 2)..],
-                   Colony.Rumours.Where(r => r.Teller == past.Name).Select(r => r.Words).ToList()))
+        var site = Home.Site ?? (Home.WorldSize / 2, Home.WorldSize / 2);
+        return Home.Pasts.Values.Select(past => new BookPanel.Rumours(
+                   past.Name, Founders.PastLine(past, Home.WorldSize, site.X, site.Y, Home.Content!.Rumours)[(past.Name.Length + 2)..],
+                   Home.Rumours.Where(r => r.Teller == past.Name).Select(r => r.Words).ToList()))
                .ToList();
     }
 
@@ -385,15 +430,15 @@ public partial class ColonyScreen : Node
     // (step 44b1), the cell clicked is an expedition's destination, and the map closes.
     void OpenWorldMap(Action<(int X, int Y)>? pick = null)
     {
-        if (worldMap != null || Colony.World is not WardensReckoning.Sim.Game world)
+        if (worldMap != null || Home.World is not WardensReckoning.Sim.Game world)
             return;
         GetTree().Paused = true;
-        worldMap = new MapScreen(main, world.World, world, "", Colony.Knowledge.Whole, CloseWorldMap, Colony.Site, FoundersTold())
+        worldMap = new MapScreen(main, world.World, world, "", Home.Knowledge.Whole, CloseWorldMap, Home.Site, FoundersTold())
         {
             Pick = pick, Describe = pick == null ? null : DescribeCell,
-            Destinations = Colony.Work!.Expeditions.Select(e => (e.Destination.X, e.Destination.Y, e.Stage == ExpeditionStage.There)).ToList(),
-            Parties = Colony.Work.Expeditions.Where(e => e.OffTheMap && e.Way.Count > 0)
-                            .Select(e => (Colony.Work.WhereOnMap(e)!.Value, (IReadOnlyList<(int X, int Y)>)e.Way.Skip(e.At + 1).ToList(), Look(e))).ToList(),
+            Destinations = Home.Work!.Expeditions.Select(e => (e.Destination.X, e.Destination.Y, e.Stage == ExpeditionStage.There)).ToList(),
+            Parties = Home.Work.Expeditions.Where(e => e.OffTheMap && e.Way.Count > 0)
+                            .Select(e => (Home.Work.WhereOnMap(e)!.Value, (IReadOnlyList<(int X, int Y)>)e.Way.Skip(e.At + 1).ToList(), Look(e))).ToList(),
         };
         AddChild(worldMap);
     }
@@ -522,7 +567,7 @@ public partial class ColonyScreen : Node
     // only for a founder.
     void ToggleMore()
     {
-        bool past = view!.SelectedWorker is ColonistId id && Colony.Pasts.ContainsKey(id);
+        bool past = view!.SelectedWorker is ColonistId id && Home.Pasts.ContainsKey(id);
         cardTab = cardTab switch
         {
             CardTab.Now => CardTab.Skills,

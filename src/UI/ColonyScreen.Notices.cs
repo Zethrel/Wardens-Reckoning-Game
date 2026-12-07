@@ -111,7 +111,12 @@ public partial class ColonyScreen
     // of the frame in which the alert appeared: at ×20 at most 480 ticks, 8 game minutes, after it.
     void PauseOnAlerts()
     {
-        var paused = alertPause.Look(Inspect.Alerts(Colony));
+        // Every map's alerts (step 44c2b): home's, and each site's, named after its expedition.
+        var all = Inspect.Alerts(Home).Concat(Home.Visits.SelectMany(v => Inspect.Alerts(v.Value).Select(a => a with
+        {
+            Key = "visit " + v.Key + ": " + a.Key, Text = ExpeditionName(new CaravanId(v.Key)) + ": " + a.Text,
+        }))).ToList();
+        var paused = alertPause.Look(all);
         if (paused.Count == 0 || session.Speed == Speed.Paused || !Settings.PauseOnAlerts)
             return;
         SetSpeed(Speed.Paused);
