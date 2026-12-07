@@ -32,4 +32,31 @@ public static class Noise
         double bottom = bottomLeft + (bottomRight - bottomLeft) * tx;
         return top + (bottom - top) * ty;
     }
+
+    /// <summary>
+    /// Fractal noise at every point of a grid (step 44c1, for the local maps the game makes): column positions `xs`,
+    /// row positions `ys`; the result is [row, column], from 0 to 1, the generator's fractal_noise_axes number for
+    /// number. Several octaves of Value added together, each half as strong (persistence) and twice as fine
+    /// (lacunarity) as the one before, each with its own seed (seed + octave × 7919).
+    /// </summary>
+    public static double[,] FractalAxes(double[] xs, double[] ys, long seed, int octaves = 6, double persistence = 0.5,
+                                        double lacunarity = 2.0)
+    {
+        var total = new double[ys.Length, xs.Length];
+        double amplitude = 1, frequency = 1, amplitudeSum = 0;
+        for (int octave = 0; octave < octaves; octave++)
+        {
+            long octaveSeed = seed + octave * 7919L;
+            for (int r = 0; r < ys.Length; r++)
+                for (int c = 0; c < xs.Length; c++)
+                    total[r, c] += Value(xs[c] * frequency, ys[r] * frequency, octaveSeed) * amplitude;
+            amplitudeSum += amplitude;
+            amplitude *= persistence;
+            frequency *= lacunarity;
+        }
+        for (int r = 0; r < ys.Length; r++)
+            for (int c = 0; c < xs.Length; c++)
+                total[r, c] /= amplitudeSum;
+        return total;
+    }
 }

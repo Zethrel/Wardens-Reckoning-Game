@@ -82,6 +82,12 @@ public partial class Main : Node
             }
         if (found >= 0 && found + 1 < arguments.Length && screen is MapScreen founding && int.TryParse(arguments[found + 1], out int site))
             FoundColony(founding.World, founding.Game, site, starting, WholeWorldAsked, arrival, founding.FoundingParty, founding.FoundingSeed);
+        // `-- --found-cell <x>,<y>` founds a colony on the local map the game makes for that world cell (step 44c1, for
+        // testing LocalMaker: the map an expedition will find there; with --world).
+        int foundCell = Array.IndexOf(arguments, "--found-cell");
+        if (foundCell >= 0 && foundCell + 1 < arguments.Length && screen is MapScreen onCell
+            && arguments[foundCell + 1].Split(',') is [var cellX, var cellY] && int.TryParse(cellX, out int fx) && int.TryParse(cellY, out int fy))
+            FoundColony(onCell.World, onCell.Game, 0, starting, WholeWorldAsked, arrival, onCell.FoundingParty, onCell.FoundingSeed, (fx, fy));
         if (Array.IndexOf(arguments, "--save") >= 0 && screen is ColonyScreen savingColony)
             GD.Print(savingColony.Save());
         // `-- --colony <save>` loads a saved colony.
@@ -266,21 +272,27 @@ public partial class Main : Node
     /// stands still. Back to the main menu with the reason if the map cannot be read.
     /// </summary>
     public void FoundColony(ExportedWorld world, Game? game, int site, int season = 0, bool whole = false, Moment? arrival = null,
-                            IReadOnlyList<Founder>? founders = null, long? seed = null)
+                            IReadOnlyList<Founder>? founders = null, long? seed = null, (int X, int Y)? cell = null)
     {
         if (LoadContent() is not Content content)
             return;
         Colony.Colony colony;
         try
         {
-            var map = world.LocalMap(site);
+            // A founding site's map from the export, or (`cell`, `-- --found-cell`) the map the game makes for a cell.
+            var map = cell is (int cx, int cy)
+                ? (cx >= 0 && cy >= 0 && cx < world.Size && cy < world.Size ? LocalMaker.Make(world, cx, cy, content.Local)
+                                                                              : throw new ArgumentException("no cell " + cx + "," + cy + " on this world"))
+                : world.LocalMap(site);
             long colonySeed = seed ?? SeedFromArguments() ?? Game.NewSeed();
             // It begins in the season the player chose (step 33, library Review 50 S1), spring by default.
             // (`arrival`: another moment of the first year, for testing; `-- --arrive`.) The founders are those the
             // map drew (step 44a), with their own names.
             colony = Founding.Found(colonySeed, arrival ?? Founding.Start(season), content, map,
                                     founders?.Select(f => f.Past.Name).ToList()).Colony;
-            if (founders != null && world.FoundingSites.FirstOrDefault(s => s.Site == site) is FoundingSite at)
+            if (founders != null && cell is (int ax, int ay))
+                Founders.Arrive(colony, founders, world.Size, ax, ay);
+            else if (founders != null && world.FoundingSites.FirstOrDefault(s => s.Site == site) is FoundingSite at)
                 Founders.Arrive(colony, founders, world.Size, at.X, at.Y);
             // What it knows of the world (step 38): the whole world only if the game shows it.
             colony.Knowledge = new WorldKnowledge(whole);

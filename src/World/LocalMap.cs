@@ -50,6 +50,19 @@ public sealed class LocalMap
     /// <summary>Every surface the map uses, in order of the name.</summary>
     public IEnumerable<string> Surfaces => surfaces.Distinct().OrderBy(s => s, StringComparer.Ordinal);
 
+    /// <summary>A local map the game made itself (step 44c1, library Review 60 E10: LocalMaker in the colony), for a
+    /// world cell with no exported map: `surfaces` and `things` row by row, top row first.</summary>
+    public static LocalMap Made(int size, string[] surfaces, string?[] things, int x, int y, string? biome, bool freshWater,
+                                string? water, double metresPerCell)
+    {
+        if (surfaces.Length != size * size || things.Length != size * size)
+            throw new ArgumentException("a local map of " + size + " by " + size + " needs " + size * size + " tiles");
+        return new LocalMap(size, surfaces, things)
+        {
+            X = x, Y = y, Biome = biome, FreshWater = freshWater, Water = water, MetresPerCell = metresPerCell,
+        };
+    }
+
     /// <summary>Reads and checks a local map file: its format and version, its size, and that every row is as long
     /// as the map is wide and uses only the letters its keys give. Throws WorldFileException saying what is wrong.</summary>
     public static LocalMap Read(string path)

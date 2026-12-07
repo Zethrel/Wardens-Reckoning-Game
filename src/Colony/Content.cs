@@ -493,6 +493,9 @@ public sealed class Content
     /// <summary>The rumours the founders bring (rumours.json, step 44a).</summary>
     public RumourRules Rumours { get; private init; } = RumourRules.None;
 
+    /// <summary>How the game makes a local map for a world cell (step 44c1: local_maps.json).</summary>
+    public LocalRules Local { get; private init; } = LocalRules.None;
+
     Content(Dictionary<string, Good> goods, Dictionary<string, Workshop> workshops, Dictionary<string, Recipe> recipes,
             double carryKg, double walk, int pickup, int drop)
     {
@@ -527,7 +530,8 @@ public sealed class Content
 
     /// <summary>The content's files.</summary>
     public static readonly string[] Files = { "goods.json", "recipes.json", "colony.json", "needs.json", "schedules.json", "construction.json", "founding.json",
-                                              "sanitation.json", "health.json", "skills.json", "leisure.json", "rumours.json" };
+                                              "sanitation.json", "health.json", "skills.json", "leisure.json", "rumours.json",
+                                              "local_maps.json" };
 
     /// <summary>Checks content given as file name to text (null: the file is missing).</summary>
     public static Content Read(IReadOnlyDictionary<string, string?> files)
@@ -1739,6 +1743,36 @@ public sealed class Content
 
         // Rumours (step 44a, library Review 58).
         RumourRules? rumourRules = null;
+        // Local maps the game makes (step 44c1, library Review 60 E10): the generator's rules, ported.
+        var localRules = LocalRules.None;
+        if (Open("local_maps.json", "about", "size", "clearing", "river_offset", "river_winding", "river_width", "beach",
+                 "landform_rough", "landform_rocks", "biome_ground") is JsonObject lm)
+        {
+            const string at = "local_maps.json";
+            var biomeGround = new SortedDictionary<string, BiomeGround>(StringComparer.Ordinal);
+            if (lm["biome_ground"] is JsonObject biomes)
+                foreach (var (biome, node) in biomes)
+                {
+                    if (node is not JsonObject b)
+                    {
+                        problems.Add(at + ".biome_ground." + biome + ": not { surface, rough, trees, rocks }");
+                        continue;
+                    }
+                    string where = at + ".biome_ground." + biome;
+                    check.Keys(b, where, "surface", "rough", "trees", "rocks");
+                    string surface = b["surface"] is JsonValue sv && sv.TryGetValue(out string? s) ? s : "";
+                    if (!surfaces.ContainsKey(surface))
+                        problems.Add(where + ".surface: \"" + surface + "\" is not a surface construction.json knows");
+                    biomeGround[biome] = new BiomeGround(surface, check.NotNegative(b, where, "rough") ?? 0,
+                                                    check.NotNegative(b, where, "trees") ?? 0, check.NotNegative(b, where, "rocks") ?? 0);
+                }
+            else
+                problems.Add(at + ".biome_ground: not a table of biomes");
+            localRules = new LocalRules(check.Int(lm, at, "size", 16) ?? 256, check.Int(lm, at, "clearing", 0) ?? 0,
+                check.NotNegative(lm, at, "river_offset") ?? 0, check.NotNegative(lm, at, "river_winding") ?? 0,
+                check.Range(lm, at, "river_width") ?? (1, 1), check.Int(lm, at, "beach", 0) ?? 0,
+                check.NotNegative(lm, at, "landform_rough") ?? 0, check.NotNegative(lm, at, "landform_rocks") ?? 1, biomeGround);
+        }
         if (Open("rumours.json", "about", "per_founder", "learned_years", "founders", "bandits", "distance", "certainty", "templates", "weights", "invented") is JsonObject ru)
         {
             const string at = "rumours.json";
@@ -1819,7 +1853,7 @@ public sealed class Content
             Templates = templates, Founding = founding!, Surfaces = surfaces,
             ThinkFrom = think!.Value.Item1, ThinkTo = think.Value.Item2,
             Skills = skills, SkillFor = skillFor, Ranks = ranks, SkillSpeed = paces, StandardProficiency = standard!.Value,
-            Challenge = challenge, Learning = learning!, Leisure = leisure!, Rumours = rumourRules!,
+            Challenge = challenge, Learning = learning!, Leisure = leisure!, Rumours = rumourRules!, Local = localRules,
             ExpeditionCarryKg = expeditionCarry, ExpeditionKmPerDay = expeditionKm, ExpeditionSlower = expeditionSlower,
             ExpeditionRiver = expeditionRiver, ExpeditionClimbMetres = expeditionClimb, ExpeditionSight = expeditionSight,
             ExpeditionDaylight = expeditionDaylight,

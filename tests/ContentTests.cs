@@ -193,6 +193,10 @@ public class ContentTests
         yield return Case("construction.json", r => r["ground_seasons"]!["tree_tints"]!["oak"] = new JsonObject(), "construction.json.ground_seasons.tree_tints.oak: not a kind of tree picture");
         yield return Case("construction.json", r => r["ground_seasons"]!["tree_tints"]!["conifer"]!["spring"]!["saturation"] = -0.5, "construction.json.ground_seasons.tree_tints.conifer.spring.saturation");
         yield return Case("construction.json", r => r["test_ground"]!["surface"] = "gravel", "construction.json.test_ground.surface: no surface \"gravel\"");
+        // The local maps the game makes (step 44c1): a biome's surface must be one construction.json knows.
+        yield return Case("local_maps.json", r => r["biome_ground"]!["tundra"]!["surface"] = "gravel", "local_maps.json.biome_ground.tundra.surface: \"gravel\" is not a surface");
+        yield return Case("local_maps.json", r => r["biome_ground"]!["tundra"]!["rough"] = -0.1, "local_maps.json.biome_ground.tundra.rough");
+        yield return Case("local_maps.json", r => r.Remove("beach"), "local_maps.json: \"beach\" is missing");
         yield return Case("construction.json", r => r["test_ground"]!["surface"] = "fresh_water", "construction.json.test_ground.surface: \"fresh_water\" cannot be walked on");
         yield return Case("construction.json", r => r["test_ground"]!["patches"]![0]!["surface"] = "gravel", "construction.json.test_ground.patches[0].surface: no surface \"gravel\"");
         yield return Case("construction.json", r => r["test_ground"]!["patches"]![0]!["width"] = 20, "construction.json.test_ground.patches[0]: it reaches outside the ground");
