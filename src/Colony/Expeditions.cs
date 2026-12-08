@@ -73,6 +73,13 @@ public sealed class Expedition
     /// <summary>The days it was planned for (step 44b3): there and back, and the days to spare; 0 without a world.
     /// When the days out and the way home reach them, it turns home.</summary>
     public int PlannedDays { get; internal set; }
+    /// <summary>Whether it makes camp where it heads (step 54, library Review 63 G4): true, it goes onto the site's map
+    /// ("Make camp here", and every expedition planned); false, it waits there on the world map ("Go here").</summary>
+    public bool Camp { get; internal set; } = true;
+    /// <summary>Leaving its site's map (step 54, Review 63 G1): since when its party has been walking to the edge, or
+    /// null.</summary>
+    public long? WalkingOut { get; internal set; }
+
     /// <summary>The threats it has seen on its way, by number (and gone round).</summary>
     public SortedSet<int> ThreatsSeen { get; } = new();
 

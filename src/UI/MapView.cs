@@ -79,6 +79,24 @@ public partial class MapView : Node2D
     /// <summary>Called when the player clicks a party's marker (step 49): its place in `Parties`.</summary>
     public event Action<int>? PartyClicked;
 
+    /// <summary>The party selected (step 54, library Review 63 G4): its place in `Parties`, drawn with brackets round
+    /// it; null for none.</summary>
+    public int? SelectedParty
+    {
+        get => selectedParty;
+        set { selectedParty = value; townLayer?.QueueRedraw(); }
+    }
+    int? selectedParty;
+
+    /// <summary>Called when the player right-clicks a cell (step 54): the cell, and the screen point clicked. A right
+    /// press dragged further than a few pixels moves the map instead (MapCamera), and is no click.</summary>
+    public event Action<(int X, int Y), Vector2>? CellRightClicked;
+
+    /// <summary>Called when the player left-clicks where there is nothing to click (step 54: to drop the selection).</summary>
+    public event Action? ClickedNothing;
+
+    Vector2? rightFrom;                 // where a right press began on screen, to tell a click from a drag
+
     /// <summary>The party whose marker is at map point `point` (the last drawn, so the one on top), or null; at least
     /// 24 screen pixels square, as a founding site's tag.</summary>
     public int? PartyAt(Vector2 point)
@@ -206,6 +224,24 @@ public partial class MapView : Node2D
                 CellHovered?.Invoke(cell);
             return;
         }
+        // A right click (step 54): pressed and let go within a few pixels.
+        if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right } right && !PickingCell)
+        {
+            if (right.Pressed)
+                rightFrom = right.Position;
+            else if (rightFrom is Vector2 from && from.DistanceTo(right.Position) < 5)
+            {
+                rightFrom = null;
+                var at = GetGlobalMousePosition();
+                int rx = (int)Math.Floor(at.X), ry = (int)Math.Floor(at.Y);
+                if (rx >= 0 && ry >= 0 && rx < world.Size && ry < world.Size && CellRightClicked != null)
+                {
+                    CellRightClicked((rx, ry), right.Position);
+                    GetViewport().SetInputAsHandled();
+                }
+            }
+            return;
+        }
         if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
             return;
         var point = GetGlobalMousePosition();
@@ -223,7 +259,10 @@ public partial class MapView : Node2D
         else if (TownAt(point) is TownDrawing town)
             TownClicked?.Invoke(town);
         else
+        {
+            ClickedNothing?.Invoke();
             return;
+        }
         GetViewport().SetInputAsHandled();
     }
 
@@ -314,6 +353,9 @@ public partial class MapView : Node2D
             MapMarkers.Draw(layer, reached ? "M3_destination_reached" : "M3_destination_planned", size, Middle((dx, dy)));
         if (Home is (int hx, int hy))
             MapMarkers.Draw(layer, "M1_colony_normal", size, Middle((hx, hy)));
+        // The selected party (step 54): the picking brackets round its marker.
+        if (selectedParty is int chosen && chosen < Parties.Count)
+            MapMarkers.Draw(layer, "M5_pick_land_way", size, Screen(Parties[chosen].At.X, Parties[chosen].At.Y) - new Vector2(0, size / 2), middleAnchor: true);
         foreach (var (at, _, look) in Parties)
             MapMarkers.Draw(layer, look switch
             {

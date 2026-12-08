@@ -332,6 +332,7 @@ public partial class ColonyScreen : Node
             mapRefresh = 0.25;
             var (destinations, parties) = MapMarkersNow();
             worldMap.Refresh(destinations, parties, Home.KeptSites.Keys.ToList());
+            SelectNow();
         }
         view!.Due = session.Speed == Speed.Paused ? 1 : session.Pacer.Due;
         view.Paused = session.Speed == Speed.Paused;     // step A5: paused, figures hold their pose
@@ -465,14 +466,27 @@ public partial class ColonyScreen : Node
             Pick = pick, Describe = pick == null ? null : describe ?? DescribeCell,
             Destinations = destinations, Parties = parties, LeftCamps = Home.KeptSites.Keys.ToList(),
             PartyPicked = ShowParty,
+            CellOrdered = OrderAt,
+            NothingClicked = () => { selectedParty = null; worldMap?.Select(null); worldMap?.ShowBox(null); },
             Running = mapRunning ? () => session.Speed == Speed.Paused ? "Paused" + (said!.Text != "" ? " \u00b7 " + said.Text : "") : (int)session.Speed + "x" : null,
         };
         AddChild(worldMap);
+        SelectNow();
     }
 
     bool mapRunning;                    // time runs while the world map is open (step 49)
     double mapRefresh;
     List<CaravanId> mapParties = new(); // the expedition of each party on the map, in order
+    CaravanId? selectedParty;           // the party selected on the world map (step 54), if it is still out
+
+    // The selected party's place among the parties on the map, as the map is drawn again (parties come and go).
+    void SelectNow()
+    {
+        int index = selectedParty is CaravanId id ? mapParties.IndexOf(id) : -1;
+        if (index < 0)
+            selectedParty = null;
+        worldMap?.Select(index < 0 ? null : index);
+    }
 
     // The colony's markers as they are now: where its expeditions head, and its parties on the road.
     (List<(int X, int Y, bool Reached)>, List<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead, PartyLook Look)>) MapMarkersNow()
@@ -490,12 +504,22 @@ public partial class ColonyScreen : Node
         if (worldMap == null || index >= mapParties.Count || Home.Work!.Expeditions.FirstOrDefault(x => x.Id == mapParties[index]) is not Expedition e)
             return;
         var id = e.Id;
+        selectedParty = id;                             // selected (step 54): a right click on a cell gives it orders
+        SelectNow();
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 8);
         column.AddChild(Ledger.Label(e.Name, 18));
         column.AddChild(Words(StageWords(e), 13));
+        column.AddChild(Words("Right-click a cell to send it there.", 12));
         var buttons = new HBoxContainer();
         buttons.AddThemeConstantOverride("separation", 8);
+        // Waiting on the world map ("Go here", step 54): it can make camp where it is.
+        if (e.Stage == ExpeditionStage.There && Home.VisitOf(id) == null && e.WalkingOut == null)
+        {
+            var camp = new Button { Text = "Make camp here", TooltipText = "Go onto this cell's own map, at the edge it came from" };
+            camp.Pressed += () => { Tell(Home.Work!.MakeCamp(id) ?? e.Name + " makes camp."); worldMap?.ShowBox(null); };
+            buttons.AddChild(camp);
+        }
         var on = new Button { Text = "Send on to\u2026", TooltipText = "Pick another cell for it to go on to, without coming home first" };
         on.Pressed += () => { CloseWorldMap(); PickSendOn(id); };
         var back = new Button { Text = "Call back", Disabled = e.Stage == ExpeditionStage.Homeward, TooltipText = "It walks home the way it came" };
@@ -513,8 +537,41 @@ public partial class ColonyScreen : Node
     // cell clicked sends it on, after asking if its food or water would not last.
     void PickSendOn(CaravanId id)
     {
+        OpenWorldMap(cell => AskSendOn(id, cell, camp: true), cell => DescribeSendOn(id, cell));
+    }
+
+    // A right click on a cell of the world map (step 54, library Review 63 G4): with a party selected, a small menu of
+    // orders: "Go here" (it waits there on the world map) and "Make camp here" (onto the site's map). On the cell it is
+    // waiting in, "Make camp here" makes camp at once.
+    void OrderAt((int X, int Y) cell, Vector2 at)
+    {
+        if (worldMap == null || selectedParty is not CaravanId id || Home.Work!.Expeditions.FirstOrDefault(x => x.Id == id) is not Expedition e)
+            return;
+        var menu = new PopupMenu { ProcessMode = ProcessModeEnum.Always };
+        bool here = e.Cell == cell && e.Stage == ExpeditionStage.There;
+        menu.AddItem("Go here", 0);
+        menu.AddItem("Make camp here", 1);
+        menu.SetItemDisabled(0, here);
+        menu.SetItemDisabled(1, here && Home.VisitOf(id) != null);
+        menu.SetItemTooltip(0, "Walk to (" + cell.X + ", " + cell.Y + ") and wait there on the world map");
+        menu.SetItemTooltip(1, "Walk to (" + cell.X + ", " + cell.Y + ") and go onto its own map, at the edge it comes from");
+        menu.IdPressed += choice =>
+        {
+            if (here && choice == 1)
+                Tell(Home.Work.MakeCamp(id) ?? e.Name + " makes camp.");
+            else
+                AskSendOn(id, cell, camp: choice == 1);
+        };
+        menu.PopupHide += menu.QueueFree;
+        AddChild(menu);
+        menu.Popup(new Rect2I((Vector2I)GetViewport().GetMousePosition(), Vector2I.Zero));
+    }
+
+    // Sends a party on to `cell` (to make camp there, or to wait there on the world map), after asking if its food or
+    // water would not last (step 49).
+    void AskSendOn(CaravanId id, (int X, int Y) cell, bool camp)
+    {
         var work = Home.Work!;
-        OpenWorldMap(cell =>
         {
             var (plan, why) = work.SendOnPlan(id, cell);
             if (plan == null)
@@ -525,7 +582,7 @@ public partial class ColonyScreen : Node
             string name = work.Expeditions.First(x => x.Id == id).Name;
             if (plan.Short is not string what)
             {
-                Tell(work.SendOn(id, cell) ?? name + " is sent on to (" + cell.X + ", " + cell.Y + ").");
+                Tell(work.SendOn(id, cell, camp) ?? name + " is sent on to (" + cell.X + ", " + cell.Y + ").");
                 return;
             }
             var ask = new ConfirmationDialog
@@ -536,12 +593,12 @@ public partial class ColonyScreen : Node
                              + " days' worth. It will turn home when its " + what + " is down to the way home.",
                 OkButtonText = "Send it on", CancelButtonText = "Not now", ProcessMode = ProcessModeEnum.Always,
             };
-            ask.Confirmed += () => Tell(work.SendOn(id, cell) ?? name + " is sent on to (" + cell.X + ", " + cell.Y + ").");
+            ask.Confirmed += () => Tell(work.SendOn(id, cell, camp) ?? name + " is sent on to (" + cell.X + ", " + cell.Y + ").");
             ask.Confirmed += ask.QueueFree;
             ask.Canceled += ask.QueueFree;
             AddChild(ask);
             ask.PopupCentered();
-        }, cell => DescribeSendOn(id, cell));
+        }
     }
 
     // What a cell means for sending a party on: the days on from where it is, and home from there.

@@ -70,8 +70,10 @@ public class TravelTests
         RunUntil(colony, () => e.Stage == ExpeditionStage.There, 6 * 24);
         Assert.Null(colony.Work!.CallBack(e.Id));
         Assert.Equal(ExpeditionStage.Homeward, e.Stage);
+        SavesAndLoadsTheSame(colony);                            // (walking off the site: step 54)
+        WalkingOff.Off(colony, e);
         SavesAndLoadsTheSame(colony);
-        Assert.Contains(colony.Work.Journal, j => j.Text == "reached (50, 55) and made camp.");
+        Assert.Contains(colony.Work.Journal, j => j.Text == "reached (50, 55) and waits at the west edge of the site.");
         Assert.Contains(Omyze(world), colony.Knowledge.Towns);
         Assert.True(colony.Work.Away.Sum(w => colony.Stocks[w.Arms].Count("ration")) < carried, "they ate on the way");
         Assert.Contains(colony.Work.Told, n => n.Text.Contains("found Omyze"));

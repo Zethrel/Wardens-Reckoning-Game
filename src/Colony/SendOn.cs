@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Zethrel. All rights reserved. See LICENSE.
+using WardensReckoning.World;
+
 namespace WardensReckoning.Colony;
 
 /// <summary>What sending a party on to a new cell would take (step 49, `Work.SendOnPlan`): the days of the new way
@@ -75,14 +77,17 @@ public sealed partial class Work
         return (new SendOnPlan(outDays, homeDays, food, water, @short), null);
     }
 
-    /// <summary>Sends expedition `id` on to `to` (step 49, library Review 61 X2). Returns why not, or null.</summary>
-    public string? SendOn(CaravanId id, (int X, int Y) to)
+    /// <summary>Sends expedition `id` on to `to` (step 49, library Review 61 X2): to make camp there (onto the site's
+    /// map, "Make camp here"), or, with `camp` false, to wait there on the world map ("Go here", step 54, library Review
+    /// 63 G4). Returns why not, or null.</summary>
+    public string? SendOn(CaravanId id, (int X, int Y) to, bool camp = true)
     {
         var (plan, why) = SendOnPlan(id, to);
         if (plan == null)
             return why;
         var e = expeditions[id.Value];
-        Leave(e);                                       // off its site's map first, if it is on one
+        StartWalkingOut(e);                             // off its site's map first, if it is on one (step 54: by an edge)
+        e.Camp = camp;
         var trail = Trail(e);
         var way = FindWay(trail[^1], to)!;
         e.Way = trail.Concat(way.Skip(1)).ToList();
@@ -92,7 +97,25 @@ public sealed partial class Work
         e.Stage = ExpeditionStage.Away;
         double used = e.Left is long left ? (colony.Now.Tick - left) / (double)Calendar.TicksPerDay : 0;
         e.PlannedDays = (int)Math.Ceiling(used + plan.OutDays + plan.HomeDays) + e.MarginDays;
-        Log(e, "was sent on to (" + to.X + ", " + to.Y + ").");
+        Log(e, "was sent on to (" + to.X + ", " + to.Y + ")" + (camp ? "." : ", to wait there."));
+        return null;
+    }
+
+    /// <summary>A party waiting on the world map where it went ("Go here") makes camp there: onto the site's map (step
+    /// 54, library Review 63 G4, "Make camp here" on its own cell). Returns why not, or null.</summary>
+    public string? MakeCamp(CaravanId id)
+    {
+        if (!expeditions.TryGetValue(id.Value, out var e))
+            throw new ArgumentException("no expedition " + id.Value, nameof(id));
+        if (colony.VisitOf(id) != null)
+            return e.Name + " has made camp there already.";
+        if (e.Stage != ExpeditionStage.There || e.Way.Count == 0)
+            return e.Name + " is not waiting there.";
+        if (WorldMap is not ExportedWorld world || content.Local.Ground.Count == 0)
+            return "Sites can't be made on this world.";
+        e.Camp = true;
+        Visit(e, world);
+        TurnHomeIfNeeded(e);
         return null;
     }
 }

@@ -77,7 +77,9 @@ public class SendOnTests
         Assert.True(plan != null, why);
         Assert.True(plan!.OutDays > 0 && plan.HomeDays > plan.OutDays);
         Assert.Null(colony.Work.SendOn(e.Id, to));
-        Assert.Null(colony.VisitOf(e.Id));
+        Assert.NotNull(colony.VisitOf(e.Id));                     // it walks off the site first (step 54)
+        Assert.Equal(ColonySave.Text(colony), ColonySave.Text(ColonySave.Read(ColonySave.Text(colony), Real)));
+        WalkingOff.Off(colony, e);
         Assert.Equal(ExpeditionStage.Away, e.Stage);
         Assert.Equal(to, e.Destination);
         Assert.Equal(2, colony.Work.Away.Count);

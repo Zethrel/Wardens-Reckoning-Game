@@ -78,6 +78,16 @@ public partial class MapScreen : Node
     /// <summary>Called when a party's marker is clicked (step 49): its place in `Parties`. Only from a colony.</summary>
     public Action<int>? PartyPicked { get; init; }
 
+    /// <summary>Called when a cell is right-clicked (step 54, library Review 63 G4): the cell and the screen point.
+    /// Only from a colony.</summary>
+    public Action<(int X, int Y), Vector2>? CellOrdered { get; init; }
+
+    /// <summary>Called when the player clicks where there is nothing to click (step 54: the selection is dropped).</summary>
+    public Action? NothingClicked { get; init; }
+
+    /// <summary>Selects the party at `index` in `Parties` (drawn with brackets), or none.</summary>
+    public void Select(int? index) => map.SelectedParty = index;
+
     /// <summary>The words for the bar while time runs on the map (step 49): the speed, and why it paused. Null: the
     /// map pauses the game, as before.</summary>
     public Func<string>? Running { get; init; }
@@ -222,6 +232,10 @@ public partial class MapScreen : Node
         map.TownClicked += town => { if (whole && town.Faction is int f) OpenFaction(f); };
         if (PartyPicked != null && Pick == null)
             map.PartyClicked += i => PartyPicked(i);
+        if (CellOrdered != null && Pick == null)
+            map.CellRightClicked += (cell, at) => CellOrdered(cell, at);
+        if (NothingClicked != null && Pick == null)
+            map.ClickedNothing += () => NothingClicked();
         if (back == null)
             map.SiteClicked += OpenSite;
         view.AddChild(map);

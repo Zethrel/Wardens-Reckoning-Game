@@ -221,18 +221,17 @@ public sealed partial class Work
         {
             if (WorldMap is not ExportedWorld world || KmPerCell is not double km || expedition.Way.Count == 0)
                 continue;                                   // no world: they wait, as in step 44b1
-            if (colony.VisitOf(expedition.Id) != null)
+            if (colony.VisitOf(expedition.Id) is Colony site)
             {
+                // Leaving the site's map: walking to its edge (step 54, library Review 63 G1).
+                if (expedition.WalkingOut is long since)
+                {
+                    WalkOut(expedition, site, since);
+                    continue;
+                }
                 // On the site's map, living there (step 44c2b): it leaves by itself if a threat is seen nearby (step
                 // 50, library Review 62 F2), or when WhyHome says so.
-                if (ThreatNearSite(expedition) is var (number, tx, ty, kind))
-                {
-                    expedition.ThreatsSeen.Add(number);
-                    Log(expedition, "saw signs of a " + kind + " near (" + tx + ", " + ty + ") and left: a threat was seen nearby.");
-                    TurnHome(expedition);
-                }
-                else
-                    TurnHomeIfNeeded(expedition);
+                LeaveIfThreatened(expedition);
                 continue;
             }
             var party = expedition.Members.Select(m => away[m.Value]).ToList();
@@ -257,7 +256,12 @@ public sealed partial class Work
                     Recover(w);
                 w.NextThink = long.MaxValue;               // (a need turning critical urged them: nothing to decide away)
             }
-            if (expedition.Stage == ExpeditionStage.There || expedition.Camping || party.Any(w => w.Collapsed != null))
+            if (expedition.Stage == ExpeditionStage.There)
+            {
+                LeaveIfThreatened(expedition);              // waiting on the world map ("Go here", step 54)
+                continue;
+            }
+            if (expedition.Camping || party.Any(w => w.Collapsed != null))
                 continue;
             // Walking: the day's pace, over the daylight hours, slowed by the cell they go into.
             var next = expedition.Way[expedition.At + 1];
@@ -331,6 +335,20 @@ public sealed partial class Work
                 Log(expedition, "saw signs of a " + kind + " near (" + x + ", " + y + ") and went round it.");
     }
 
+    // A party at its place (on the site's map, or waiting on the world map) leaves by itself if a threat is seen nearby
+    // (step 50, library Review 62 F2), or when WhyHome says so.
+    void LeaveIfThreatened(Expedition expedition)
+    {
+        if (ThreatNearSite(expedition) is var (number, tx, ty, kind))
+        {
+            expedition.ThreatsSeen.Add(number);
+            Log(expedition, "saw signs of a " + kind + " near (" + tx + ", " + ty + ") and left: a threat was seen nearby.");
+            TurnHome(expedition);
+        }
+        else
+            TurnHomeIfNeeded(expedition);
+    }
+
     /// <summary>A threat awake in the world within sight of a party's site (step 50, library Review 62 F2: the same
     /// reach as on the road, expedition_sight_cells and one more), the lowest-numbered; null if none.</summary>
     public (int Number, int X, int Y, string Kind)? ThreatNearSite(Expedition expedition)
@@ -354,6 +372,14 @@ public sealed partial class Work
             foreach (var m in expedition.Members)
                 Urge(workers[m.Value]);
             Log(expedition, "is back.");
+            return;
+        }
+        if (!expedition.Camp)
+        {
+            // "Go here" (step 54, library Review 63 G4): it waits there, on the world map.
+            expedition.Stage = ExpeditionStage.There;
+            Log(expedition, "reached (" + expedition.Destination.X + ", " + expedition.Destination.Y + ") and waits there.");
+            TurnHomeIfNeeded(expedition);
             return;
         }
         if (WorldMap is ExportedWorld world && content.Local.Ground.Count > 0)
@@ -413,17 +439,17 @@ public sealed partial class Work
         }
     }
 
-    // Called back on the world map: the way they came, back from where they are (leaving the site's map first, if
-    // they are on it).
+    // Called back on the world map: the way they came, back from where they are (walking off the site's map first, if
+    // they are on it: step 54).
     void TurnHome(Expedition expedition)
     {
-        Leave(expedition);
+        StartWalkingOut(expedition);
         var back = expedition.Way.Take(expedition.At + 1).Reverse().ToList();
         expedition.Way = back;
         expedition.At = 0;
         expedition.Along = 0;
         expedition.Stage = ExpeditionStage.Homeward;
-        if (back.Count == 1)
+        if (back.Count == 1 && colony.VisitOf(expedition.Id) == null)
             Arrive(expedition);                             // still at the colony's cell: straight in
     }
 }

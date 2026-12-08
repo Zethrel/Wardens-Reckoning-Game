@@ -69,6 +69,7 @@ public class KeptSiteTests
     {
         var (colony, e) = There();
         Assert.Null(colony.Work!.CallBack(e.Id));
+        WalkingOff.Off(colony, e);
         Assert.Empty(colony.KeptSites);
     }
 
@@ -79,6 +80,7 @@ public class KeptSiteTests
         var site = colony.VisitOf(e.Id)!;
         Cache(site);
         Assert.Null(colony.Work!.CallBack(e.Id));
+        WalkingOff.Off(colony, e);
         Assert.Same(site, colony.KeptSites[e.Destination]);
         Assert.Contains(colony.Work.Journal, j => j.Text.StartsWith("left its camp at (" + e.Destination.X + ", 55)"));
         long left = site.Now.Tick;
@@ -100,6 +102,7 @@ public class KeptSiteTests
         GoodsAddUp(colony);
         // Leaving again keeps it again; and it is saved and loaded with the colony, exactly.
         Assert.Null(colony.Work.CallBack(again.Id));
+        WalkingOff.Off(colony, again);
         Assert.Same(site, colony.KeptSites[e.Destination]);
         string text = ColonySave.Text(colony);
         var loaded = ColonySave.Read(text, Real);
@@ -117,13 +120,27 @@ public class KeptSiteTests
         var tree = Enumerable.Range(0, ground.Height).SelectMany(y => Enumerable.Range(0, ground.Width).Select(x => (x, y)))
             .Where(c => site.Work!.CheckFell(c.x, c.y).Ok)
             .OrderBy(c => Math.Abs(c.x - ground.Width / 2) + Math.Abs(c.y - ground.Height / 2)).First();
-        Assert.NotNull(site.Work!.Fell(tree.x, tree.y).Project);
-        for (int m = 0; m < 30 * 60 && site.Stocks.Total("timber") == 0; m++)
-            colony.Run(Calendar.TicksPerMinute);
-        Assert.True(site.Stocks.Total("timber") > 0, e.Stage + " | " + string.Join(" | ", colony.Work!.Journal.Select(j => j.Text))
-            + " | " + string.Join(" | ", site.Work!.Workers.Select(w => w.Name + ": " + site.Work.Doing(w.Id))) + " | " + colony.Now.Shown(0));
+        site.Work!.ReleaseAll();                                    // (they arrive waiting under command: step 54)
+        Assert.NotNull(site.Work.Fell(tree.x, tree.y).Project);
+        RunUntil(colony, () => site.Stocks.Total("timber") > 0, 30);      // (it may arrive at night: a day and more)
         Assert.Null(colony.Work!.CallBack(e.Id));
+        WalkingOff.Off(colony, e);
         Assert.Same(site, colony.KeptSites[e.Destination]);
+        var lying = site.Stocks.Inventories.Single(i => i.Count("timber") > 0);
+        // Home, and back again (with more food at home: the test colony's own would run out before the second trip).
+        var carts = colony.Stocks.Inventories.First(i => i.Covered);
+        colony.Stocks.Arrive(colony.Ids.Next<OperationId>(), colony.Now.Tick, carts.Id, "ration", 60);
+        RunUntil(colony, () => colony.Work.Expeditions.Count == 0, 7 * 24);
+        var place = colony.Work.MeetingPlaces.First();
+        var ids = colony.Work.Workers.Take(2).Select(w => w.Id).ToList();
+        var (again, why) = colony.Work.PlanExpedition(ids, e.Destination, new Dictionary<string, int> { ["ration"] = 20, ["water"] = 40 }, 2, true, place.Id);
+        Assert.True(again != null, why);
+        RunUntil(colony, () => again!.Stage == ExpeditionStage.There, 6 * 24);
+        // The same site: the tree still felled, its timber where it fell.
+        Assert.Same(site, colony.VisitOf(again!.Id));
+        Assert.Null(site.Ground!.ObstacleAt(tree.x, tree.y));
+        Assert.Same(lying, site.Stocks.Inventories.Single(i => i.Count("timber") > 0 || i == lying));
+        Assert.Equal(tree, Ground.TileOf(lying.X, lying.Y));
     }
 
     [Fact]
@@ -132,6 +149,7 @@ public class KeptSiteTests
         var (colony, e) = There();
         Cache(colony.VisitOf(e.Id)!);
         colony.Work!.CallBack(e.Id);
+        WalkingOff.Off(colony, e);
         var site = colony.KeptSites[e.Destination];
         // As if it had been left the kept days and a minute ago (its clock set back; nothing else needs to run).
         site.SetNow(new Moment(colony.Now.Tick - Real.KeptSiteDays * (long)Calendar.TicksPerDay - Calendar.TicksPerMinute));
@@ -157,6 +175,7 @@ public class KeptSiteTests
         var site = colony.VisitOf(e.Id)!;
         Cache(site);
         colony.Work.CallBack(e.Id);
+        WalkingOff.Off(colony, e);
         site.Site = at;
         site.SetNow(new Moment(colony.Now.Tick - 30L * Calendar.TicksPerDay));
         var (spoiled, taken) = colony.Work.CatchUp(site, world);
@@ -178,8 +197,8 @@ public class KeptSiteTests
         var game = colony.World!;
         game.Threats.Add(new Threat { Name = "Test", Kind = "wyrm_nest", X = e.Destination.X + 2, Y = 55, Risen = game.Year });
         colony.Run(Calendar.TicksPerMinute);
-        Assert.Null(colony.VisitOf(e.Id));
         Assert.Equal(ExpeditionStage.Homeward, e.Stage);
+        WalkingOff.Off(colony, e);
         Assert.Contains(colony.Work!.Journal, j => j.Text.EndsWith("and left: a threat was seen nearby."));
         Assert.Contains(game.Threats.Count - 1, e.ThreatsSeen);
     }
@@ -190,6 +209,7 @@ public class KeptSiteTests
         var (colony, e) = There();
         Cache(colony.VisitOf(e.Id)!);
         colony.Work!.CallBack(e.Id);
+        WalkingOff.Off(colony, e);
         var save = ColonySave.Write(colony);
         save["kept_sites"]![0]!["now"] = colony.Now.Tick + 60;
         Assert.Throws<ColonySaveException>(() => ColonySave.Read(save.ToJsonString(), Real, acceptChanged: true));

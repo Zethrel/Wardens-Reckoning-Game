@@ -15,11 +15,13 @@ namespace WardensReckoning.Colony;
 ///
 /// **Moving between the two.** A colonist is moved, not copied: taken out of the one colony's work and put into the
 /// other's, with their arms (Stocks.Hand and Stocks.Take, so each colony's ledger says the goods left or arrived).
-/// They arrive in the clearing at the middle of the site's map.
+/// They arrive at the edge of the site's map they came from, and wait there under command (step 54, library Review 63
+/// G1).
 ///
-/// **Leaving.** Called back, or when its days are used up or its food or water is down to the way home (WhyHome),
-/// the party leaves the site with whatever it carries (`Leave`), and walks home across the world map. The visit is
-/// over: what was put down there stays behind, and the site's map is made again, the same, the next time.
+/// **Leaving.** Called back, sent on, or when its days are used up or its food or water is down to the way home
+/// (WhyHome), the party walks to the edge toward its next step (step 54, `WalkOut`), then leaves the site with whatever
+/// it carries (`Leave`), and walks on across the world map. What was put down there stays behind; the site is kept for
+/// a while if anything is left there (step 50, library Review 62 F1).
 /// </summary>
 public sealed partial class Work
 {
@@ -80,6 +82,11 @@ public sealed partial class Work
         if (map != null && map.FreshWater && Founding.Bank(ground, map, mx, my, used) is var (bx, by))
             siteWork.AddSpring(bx + 0.5, by + 0.5, Founding.WaterName(map.Water), kind: Founding.KindOf(map.Water));
         colony.AddVisit(expedition.Id, site);
+        // They come in at the edge facing the way they came (step 54, library Review 63 G1): the side of the map the
+        // last step on the world map came from, on open ground that connects to the middle. With no step to tell (a
+        // party waiting in the cell, told to make camp), in the middle.
+        var (dx, dy) = expedition.At > 0 ? WorldStep(expedition.Way[expedition.At - 1], expedition.Way[expedition.At]) : (0, 0);
+        var (ex, ey) = (dx, dy) == (0, 0) ? (mx, my) : EdgePoint(ground, -dx, -dy);
         var operation = colony.Ids.Next<OperationId>();
         foreach (var member in expedition.Members)
         {
@@ -87,16 +94,96 @@ public sealed partial class Work
             away.Remove(member.Value);
             var arms = Stocks.Hand(operation, colony.Now.Tick, w.Arms);
             site.Stocks.Take(operation, colony.Now.Tick, arms);
-            var (x, y) = Founding.OpenNear(ground, mx, my, used);
+            var (x, y) = OpenNearReaching(ground, ex, ey, used, mx, my);
             w.Expedition = null;                        // there, it is their colony (home keeps the expedition)
             siteWork.Join(w, x + 0.5, y + 0.5);
+            // They wait where they came in, under command, until the player moves them or lets them go (G1).
+            siteWork.TakeCommand(w.Id);
         }
         expedition.Camping = false;
         expedition.Stage = ExpeditionStage.There;
         siteWork.Asks();
-        Log(expedition, "reached (" + cx + ", " + cy + ") and made camp.");
+        Log(expedition, "reached (" + cx + ", " + cy + ")" + ((dx, dy) == (0, 0) ? " and waits in the middle of the site." : " and waits at the " + SideName(-dx, -dy) + " edge of the site."));
         if (found != "")
             Log(expedition, found);
+        Tell(expedition.Name + " waits under command where it came in: move them, or release them to make camp.");
+    }
+
+    // ---- Edges (step 54, library Review 63 G1) -----------------------------------------------------------------------
+
+    /// <summary>How long a party walking off its site may take before it leaves where it stands (step 54): 3 hours.</summary>
+    public const int WalkOutTicks = 3 * Calendar.TicksPerHour;
+
+    // A party on its site's map starts walking off it: from the next minute it walks to the edge (WalkOut). Nothing
+    // happens to a party not on a site's map; one already walking goes on (to the edge of its new way, if that changed).
+    void StartWalkingOut(Expedition expedition)
+    {
+        if (colony.VisitOf(expedition.Id) != null)
+            expedition.WalkingOut ??= colony.Now.Tick;
+    }
+
+    // Each minute while a party walks off its site (step 54, Review 63 G1): each member, under command, is sent to the
+    // edge toward its next step on the world map (the middle of that side, or its corner for a slant). Once everyone is
+    // there (within SpreadTiles and one of it) or cannot reach it, or after WalkOutTicks, the party leaves (Leave). A
+    // member out of command (collapsed, or a need at the command limit) is taken under command again when they can be.
+    void WalkOut(Expedition expedition, Colony site, long since)
+    {
+        var siteWork = site.Work!;
+        var ground = site.Ground!;
+        var (dx, dy) = expedition.At + 1 < expedition.Way.Count ? WorldStep(expedition.Way[expedition.At], expedition.Way[expedition.At + 1]) : (0, 1);
+        var (px, py) = EdgePoint(ground, dx, dy);
+        var (ox, oy) = Founding.OpenNear(ground, px, py, new HashSet<(int, int)>());
+        bool Near(double x, double y) => Math.Max(Math.Abs(Math.Floor(x) - ox), Math.Abs(Math.Floor(y) - oy)) <= SpreadTiles + 1;
+        bool all = true;
+        foreach (var member in expedition.Members)
+        {
+            var w = siteWork.workers[member.Value];
+            var (tx, ty) = Ground.TileOf(w.X, w.Y);
+            if (Near(w.X, w.Y) || !ground.CanReach(tx, ty, ox, oy))
+                continue;                                   // there, or cannot get there: leaves from where they stand
+            all = false;
+            if (w.Collapsed != null || w.CommandSince == null && siteWork.TakeCommand(w.Id) != null)
+                continue;                                   // cannot walk now
+            if (w.CommandTo is not var (cx, cy) || !Near(cx, cy))
+                siteWork.Send(new[] { w.Id }, ox, oy);
+        }
+        if (all || colony.Now.Tick - since >= WalkOutTicks)
+        {
+            expedition.WalkingOut = null;
+            Leave(expedition);
+            if (expedition.Stage == ExpeditionStage.Homeward && expedition.Way.Count == 1)
+                Arrive(expedition);
+        }
+    }
+
+    /// <summary>The direction of a step on the world map from one cell to the next: each of x and y -1, 0 or 1.</summary>
+    internal static (int Dx, int Dy) WorldStep((int X, int Y) from, (int X, int Y) to) => (Math.Sign(to.X - from.X), Math.Sign(to.Y - from.Y));
+
+    /// <summary>The side of a map in direction (dx, dy): "north", "south-east" and so on (north is up, y smaller).</summary>
+    internal static string SideName(int dx, int dy)
+    {
+        string ns = dy < 0 ? "north" : dy > 0 ? "south" : "", we = dx < 0 ? "west" : dx > 0 ? "east" : "";
+        return ns != "" && we != "" ? ns + "-" + we : ns + we;
+    }
+
+    /// <summary>The tile at the middle of the side of `ground` in direction (dx, dy), or its corner for a slant.</summary>
+    internal static (int X, int Y) EdgePoint(Ground ground, int dx, int dy) =>
+        (dx < 0 ? 0 : dx > 0 ? ground.Width - 1 : ground.Width / 2, dy < 0 ? 0 : dy > 0 ? ground.Height - 1 : ground.Height / 2);
+
+    // The open tile nearest (x, y), not yet used, from which (gx, gy) can be reached on foot (so nobody arrives on a
+    // patch cut off by water); if there is none, the nearest open one (Founding.OpenNear).
+    static (int X, int Y) OpenNearReaching(Ground ground, int x, int y, HashSet<(int, int)> used, int gx, int gy)
+    {
+        for (int r = 0; r < Math.Max(ground.Width, ground.Height); r++)
+            for (int ty = y - r; ty <= y + r; ty++)
+                for (int tx = x - r; tx <= x + r; tx++)
+                    if (Math.Max(Math.Abs(tx - x), Math.Abs(ty - y)) == r && ground.Open(tx, ty) && !used.Contains((tx, ty))
+                        && ground.CanReach(tx, ty, gx, gy))
+                    {
+                        used.Add((tx, ty));
+                        return (tx, ty);
+                    }
+        return Founding.OpenNear(ground, x, y, used);
     }
 
     static string Counted(int units, string what) => units == 0 ? "" : units + (units == 1 ? " thing " : " things ") + what;

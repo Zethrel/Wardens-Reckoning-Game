@@ -108,7 +108,10 @@ public static class ColonySave
     // expedition's entries follow its name.
     // 41 (step 50, library Review 62 F1): "kept_sites" (each a colony save of its own: a site a party left, paused at
     // the moment it left, its cell in its "world"."site"); the ledger's change "Taken".
-    public const int Version = 41;
+    // 42 (step 54, library Review 63): an expedition gains "camp" (true: it makes camp where it heads; false: it waits
+    // there on the world map) and "walking_out" (the tick its party began walking off its site's map, or null); a party
+    // walking off its site has a visit while on its way (away or homeward).
+    public const int Version = 42;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -288,6 +291,7 @@ public static class ColonySave
                 ["planned"] = e.Planned, ["left"] = e.Left,
                 ["way"] = new JsonArray(e.Way.Select(c => (JsonNode?)new JsonArray(c.X, c.Y)).ToArray()),
                 ["at"] = e.At, ["along"] = e.Along, ["camping"] = e.Camping, ["planned_days"] = e.PlannedDays,
+                ["camp"] = e.Camp, ["walking_out"] = e.WalkingOut,
                 ["threats_seen"] = new JsonArray(e.ThreatsSeen.Select(n => (JsonNode?)n).ToArray()),
             }).ToArray()),
             ["news"] = new JsonArray(work.Told.Select(n => (JsonNode?)new JsonArray(n.Tick, n.Text)).ToArray()),
@@ -1267,8 +1271,12 @@ public static class ColonySave
                     throw new ColonySaveException(at + ": planned and left are not after now, in order, and left only once it has gone (away, or back)");
                 // Its members are away exactly when it is, except at its site (step 44c2b): then they are all there.
                 bool visiting = colony.VisitOf(new CaravanId(id)) != null;
-                if (visiting && stage != ExpeditionStage.There)
-                    throw new ColonySaveException(at + " has a visit, so it is there");
+                // Walking off its site (step 54): it has a visit, and is on its way on (away) or home.
+                long? walkingOut = o["walking_out"] is null ? null : Number(o["walking_out"], at + ".walking_out");
+                if (visiting && stage != ExpeditionStage.There && walkingOut == null
+                    || walkingOut != null && (!visiting || walkingOut > colony.Now.Tick || stage is not (ExpeditionStage.Away or ExpeditionStage.Homeward or ExpeditionStage.There)))
+                    throw new ColonySaveException(at + " has a visit but is neither there nor walking off it, or walks off a site it is not on");
+                bool campThere = o["camp"] is JsonValue cpv && cpv.TryGetValue(out bool cp) ? cp : throw new ColonySaveException(at + ".camp is not true or false");
                 foreach (var m in members)
                     if (expWork.Away.Any(x => x.Id == m) != (stage is ExpeditionStage.Away or ExpeditionStage.There or ExpeditionStage.Homeward && !visiting))
                         throw new ColonySaveException(at + ": its members are away exactly when it is");
@@ -1307,6 +1315,7 @@ public static class ColonySave
                     MarginDays = (int)margin, DaylightOnly = daylight, MeetingPlace = new BuildingId(meeting), Pack = new InventoryId(pack),
                     Stage = stage, Edge = edge, EdgeTile = tile, Planned = planned, Left = left,
                     Way = way, At = (int)wayAt, Along = along, Camping = camping, PlannedDays = (int)plannedDays,
+                    Camp = campThere, WalkingOut = walkingOut,
                 };
                 made.ThreatsSeen.UnionWith(threatsSeen);
                 expWork.Put(made);

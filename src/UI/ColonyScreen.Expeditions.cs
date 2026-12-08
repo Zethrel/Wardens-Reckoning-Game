@@ -299,6 +299,8 @@ public partial class ColonyScreen
     string StageWords(Expedition e)
     {
         string place = Home.Work!.MeetingPlaces.FirstOrDefault(m => m.Id == e.MeetingPlace)?.Name ?? "the meeting place";
+        if (e.WalkingOut != null)
+            return "walking off its site to the edge, then " + (e.Stage == ExpeditionStage.Homeward ? "home" : "on to (" + e.Destination.X + ", " + e.Destination.Y + ")");
         return e.Stage switch
         {
             ExpeditionStage.Packing => "packing at " + place + " (" + string.Join(", ", e.Supplies.Select(s =>
@@ -308,7 +310,7 @@ public partial class ColonyScreen
             ExpeditionStage.Away => OnTheRoad(e, "on the way"),
             ExpeditionStage.There => Home.VisitOf(e.Id) != null
                 ? "at its site, (" + e.Destination.X + ", " + e.Destination.Y + "): see it with the maps button on the bar"
-                : "there, at (" + e.Destination.X + ", " + e.Destination.Y + "), waiting",
+                : "there, at (" + e.Destination.X + ", " + e.Destination.Y + "), waiting on the world map",
             ExpeditionStage.Homeward => OnTheRoad(e, "on the way home"),
             _ => "coming back to " + place,
         };

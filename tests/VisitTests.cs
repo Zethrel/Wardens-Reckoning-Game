@@ -62,9 +62,11 @@ public class VisitTests
         Assert.Empty(colony.Work!.Away);
         Assert.Equal(members, site.Work!.Workers.Select(w => w.Id).OrderBy(i => i.Value).ToList());
         Assert.All(site.Work.Workers, w => Assert.Null(w.Expedition));
-        Assert.Contains(colony.Work.Journal, j => j.Text == "reached (" + e.Destination.X + ", 55) and made camp.");
-        // They arrive in the clearing at the middle.
-        Assert.All(site.Work.Workers, w => Assert.InRange(Math.Abs(w.X - site.Ground.Width / 2.0), 0, Real.Local.Clearing));
+        Assert.Contains(colony.Work.Journal, j => j.Text == "reached (" + e.Destination.X + ", 55) and waits at the west edge of the site.");
+        // They arrive at the edge they came from (step 54, library Review 63 G1: from the west), and wait there under
+        // command.
+        Assert.All(site.Work.Workers, w => Assert.InRange(w.X, 0, Work.SpreadTiles + 2));
+        Assert.All(site.Work.Workers, w => Assert.NotNull(w.CommandSince));
         int rations = site.Work.Workers.Sum(w => site.Stocks[w.Arms].Count("ration"));
         GoodsAddUp(colony);
         colony.Run(12 * Calendar.TicksPerHour);
@@ -108,11 +110,11 @@ public class VisitTests
         var site = colony.VisitOf(e.Id)!;
         int rations = site.Work!.Workers.Sum(w => site.Stocks[w.Arms].Count("ration"));
         Assert.Null(colony.Work!.CallBack(e.Id));
-        Assert.Null(colony.VisitOf(e.Id));
         Assert.Equal(ExpeditionStage.Homeward, e.Stage);
+        WalkingOff.Off(colony, e);
         Assert.Equal(2, colony.Work.Away.Count);
         Assert.All(colony.Work.Away, w => Assert.Equal(e.Id, w.Expedition));
-        Assert.Equal(rations, colony.Work.Away.Sum(w => colony.Stocks[w.Arms].Count("ration")));
+        Assert.True(colony.Work.Away.Sum(w => colony.Stocks[w.Arms].Count("ration")) <= rations);   // (they may eat on the way out)
         GoodsAddUp(colony);
         Assert.Equal(ColonySave.Text(colony), ColonySave.Text(ColonySave.Read(ColonySave.Text(colony), Real)));
         RunUntil(colony, () => colony.Work.Expeditions.Count == 0, 7 * 24);
@@ -126,7 +128,7 @@ public class VisitTests
         var (colony, e) = Out(margin: 1);
         RunUntil(colony, () => e.Stage == ExpeditionStage.There, 6 * 24);
         RunUntil(colony, () => e.Stage == ExpeditionStage.Homeward, 3 * 24);
-        Assert.Null(colony.VisitOf(e.Id));
+        WalkingOff.Off(colony, e);
         Assert.Contains(colony.Work!.Journal, j => j.Text.StartsWith("turned home: "));
     }
 }
