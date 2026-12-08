@@ -120,6 +120,33 @@ public partial class MapScreen : Node
         partyBox = panel;
     }
 
+    /// <summary>
+    /// Shows a small menu (step 54b, the order menu) with its top left corner at screen point `at`, kept on screen; any
+    /// menu shown before goes. It is a plain panel on the map's own layer, not a Godot popup window: a popup keeps the
+    /// click that closes it, so the next right click on the map was lost (the maintainer's check of 08-12-2026).
+    /// Esc or a left click on the map closes it (CloseMenu).
+    /// </summary>
+    public void ShowMenu(Control content, Vector2 at)
+    {
+        CloseMenu();
+        var panel = new PanelContainer();
+        panel.AddChild(content);
+        hudLayer!.AddChild(panel);
+        var size = panel.GetCombinedMinimumSize();
+        var screen = GetViewport().GetVisibleRect().Size;
+        panel.Position = new Vector2(Math.Clamp(at.X, 0, Math.Max(0, screen.X - size.X)), Math.Clamp(at.Y, 0, Math.Max(0, screen.Y - size.Y)));
+        menu = panel;
+    }
+
+    /// <summary>Closes the menu ShowMenu showed, if it is open.</summary>
+    public void CloseMenu()
+    {
+        menu?.QueueFree();
+        menu = null;
+    }
+
+    PanelContainer? menu;
+
     /// <summary>The colony's parties on the world map, where each is, its way ahead (step 44b2) and how it looks
     /// (step 44c2).</summary>
     public IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead, PartyLook Look)> Parties { get; init; } =
@@ -235,7 +262,7 @@ public partial class MapScreen : Node
         if (CellOrdered != null && Pick == null)
             map.CellRightClicked += (cell, at) => CellOrdered(cell, at);
         if (NothingClicked != null && Pick == null)
-            map.ClickedNothing += () => NothingClicked();
+            map.ClickedNothing += () => { CloseMenu(); NothingClicked(); };
         if (back == null)
             map.SiteClicked += OpenSite;
         view.AddChild(map);
@@ -426,6 +453,12 @@ public partial class MapScreen : Node
         {
             book!.ShowYear(map!.Year);
             book.Toggle();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (menu != null && key.Keycode == Key.Escape)
+        {
+            CloseMenu();                                // Esc closes the order menu first (step 54b)
             GetViewport().SetInputAsHandled();
             return;
         }

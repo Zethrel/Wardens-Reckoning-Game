@@ -96,6 +96,7 @@ public partial class MapView : Node2D
     public event Action? ClickedNothing;
 
     Vector2? rightFrom;                 // where a right press began on screen, to tell a click from a drag
+    float rightMoved;                   // how far the mouse has moved with the right button down, in screen pixels
 
     /// <summary>The party whose marker is at map point `point` (the last drawn, so the one on top), or null; at least
     /// 24 screen pixels square, as a founding site's tag.</summary>
@@ -224,14 +225,24 @@ public partial class MapView : Node2D
                 CellHovered?.Invoke(cell);
             return;
         }
-        // A right click (step 54): pressed and let go within a few pixels.
+        // A right click (step 54): pressed and let go within a few pixels. The press may never reach the map: a right
+        // press while the order menu is open only closes the menu (Godot keeps that press), so a let-go without a press
+        // seen counts as a click too, unless the mouse was dragged.
+        if (@event is InputEventMouseMotion drag && drag.ButtonMask.HasFlag(MouseButtonMask.Right))
+            rightMoved += drag.Relative.Length();
         if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right } right && !PickingCell)
         {
             if (right.Pressed)
-                rightFrom = right.Position;
-            else if (rightFrom is Vector2 from && from.DistanceTo(right.Position) < 5)
             {
-                rightFrom = null;
+                rightFrom = right.Position;
+                rightMoved = 0;
+                return;
+            }
+            bool click = rightMoved < 5 && (rightFrom is not Vector2 from || from.DistanceTo(right.Position) < 5);
+            rightFrom = null;
+            rightMoved = 0;
+            if (click)
+            {
                 var at = GetGlobalMousePosition();
                 int rx = (int)Math.Floor(at.X), ry = (int)Math.Floor(at.Y);
                 if (rx >= 0 && ry >= 0 && rx < world.Size && ry < world.Size && CellRightClicked != null)

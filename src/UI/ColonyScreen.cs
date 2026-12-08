@@ -547,24 +547,22 @@ public partial class ColonyScreen : Node
     {
         if (worldMap == null || selectedParty is not CaravanId id || Home.Work!.Expeditions.FirstOrDefault(x => x.Id == id) is not Expedition e)
             return;
-        var menu = new PopupMenu { ProcessMode = ProcessModeEnum.Always };
         bool here = e.Cell == cell && e.Stage == ExpeditionStage.There;
-        menu.AddItem("Go here", 0);
-        menu.AddItem("Make camp here", 1);
-        menu.SetItemDisabled(0, here);
-        menu.SetItemDisabled(1, here && Home.VisitOf(id) != null);
-        menu.SetItemTooltip(0, "Walk to (" + cell.X + ", " + cell.Y + ") and wait there on the world map");
-        menu.SetItemTooltip(1, "Walk to (" + cell.X + ", " + cell.Y + ") and go onto its own map, at the edge it comes from");
-        menu.IdPressed += choice =>
+        // A small menu where the mouse is (step 54b: a plain panel on the map, MapScreen.ShowMenu, not a popup window).
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 2);
+        column.AddChild(Words(e.Name + " to (" + cell.X + ", " + cell.Y + ")", 12));
+        Button Order(string text, string tip, bool disabled, Action act)
         {
-            if (here && choice == 1)
-                Tell(Home.Work.MakeCamp(id) ?? e.Name + " makes camp.");
-            else
-                AskSendOn(id, cell, camp: choice == 1);
-        };
-        menu.PopupHide += menu.QueueFree;
-        AddChild(menu);
-        menu.Popup(new Rect2I((Vector2I)GetViewport().GetMousePosition(), Vector2I.Zero));
+            var button = new Button { Text = text, TooltipText = tip, Disabled = disabled, Alignment = HorizontalAlignment.Left };
+            button.Pressed += () => { worldMap?.CloseMenu(); act(); };
+            column.AddChild(button);
+            return button;
+        }
+        Order("Go here", "Walk there and wait on the world map", here, () => AskSendOn(id, cell, camp: false));
+        Order("Make camp here", "Walk there and go onto its own map, at the edge it comes from", here && Home.VisitOf(id) != null,
+              () => { if (here) Tell(Home.Work.MakeCamp(id) ?? e.Name + " makes camp."); else AskSendOn(id, cell, camp: true); });
+        worldMap.ShowMenu(column, at);
     }
 
     // Sends a party on to `cell` (to make camp there, or to wait there on the world map), after asking if its food or
