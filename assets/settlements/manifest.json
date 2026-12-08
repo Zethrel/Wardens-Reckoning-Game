@@ -1,0 +1,439 @@
+{
+  "adopted": "the maintainer, 08-12-2026 15:37: settlement pilot (32 and 64 px) with its revision 2 (16 px)",
+  "source": "_Temporary_Files_need_review/Assets/settlements/pilot/ (32, 64) and pilot/revision_2/ (16)",
+  "ruins": "drawn undimmed; the game dims them by the world's ruin_dim",
+  "assets": [
+    {
+      "file": "16/factions/hearthfall_commons/city.png",
+      "size": [
+        16,
+        16
+      ],
+      "anchor": [
+        8,
+        8
+      ],
+      "sha256": "e1206d6c2be73ef060f1e94e57cbddd9ea3484b7f37377b0f79b87675d15e779"
+    },
+    {
+      "file": "16/factions/hearthfall_commons/hamlet.png",
+      "size": [
+        16,
+        16
+      ],
+      "anchor": [
+        8,
+        8
+      ],
+      "sha256": "eef5f561df6215119761407bb2ce694f75ec0745ad99ec9469b657efee60802b"
+    },
+    {
+      "file": "16/factions/hearthfall_commons/ruins.png",
+      "size": [
+        16,
+        16
+      ],
+      "anchor": [
+        8,
+        8
+      ],
+      "sha256": "635e74613792339819ef17c5a1324f99ac9040823cc2e43a0e6ce93522eb834c"
+    },
+    {
+      "file": "16/factions/hearthfall_commons/settlement.png",
+      "size": [
+        16,
+        16
+      ],
+      "anchor": [
+        8,
+        8
+      ],
+      "sha256": "da1b27c34f8605956b45dccd76752c79ec51b1f768007095957f20cfbbbb5934"
+    },
+    {
+      "file": "16/factions/hearthfall_commons/town.png",
+      "size": [
+        16,
+        16
+      ],
+      "anchor": [
+        8,
+        8
+      ],
+      "sha256": "288980b0eed96492659f31fd3d1fb2efd77d030b11695ab363f46373655cb407"
+    },
+    {
+      "file": "16/factions/hearthfall_commons/village.png",
+      "size": [
+        16,
+        16
+      ],
+      "anchor": [
+        8,
+        8
+      ],
+      "sha256": "80f0323e788f4838c57941686d1597b9ebf5776aebb2cb49a59f9881cb1ef405"
+    },
+    {
+      "file": "16/races/human/city.png",
+      "size": [
+        16,
+        16
+      ],
+      "anchor": [
+        8,
+        8
+      ],
+      "sha256": "95b3dbd6718577720eca44bc395422399e12da8afc46559d4ec23f323d8d8fa3"
+    },
+    {
+      "file": "16/races/human/hamlet.png",
+      "size": [
+        16,
+        16
+      ],
+      "anchor": [
+        8,
+        8
+      ],
+      "sha256": "c2c6666cbb63bd1a84800538272fddf8d937e223d0219c6718afbd06e5875ae3"
+    },
+    {
+      "file": "16/races/human/ruins.png",
+      "size": [
+        16,
+        16
+      ],
+      "anchor": [
+        8,
+        8
+      ],
+      "sha256": "b9d8852a555349092f7bc53387c74d0b38879b7f05e78046dbc3b23cca50ee23"
+    },
+    {
+      "file": "16/races/human/settlement.png",
+      "size": [
+        16,
+        16
+      ],
+      "anchor": [
+        8,
+        8
+      ],
+      "sha256": "ccbd53c470ac15b265d9a46646635d0315090def76994f1ced9c5cd588e21d71"
+    },
+    {
+      "file": "16/races/human/town.png",
+      "size": [
+        16,
+        16
+      ],
+      "anchor": [
+        8,
+        8
+      ],
+      "sha256": "7c0e2d10c1db65ab3f5f716343997f91cdf409825333a78cc2edacae41d96883"
+    },
+    {
+      "file": "16/races/human/village.png",
+      "size": [
+        16,
+        16
+      ],
+      "anchor": [
+        8,
+        8
+      ],
+      "sha256": "0b69c7bed14ce4ebef35174fcf7bf42690e53d6120d0eeef0d4078f2e93694f0"
+    },
+    {
+      "file": "32/factions/hearthfall_commons/city.png",
+      "size": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        16
+      ],
+      "sha256": "25fbb2ce808203befa3f273a7066ab3268510d8c6c4056530037f43c699fc20d"
+    },
+    {
+      "file": "32/factions/hearthfall_commons/hamlet.png",
+      "size": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        16
+      ],
+      "sha256": "dd779416d2b9583bd770d8cfb2437911065243cf2eb63454053bdb7b46790f0c"
+    },
+    {
+      "file": "32/factions/hearthfall_commons/ruins.png",
+      "size": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        16
+      ],
+      "sha256": "8460c8e6b5e05ab58f849b9ba2128111c445452e1d990f1a9d7bac60ba785189"
+    },
+    {
+      "file": "32/factions/hearthfall_commons/settlement.png",
+      "size": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        16
+      ],
+      "sha256": "c14fed3ed6571503fbeb61a96a3f7ab0183ce0499079ce6a38b9a7aa2b8df308"
+    },
+    {
+      "file": "32/factions/hearthfall_commons/town.png",
+      "size": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        16
+      ],
+      "sha256": "94052a7565de9573e6e5ff15555cb5b316ca6ae38cd48f070e54f1106051882c"
+    },
+    {
+      "file": "32/factions/hearthfall_commons/village.png",
+      "size": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        16
+      ],
+      "sha256": "c57c7b24569ffb1c5d46a03ea5df706f04ef130d4ecdc6dc753bec3f837239f3"
+    },
+    {
+      "file": "32/races/human/city.png",
+      "size": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        16
+      ],
+      "sha256": "320e3fa9af3bf4d00196c0f92b36fdaf208b76fa8dc922f582365dac703dc2d2"
+    },
+    {
+      "file": "32/races/human/hamlet.png",
+      "size": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        16
+      ],
+      "sha256": "a916786ba69cf6bfc2596b6e847a0a49fb05ae146a378abfe480de9ff75516a2"
+    },
+    {
+      "file": "32/races/human/ruins.png",
+      "size": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        16
+      ],
+      "sha256": "bb3bb9e3b6b21a85f59e72c306396d338975d2e6954d0c108a12027767b795f5"
+    },
+    {
+      "file": "32/races/human/settlement.png",
+      "size": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        16
+      ],
+      "sha256": "856a3afc2c31feb81331e989cd08548755fb6eb2dedd4dad1c4105743e0953de"
+    },
+    {
+      "file": "32/races/human/town.png",
+      "size": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        16
+      ],
+      "sha256": "cfba19895be1061e09c316dfa04766266fd8b292ed871825ab332369400e5de4"
+    },
+    {
+      "file": "32/races/human/village.png",
+      "size": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        16
+      ],
+      "sha256": "85e6dda234f388859a5b51acde64aff4444f466482b88eca1511696a8cc31db3"
+    },
+    {
+      "file": "64/factions/hearthfall_commons/city.png",
+      "size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "sha256": "385c1a5281bee1e622b1e407e0581feac7f755fa873e492d68de942e929a3081"
+    },
+    {
+      "file": "64/factions/hearthfall_commons/hamlet.png",
+      "size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "sha256": "a41100edeab18a1eef1600df23d18da99583ed8ee6133aae39cdbe58963a7794"
+    },
+    {
+      "file": "64/factions/hearthfall_commons/ruins.png",
+      "size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "sha256": "a8be7f31731351c05b60f8f40572b66b20158fbfa6ecaf642264e3015911b33c"
+    },
+    {
+      "file": "64/factions/hearthfall_commons/settlement.png",
+      "size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "sha256": "70ee5380ef952903d53f5165ffcad7367bbd6d5c9a3c4737e4e03b73a6cb6c78"
+    },
+    {
+      "file": "64/factions/hearthfall_commons/town.png",
+      "size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "sha256": "96cb950ab8af3ce7d7ebd45eaa4b5f676581d024c6f80ebbf33b0bc4210d4827"
+    },
+    {
+      "file": "64/factions/hearthfall_commons/village.png",
+      "size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "sha256": "11428185b338b71b4b06161ca76a869de719ff4d0ae1c1572503384bd1cc8089"
+    },
+    {
+      "file": "64/races/human/city.png",
+      "size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "sha256": "55f4335c3baa4148447ca944d07dceccfa62c8ed24548226db07bc5ed98d2579"
+    },
+    {
+      "file": "64/races/human/hamlet.png",
+      "size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "sha256": "1545817cbf1d5f11d3246255d80ab85aceab7e7aa5ad94bb791fd977d482f1fb"
+    },
+    {
+      "file": "64/races/human/ruins.png",
+      "size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "sha256": "0fb645778c75dee03faace0ae6c76cf6ddd457da00f7411510cc4224b5f83c4d"
+    },
+    {
+      "file": "64/races/human/settlement.png",
+      "size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "sha256": "a24a0ac9d809691f0dc2aa2541e6149dd3c046a55a7a11111811ea455b731d0d"
+    },
+    {
+      "file": "64/races/human/town.png",
+      "size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "sha256": "6f334b80ff91311dd4b83de537bd3d9ba10d8c6a85b4ba0a62755fd14d91f138"
+    },
+    {
+      "file": "64/races/human/village.png",
+      "size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "sha256": "b85b09b2a7d4b89e8e77cfe2ef398be312f437b34de286642d2b9dec88698265"
+    }
+  ]
+}

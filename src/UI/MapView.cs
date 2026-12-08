@@ -28,8 +28,9 @@ public partial class MapView : Node2D
     readonly ExportedWorld world;
     readonly bool[] land;
     readonly byte[] borderBytes;
-    readonly Dictionary<string, Texture2D?> sprites = new();
-    readonly float side;
+    // How many map cells wide a settlement can be clicked, worked out each time the map is drawn (its picture is a
+    // fixed number of screen pixels, MapSettlements.ClickSide, so in map cells it shrinks as the map is zoomed in).
+    float townSide = 10;
     Sprite2D? borders;
     ImageTexture? borderTexture;
     Node2D? townLayer;
@@ -140,7 +141,6 @@ public partial class MapView : Node2D
         this.world = world;
         land = world == null ? Array.Empty<bool>() : Pictures.Land(world);
         borderBytes = new byte[world == null ? 0 : world.Size * world.Size * 4];
-        side = world == null ? 10 : (float)MapYear.SpriteSide(world.Size);
     }
 
     public override void _Ready()
@@ -229,8 +229,9 @@ public partial class MapView : Node2D
         return world.FoundingSites.LastOrDefault(s => MapMarkers.Box(markerSize, toScreen * new Vector2(s.X + 0.5f, s.Y + 0.5f)).HasPoint(on));
     }
 
-    /// <summary>The town drawn at map point `point` in the year shown (the topmost, as drawn last), or null.</summary>
-    public TownDrawing? TownAt(Vector2 point) => Hidden ? null : MapYear.TownAt(towns, point.X, point.Y, side);
+    /// <summary>The town drawn at map point `point` in the year shown (the topmost, as drawn last), or null. A
+    /// town can be clicked anywhere in its picture, at least 24 screen pixels square (step 49b).</summary>
+    public TownDrawing? TownAt(Vector2 point) => Hidden ? null : MapYear.TownAt(towns, point.X, point.Y, townSide);
 
     /// <summary>Shows `year`: the borders and towns as they were then.</summary>
     public void ShowYear(int year)
@@ -263,23 +264,25 @@ public partial class MapView : Node2D
     }
 
     // Draws every town on townLayer (its Draw signal calls this whenever it is asked to redraw), then the markers
-    // over them.
+    // over them. Both are drawn in screen pixels, at the size the zoom asks for (16, 32 or 64: MapMarkers.BucketFor).
     void DrawTowns()
     {
         var layer = townLayer!;
-        DrawTownPictures(layer);
-        DrawMarkers(layer);
+        var toScreen = layer.GetGlobalTransformWithCanvas();
+        drawnAt = toScreen;
+        float pixelsPerCell = toScreen.X.Length();
+        markerSize = MapMarkers.BucketFor(pixelsPerCell, markerSize);
+        townSide = MapSettlements.ClickSide(markerSize) / pixelsPerCell;
+        DrawTownPictures(layer, toScreen);
+        DrawMarkers(layer, toScreen);
     }
 
     // The markers (step 44c2, MapMarkers), in screen pixels, in the art desk's order: routes first, then where
     // expeditions head, the colony, the parties, the cell being picked, and the founding sites on top.
-    void DrawMarkers(Node2D layer)
+    void DrawMarkers(Node2D layer, Transform2D toScreen)
     {
         // From here on the layer draws in screen pixels: undo the map's place and zoom, and turn map points into
         // screen points ourselves (`Screen`).
-        var toScreen = layer.GetGlobalTransformWithCanvas();
-        drawnAt = toScreen;
-        markerSize = MapMarkers.BucketFor(toScreen.X.Length(), markerSize);
         int size = markerSize;
         layer.DrawSetTransformMatrix(toScreen.AffineInverse());
         Vector2 Screen(double x, double y) => toScreen * new Vector2((float)x, (float)y);
@@ -333,53 +336,29 @@ public partial class MapView : Node2D
         layer.DrawSetTransformMatrix(Transform2D.Identity);
     }
 
-    void DrawTownPictures(Node2D layer)
+    // The settlements of the year shown (step 49b, MapSettlements): each picture at its own size, centred on its
+    // cell, in screen pixels like the markers.
+    void DrawTownPictures(Node2D layer, Transform2D toScreen)
     {
+        int size = markerSize;
+        layer.DrawSetTransformMatrix(toScreen.AffineInverse());
         foreach (var town in towns)
         {
-            var picture = Sprite(town);
-            var middle = new Vector2(town.X + 0.5f, town.Y + 0.5f);
-            if (picture != null)
-                layer.DrawTextureRect(picture, new Rect2(middle - new Vector2(side, side) / 2, new Vector2(side, side)), false);
+            var middle = toScreen * new Vector2(town.X + 0.5f, town.Y + 0.5f);
+            if (MapSettlements.Picture(world, town, size) is Texture2D picture)
+                MapSettlements.Draw(layer, picture, size, middle);
             else
             {
                 // No picture for its set: a dot in its faction's colour (a ring for a ruin), as the atlas draws it.
                 var colour = new Color(0.53f, 0.53f, 0.53f);
                 if (town.Faction is int f && f < world.Factions.Count)
                     colour = Color.Color8(world.Factions[f].Red, world.Factions[f].Green, world.Factions[f].Blue);
-                float radius = Math.Max(2, side / 6);
+                float radius = size / 6f;
                 if (!town.Ruined)
                     layer.DrawCircle(middle, radius, colour);
-                layer.DrawArc(middle, radius, 0, Mathf.Tau, 24, new Color(0.12f, 0.12f, 0.12f), 0.5f);
+                layer.DrawArc(middle, radius, 0, Mathf.Tau, 24, new Color(0.12f, 0.12f, 0.12f), 1);
             }
         }
-    }
-
-    // The first of the town's picture files that exists, loaded once and kept (ruins dimmed as the generator dims them).
-    Texture2D? Sprite(TownDrawing town)
-    {
-        foreach (var file in MapYear.SpriteFiles(world, town))
-        {
-            string key = file + (town.Ruined ? "#dim" : "");
-            if (!sprites.TryGetValue(key, out var texture))
-            {
-                texture = null;
-                string path = world.PathOf(file);
-                if (File.Exists(path) && Image.LoadFromFile(path) is Image image)
-                {
-                    if (town.Ruined && world.RuinDim > 0)
-                    {
-                        image.Convert(Image.Format.Rgba8);
-                        image = Image.CreateFromData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8,
-                                                     Pictures.Dimmed(image.GetData(), world.RuinDim));
-                    }
-                    texture = ImageTexture.CreateFromImage(image);
-                }
-                sprites[key] = texture;
-            }
-            if (texture != null)
-                return texture;
-        }
-        return null;
+        layer.DrawSetTransformMatrix(Transform2D.Identity);
     }
 }

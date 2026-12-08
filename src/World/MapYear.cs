@@ -93,7 +93,17 @@ public static class MapYear
         return null;
     }
 
-    /// <summary>How many map cells wide a settlement's picture is drawn: the pictures are drawn for a map
-    /// 1024 cells wide, and never smaller than 10 cells (as the atlas draws them).</summary>
+    /// <summary>A sprite file (SpriteFiles) within its set of pictures, with forward slashes:
+    /// "sprites/races/human/city.png" (with \ on Windows) gives "races/human/city.png". The game's own art for it is
+    /// in `assets/settlements/&lt;size&gt;/` under that name (step 49b).</summary>
+    public static string InSet(string file)
+    {
+        string inSet = file.Replace('\\', '/');
+        return inSet.StartsWith("sprites/") ? inSet["sprites/".Length..] : inSet;
+    }
+
+    /// <summary>How many map cells wide a settlement's picture is drawn by the generator's atlas: the pictures are
+    /// drawn for a map 1024 cells wide, and never smaller than 10 cells. (The game drew them so until step 49b; it
+    /// now draws them at a fixed screen size.)</summary>
     public static double SpriteSide(int mapSize) => Math.Max(10, Math.Round(32.0 * mapSize / 1024));
 }

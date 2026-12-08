@@ -27,6 +27,8 @@
     <None Include="../assets/vegetation/manifest.json" Link="assets/vegetation/manifest.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The tree pictures themselves, so the tests can check them against the manifest's sha256 (step 40). -->
     <None Include="../assets/vegetation/*.png" Link="assets/vegetation/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../assets/settlements/manifest.json" Link="assets/settlements/manifest.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../assets/settlements/**/*.png" Link="assets/settlements/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- Style I's skin positions (step A3l), so the tests read the real ones. -->
     <None Include="../assets/prototype-style-i-v0.1/*/skin_shades.json" Link="assets/prototype-style-i-v0.1/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
