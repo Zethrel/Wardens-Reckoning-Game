@@ -26,6 +26,8 @@ public partial class ColonyScreen
     int expeditionMargin = 2;
     bool expeditionDaylight = true;
     int expeditionRations, expeditionWater;
+    string expeditionName = "";                    // the name given in the planner (step 49), or none
+    CaravanId? renaming;                           // the expedition whose name is being changed (step 49)
 
     void BuildExpeditions(VBoxContainer column)
     {
@@ -50,6 +52,42 @@ public partial class ColonyScreen
             row.AddChild(words);
             var id = e.Id;
             bool gone = e.Stage is ExpeditionStage.Leaving || e.OffTheMap;
+            // Renaming (step 49, library Review 61 X3): the name becomes a box to type in, then Rename.
+            if (renaming == id)
+            {
+                var edit = new LineEdit { Text = e.Name, MaxLength = Work.NameLength, CustomMinimumSize = new Vector2(180, 0),
+                                          SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+                void Done(string text)
+                {
+                    if (work.Rename(id, text) is string why)
+                    {
+                        Status(why, true);
+                        return;
+                    }
+                    renaming = null;
+                    ShowManage();
+                }
+                edit.TextSubmitted += Done;
+                var ok = new Button { Text = "Rename", SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+                ok.Pressed += () => Done(edit.Text);
+                row.AddChild(edit);
+                row.AddChild(ok);
+                edit.CallDeferred(Control.MethodName.GrabFocus);
+            }
+            else
+            {
+                var rename = new Button { Text = "Rename", SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, TooltipText = "Give it a name of your own" };
+                rename.Pressed += () => { renaming = id; ShowManage(); };
+                row.AddChild(rename);
+            }
+            // Sending on (step 49, Review 61 X2): out on the world map, to another cell without coming home first.
+            if (e.OffTheMap && e.Way.Count > 0)
+            {
+                var on = new Button { Text = "Send on\u2026", SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                                      TooltipText = "Pick another cell on the world map for it to go on to, without coming home first" };
+                on.Pressed += () => PickSendOn(id);
+                row.AddChild(on);
+            }
             var call = new Button
             {
                 Text = gone ? "Call back" : "Call off", Disabled = e.Stage is ExpeditionStage.Back or ExpeditionStage.Homeward,
@@ -113,6 +151,13 @@ public partial class ColonyScreen
         grid.AddThemeConstantOverride("h_separation", 16);
         grid.AddThemeConstantOverride("v_separation", 8);
         column.AddChild(grid);
+
+        // Its name (step 49, library Review 61 X3): optional.
+        grid.AddChild(Words("Name", 14));
+        var nameEdit = new LineEdit { Text = expeditionName, MaxLength = Work.NameLength, PlaceholderText = "Expedition N (optional)",
+                                      CustomMinimumSize = new Vector2(220, 0) };
+        nameEdit.TextChanged += text => expeditionName = text;
+        grid.AddChild(nameEdit);
 
         // Where they gather.
         grid.AddChild(Words("Meeting place", 14));
@@ -228,7 +273,7 @@ public partial class ColonyScreen
             }
             var supplies = new Dictionary<string, int> { ["ration"] = expeditionRations, ["water"] = expeditionWater };
             var (made, why) = work.PlanExpedition(expeditionMembers.Select(id => new ColonistId(id)).ToList(), (tx, ty),
-                                                  supplies, expeditionMargin, expeditionDaylight, new BuildingId(expeditionPlace!.Value));
+                                                  supplies, expeditionMargin, expeditionDaylight, new BuildingId(expeditionPlace!.Value), expeditionName);
             if (made == null)
             {
                 Status(why!, true);
@@ -236,6 +281,7 @@ public partial class ColonyScreen
             }
             expeditionMembers.Clear();
             expeditionDestination = null;
+            expeditionName = "";
             Status(made.Name + " is planned: its supplies are being carried to the meeting place.");
         };
         column.AddChild(plan);

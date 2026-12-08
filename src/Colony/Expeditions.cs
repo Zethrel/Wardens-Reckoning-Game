@@ -7,7 +7,9 @@ public sealed record MeetingPlace(BuildingId Id, string Name, Area Area);
 
 /// <summary>An entry in the expeditions' journal (step 44b3): when, which expedition, and what happened ("found Omyze
 /// at (52, 55).").</summary>
-public sealed record JournalEntry(long Tick, string Expedition, string Text);
+/// <summary>An entry in the expeditions' journal: when, the expedition's name, what happened, and (step 49) the
+/// expedition's number, so a renamed expedition's entries follow its new name.</summary>
+public sealed record JournalEntry(long Tick, string Expedition, string Text, CaravanId? Of = null);
 
 /// <summary>Where an expedition is (step 44b1).</summary>
 public enum ExpeditionStage
@@ -39,10 +41,11 @@ public enum ExpeditionStage
 public sealed class Expedition
 {
     public CaravanId Id { get; init; }
-    public string Name { get; init; } = "";
+    /// <summary>Its name: "Expedition 3", or one the player gave it (step 49, library Review 61 X3).</summary>
+    public string Name { get; internal set; } = "";
     public List<ColonistId> Members { get; init; } = new();
-    /// <summary>The world map's cell they head for.</summary>
-    public (int X, int Y) Destination { get; init; }
+    /// <summary>The world map's cell they head for (a new one when sent on, step 49).</summary>
+    public (int X, int Y) Destination { get; internal set; }
     /// <summary>What they take: good and units.</summary>
     public SortedDictionary<string, int> Supplies { get; init; } = new(StringComparer.Ordinal);
     /// <summary>Days of food and water to spare, beyond the journey's estimate (Review 60 E4).</summary>
@@ -69,7 +72,7 @@ public sealed class Expedition
     public bool Camping { get; internal set; }
     /// <summary>The days it was planned for (step 44b3): there and back, and the days to spare; 0 without a world.
     /// When the days out and the way home reach them, it turns home.</summary>
-    public int PlannedDays { get; init; }
+    public int PlannedDays { get; internal set; }
     /// <summary>The threats it has seen on its way, by number (and gone round).</summary>
     public SortedSet<int> ThreatsSeen { get; } = new();
 
@@ -225,8 +228,11 @@ public sealed partial class Work
     /// meeting place at once.
     /// </summary>
     public (Expedition? Expedition, string? Why) PlanExpedition(IReadOnlyList<ColonistId> members, (int X, int Y) destination,
-        IReadOnlyDictionary<string, int> supplies, int marginDays, bool daylightOnly, BuildingId meetingPlace)
+        IReadOnlyDictionary<string, int> supplies, int marginDays, bool daylightOnly, BuildingId meetingPlace, string? name = null)
     {
+        // A name the player gave (step 49, library Review 61 X3): optional; without one it is "Expedition N".
+        if (NameProblem(name) is string bad)
+            return (null, bad);
         var ground = Ground ?? throw new InvalidOperationException("an expedition needs ground to leave from");
         if (members.Count == 0)
             return (null, "Nobody is going.");
@@ -275,7 +281,7 @@ public sealed partial class Work
         var names = expeditions.Values.Select(e => e.Name).Concat(journal.Select(j => j.Expedition)).ToHashSet();
         while (names.Contains("Expedition " + number))
             number++;
-        string name = "Expedition " + number;
+        name = string.IsNullOrWhiteSpace(name) ? "Expedition " + number : name.Trim();
         var expedition = new Expedition
         {
             Id = colony.Ids.Next<CaravanId>(), Name = name, Members = members.ToList(), Destination = destination,

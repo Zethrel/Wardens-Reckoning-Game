@@ -378,7 +378,7 @@ public sealed partial class Work
     // An entry in the journal, also told on the bar: "Expedition 1 found Omyze at (52, 55)."
     void Log(Expedition expedition, string text)
     {
-        journal.Add(new JournalEntry(colony.Now.Tick, expedition.Name, text));
+        journal.Add(new JournalEntry(colony.Now.Tick, expedition.Name, text, expedition.Id));
         Tell(expedition.Name + " " + text);
     }
 

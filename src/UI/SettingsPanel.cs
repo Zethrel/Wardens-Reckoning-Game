@@ -117,6 +117,10 @@ public partial class SettingsPanel : Control
         // Step 41, library Review 55: the game pauses by itself on a new serious or middle alert.
         OnOff("Pause on alerts", Settings.PauseOnAlerts, "A new serious or middle alert pauses the game",
               "On · new serious and middle alerts", on => Settings.PauseOnAlerts = on);
+        // Step 49, library Review 61 X1: watch parties travel with time running on the world map.
+        OnOff("Keep time running on the world map", Settings.KeepTimeOnMap,
+              "On: the colony runs on while the world map is open (Space and 1-6 work there); alerts still pause",
+              "On · watch your parties travel", on => Settings.KeepTimeOnMap = on);
         WholeWorldRow();
 
         // Done, the chosen action, at the bottom right.

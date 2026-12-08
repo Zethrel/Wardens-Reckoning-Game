@@ -72,6 +72,39 @@ public partial class MapScreen : Node
     /// there (step 44c2).</summary>
     public IReadOnlyList<(int X, int Y, bool Reached)> Destinations { get; init; } = Array.Empty<(int, int, bool)>();
 
+    /// <summary>Called when a party's marker is clicked (step 49): its place in `Parties`. Only from a colony.</summary>
+    public Action<int>? PartyPicked { get; init; }
+
+    /// <summary>The words for the bar while time runs on the map (step 49): the speed, and why it paused. Null: the
+    /// map pauses the game, as before.</summary>
+    public Func<string>? Running { get; init; }
+    Label? runningLabel;
+
+    /// <summary>Puts the colony's markers where they are now (step 49, as time runs on the map).</summary>
+    public void Refresh(IReadOnlyList<(int X, int Y, bool Reached)> destinations,
+                        IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead, PartyLook Look)> parties)
+    {
+        map.Destinations = destinations;
+        map.Parties = parties;
+    }
+
+    Control? partyBox;
+
+    /// <summary>Shows `content` in a box over the map (step 49: a party's box), replacing the one shown; null closes it.</summary>
+    public void ShowBox(Control? content)
+    {
+        partyBox?.QueueFree();
+        partyBox = null;
+        if (content == null)
+            return;
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(360, 0) };
+        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft);
+        panel.Position = new Vector2(16, 16);
+        panel.AddChild(content);
+        hudLayer!.AddChild(panel);
+        partyBox = panel;
+    }
+
     /// <summary>The colony's parties on the world map, where each is, its way ahead (step 44b2) and how it looks
     /// (step 44c2).</summary>
     public IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead, PartyLook Look)> Parties { get; init; } =
@@ -182,6 +215,8 @@ public partial class MapScreen : Node
                     hoverWords.Text = words;
             };
         map.TownClicked += town => { if (whole && town.Faction is int f) OpenFaction(f); };
+        if (PartyPicked != null && Pick == null)
+            map.PartyClicked += i => PartyPicked(i);
         if (back == null)
             map.SiteClicked += OpenSite;
         view.AddChild(map);
@@ -222,6 +257,13 @@ public partial class MapScreen : Node
         row.AddChild(bookButton);
         yearLabel = new Label { CustomMinimumSize = new Vector2(130, 0), VerticalAlignment = VerticalAlignment.Center };
         row.AddChild(yearLabel);
+        // Time running on the map (step 49): the speed, and why it paused, on the bar.
+        if (Running != null)
+        {
+            runningLabel = new Label { VerticalAlignment = VerticalAlignment.Center };
+            runningLabel.AddThemeColorOverride("font_color", Ledger.Brass);
+            row.AddChild(runningLabel);
+        }
         slider = new HSlider { MinValue = 0, MaxValue = world.Years, Step = 1, Value = world.Years,
                                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
@@ -320,6 +362,8 @@ public partial class MapScreen : Node
 
     public override void _Process(double delta)
     {
+        if (runningLabel != null && Running != null)
+            runningLabel.Text = Running();
         if (playing)
         {
             untilNextYear -= delta;

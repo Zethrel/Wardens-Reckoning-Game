@@ -104,7 +104,9 @@ public static class ColonySave
     // 38 (step 44b3): an expedition gains "planned_days"; "work" gains "journal" (each [tick, expedition, text]).
     // 39 (step 44c2b): "visits" (each { expedition, colony }: a party's site, a colony save of its own inside this one,
     // sharing its identifier counters and time); the ledger's change "Left".
-    public const int Version = 39;
+    // 40 (step 49): a journal entry gains the expedition's number ([tick, expedition, text, number]), so a renamed
+    // expedition's entries follow its name.
+    public const int Version = 40;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -286,7 +288,7 @@ public static class ColonySave
                 ["threats_seen"] = new JsonArray(e.ThreatsSeen.Select(n => (JsonNode?)n).ToArray()),
             }).ToArray()),
             ["news"] = new JsonArray(work.Told.Select(n => (JsonNode?)new JsonArray(n.Tick, n.Text)).ToArray()),
-            ["journal"] = new JsonArray(work.Journal.Select(j => (JsonNode?)new JsonArray(j.Tick, j.Expedition, j.Text)).ToArray()),
+            ["journal"] = new JsonArray(work.Journal.Select(j => (JsonNode?)new JsonArray(j.Tick, j.Expedition, j.Text, j.Of?.Value)).ToArray()),
             ["talk"] = new JsonObject
             {
                 ["next"] = work.NextTalk,
@@ -1324,18 +1326,26 @@ public static class ColonySave
                 throw new ColonySaveException("work.news holds something that is not [tick, text]");
             colony.Work!.PutNews(new News(Number(item[0], "work.news"), told));
         }
-        // The expeditions' journal (step 44b3): [tick, expedition, text], in order, none after now.
+        // The expeditions' journal (step 44b3): [tick, expedition, text, number (step 49, or null)], in order, none
+        // after now.
         long lastEntry = 0;
         foreach (var node in work["journal"] as JsonArray ?? throw new ColonySaveException("work.journal is not a list"))
         {
-            if (node is not JsonArray item || item.Count != 3 || item[1] is not JsonValue ev || !ev.TryGetValue(out string? who)
+            if (node is not JsonArray item || item.Count != 4 || item[1] is not JsonValue ev || !ev.TryGetValue(out string? who)
                 || item[2] is not JsonValue xv || !xv.TryGetValue(out string? what))
-                throw new ColonySaveException("work.journal holds something that is not [tick, expedition, text]");
+                throw new ColonySaveException("work.journal holds something that is not [tick, expedition, text, number]");
             long tick = Number(item[0], "work.journal");
             if (tick < lastEntry || tick > colony.Now.Tick)
                 throw new ColonySaveException("work.journal is not in order, or has an entry after now");
+            CaravanId? of = null;
+            if (item[3] is not null)
+            {
+                long number = Number(item[3], "work.journal");
+                Given<CaravanId>(number, "work.journal");
+                of = new CaravanId(number);
+            }
             lastEntry = tick;
-            colony.Work!.PutJournal(new JournalEntry(tick, who, what));
+            colony.Work!.PutJournal(new JournalEntry(tick, who, what, of));
         }
         // Talk (step 25b).
         var talk = Item(work["talk"], "work.talk");

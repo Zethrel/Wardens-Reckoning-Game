@@ -60,6 +60,11 @@ public static class Settings
     /// alert appears, at any speed. On by default; off, the game never pauses by itself.</summary>
     public static bool PauseOnAlerts { get; set; } = true;
 
+    /// <summary>"Keep time running on the world map" (step 49, library Review 61 X1): on, the colony and its sites run
+    /// on while the world map is open, so a party can be watched on its way; alerts still pause. Off by default: the
+    /// world map pauses the game, as before.</summary>
+    public static bool KeepTimeOnMap { get; set; }
+
     /// <summary>Reduced Motion (B5, B17): fades jump instead of gliding.</summary>
     public static bool ReducedMotion { get; set; }
 
@@ -83,6 +88,7 @@ public static class Settings
         ColonistsAt = (config.GetValue("colony", "colonists_x", 16).AsInt32(), config.GetValue("colony", "colonists_y", 16).AsInt32());
         ReducedMotion = config.GetValue("accessibility", "reduced_motion", false).AsBool();
         PauseOnAlerts = config.GetValue("game", "pause_on_alerts", true).AsBool();
+        KeepTimeOnMap = config.GetValue("game", "keep_time_on_map", false).AsBool();
     }
 
     public static void Save()
@@ -103,6 +109,7 @@ public static class Settings
         config.SetValue("colony", "colonists_y", ColonistsAt.Y);
         config.SetValue("accessibility", "reduced_motion", ReducedMotion);
         config.SetValue("game", "pause_on_alerts", PauseOnAlerts);
+        config.SetValue("game", "keep_time_on_map", KeepTimeOnMap);
         config.Save(File);
     }
 

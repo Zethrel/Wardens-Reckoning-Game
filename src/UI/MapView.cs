@@ -49,12 +49,39 @@ public partial class MapView : Node2D
 
     /// <summary>Where the colony's expeditions head (step 44b1), each a survey flag (M3), with a tick once a party
     /// has got there (`Reached`).</summary>
-    public IReadOnlyList<(int X, int Y, bool Reached)> Destinations { get; init; } = Array.Empty<(int, int, bool)>();
+    public IReadOnlyList<(int X, int Y, bool Reached)> Destinations
+    {
+        get => destinations;
+        set { destinations = value; townLayer?.QueueRedraw(); }      // set again as time runs on the map (step 49)
+    }
+    IReadOnlyList<(int X, int Y, bool Reached)> destinations = Array.Empty<(int, int, bool)>();
 
     /// <summary>The colony's parties on the world map (step 44b2): where each is, the cells of its way still ahead,
     /// and how it looks (step 44c2). Drawn as its M2 marker, its way as a brass line.</summary>
-    public IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead, PartyLook Look)> Parties { get; init; } =
+    public IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead, PartyLook Look)> Parties
+    {
+        get => parties;
+        set { parties = value; townLayer?.QueueRedraw(); }
+    }
+    IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead, PartyLook Look)> parties =
         Array.Empty<((double, double), IReadOnlyList<(int, int)>, PartyLook)>();
+
+    /// <summary>Called when the player clicks a party's marker (step 49): its place in `Parties`.</summary>
+    public event Action<int>? PartyClicked;
+
+    /// <summary>The party whose marker is at map point `point` (the last drawn, so the one on top), or null; at least
+    /// 24 screen pixels square, as a founding site's tag.</summary>
+    public int? PartyAt(Vector2 point)
+    {
+        if (townLayer == null)
+            return null;
+        var toScreen = townLayer.GetGlobalTransformWithCanvas();
+        var on = toScreen * point;
+        for (int i = parties.Count - 1; i >= 0; i--)
+            if (MapMarkers.Box(markerSize, toScreen * new Vector2((float)parties[i].At.X, (float)parties[i].At.Y)).HasPoint(on))
+                return i;
+        return null;
+    }
 
     int markerSize = 16;                // the marker pictures' size now (16, 32 or 64; MapMarkers.BucketFor)
     Transform2D drawnAt;                // the map's place on screen when last drawn, to draw again when it moves
@@ -180,6 +207,8 @@ public partial class MapView : Node2D
                 return;
             CellClicked?.Invoke((cx, cy));
         }
+        else if (PartyClicked != null && PartyAt(point) is int party)
+            PartyClicked(party);
         else if (SiteAt(point) is FoundingSite site)
             SiteClicked?.Invoke(site);
         else if (TownAt(point) is TownDrawing town)

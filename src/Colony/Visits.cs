@@ -39,7 +39,7 @@ public sealed partial class Work
         var map = LocalMaker.Make(world, cx, cy, content.Local);
         // Its own seed (for its own dice), from the colony's and the expedition's number; its own ground; the same time
         // and numbers as home.
-        var site = new Colony(unchecked(colony.Seed * 1_000_003L + expedition.Id.Value), colony.Now, content, colony.Ids);
+        var site = new Colony(unchecked(colony.Seed * 1_000_003L + expedition.Id.Value * 4099L + cx * 131L + cy), colony.Now, content, colony.Ids);
         site.Join(null, colony.YearsBefore);
         site.Site = (cx, cy);
         site.WorldSize = world.Size;

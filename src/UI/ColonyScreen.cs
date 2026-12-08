@@ -326,6 +326,13 @@ public partial class ColonyScreen : Node
             return;
         }
         ShowMaps();
+        // The markers move while time runs on the world map (step 49), four times a second.
+        if (worldMap != null && mapRunning && (mapRefresh -= delta) <= 0)
+        {
+            mapRefresh = 0.25;
+            var (destinations, parties) = MapMarkersNow();
+            worldMap.Refresh(destinations, parties);
+        }
         view!.Due = session.Speed == Speed.Paused ? 1 : session.Pacer.Due;
         view.Paused = session.Speed == Speed.Paused;     // step A5: paused, figures hold their pose
         if (session.Speed != Speed.Paused)
@@ -428,19 +435,120 @@ public partial class ColonyScreen : Node
     // the in-game menu pauses it (M2): no ticks run, and the colony carries on at its speed when the map is closed.
     // The map itself keeps working while paused (MapScreen's looking-only mode sets ProcessMode Always). With `pick`
     // (step 44b1), the cell clicked is an expedition's destination, and the map closes.
-    void OpenWorldMap(Action<(int X, int Y)>? pick = null)
+    //
+    // With "Keep time running on the world map" on (step 49, library Review 61 X1), nothing is paused: the colony runs
+    // on under the map (its own view hidden and still, so it takes no clicks), Space and 1 to 6 set the speed, alerts
+    // pause as ever, and the markers move. `describe`: what a cell means while picking (DescribeCell by default).
+    void OpenWorldMap(Action<(int X, int Y)>? pick = null, Func<(int X, int Y), (string Words, IReadOnlyList<(int X, int Y)>? Way)>? describe = null)
     {
         if (worldMap != null || Home.World is not WardensReckoning.Sim.Game world)
             return;
-        GetTree().Paused = true;
+        mapRunning = Settings.KeepTimeOnMap;
+        if (mapRunning)
+        {
+            view!.Visible = false;
+            view.ProcessMode = ProcessModeEnum.Disabled;
+        }
+        else
+            GetTree().Paused = true;
+        var (destinations, parties) = MapMarkersNow();
         worldMap = new MapScreen(main, world.World, world, "", Home.Knowledge.Whole, CloseWorldMap, Home.Site, FoundersTold())
         {
-            Pick = pick, Describe = pick == null ? null : DescribeCell,
-            Destinations = Home.Work!.Expeditions.Select(e => (e.Destination.X, e.Destination.Y, e.Stage == ExpeditionStage.There)).ToList(),
-            Parties = Home.Work.Expeditions.Where(e => e.OffTheMap && e.Way.Count > 0)
-                            .Select(e => (Home.Work.WhereOnMap(e)!.Value, (IReadOnlyList<(int X, int Y)>)e.Way.Skip(e.At + 1).ToList(), Look(e))).ToList(),
+            Pick = pick, Describe = pick == null ? null : describe ?? DescribeCell,
+            Destinations = destinations, Parties = parties,
+            PartyPicked = ShowParty,
+            Running = mapRunning ? () => session.Speed == Speed.Paused ? "Paused" + (said!.Text != "" ? " \u00b7 " + said.Text : "") : (int)session.Speed + "x" : null,
         };
         AddChild(worldMap);
+    }
+
+    bool mapRunning;                    // time runs while the world map is open (step 49)
+    double mapRefresh;
+    List<CaravanId> mapParties = new(); // the expedition of each party on the map, in order
+
+    // The colony's markers as they are now: where its expeditions head, and its parties on the road.
+    (List<(int X, int Y, bool Reached)>, List<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead, PartyLook Look)>) MapMarkersNow()
+    {
+        var work = Home.Work!;
+        var out_ = work.Expeditions.Where(e => e.OffTheMap && e.Way.Count > 0).ToList();
+        mapParties = out_.Select(e => e.Id).ToList();
+        return (work.Expeditions.Select(e => (e.Destination.X, e.Destination.Y, e.Stage == ExpeditionStage.There)).ToList(),
+                out_.Select(e => (work.WhereOnMap(e)!.Value, (IReadOnlyList<(int X, int Y)>)e.Way.Skip(e.At + 1).ToList(), Look(e))).ToList());
+    }
+
+    // A party clicked on the world map (step 49): its box, with what it can be told to do.
+    void ShowParty(int index)
+    {
+        if (worldMap == null || index >= mapParties.Count || Home.Work!.Expeditions.FirstOrDefault(x => x.Id == mapParties[index]) is not Expedition e)
+            return;
+        var id = e.Id;
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 8);
+        column.AddChild(Ledger.Label(e.Name, 18));
+        column.AddChild(Words(StageWords(e), 13));
+        var buttons = new HBoxContainer();
+        buttons.AddThemeConstantOverride("separation", 8);
+        var on = new Button { Text = "Send on to\u2026", TooltipText = "Pick another cell for it to go on to, without coming home first" };
+        on.Pressed += () => { CloseWorldMap(); PickSendOn(id); };
+        var back = new Button { Text = "Call back", Disabled = e.Stage == ExpeditionStage.Homeward, TooltipText = "It walks home the way it came" };
+        back.Pressed += () => { Tell(Home.Work.CallBack(id) ?? e.Name + " is called back."); worldMap?.ShowBox(null); };
+        var close = new Button { Text = "Close" };
+        close.Pressed += () => worldMap?.ShowBox(null);
+        buttons.AddChild(on);
+        buttons.AddChild(back);
+        buttons.AddChild(close);
+        column.AddChild(buttons);
+        worldMap.ShowBox(column);
+    }
+
+    // Sending a party on (step 49): the world map in picking mode, each cell described from where the party is; the
+    // cell clicked sends it on, after asking if its food or water would not last.
+    void PickSendOn(CaravanId id)
+    {
+        var work = Home.Work!;
+        OpenWorldMap(cell =>
+        {
+            var (plan, why) = work.SendOnPlan(id, cell);
+            if (plan == null)
+            {
+                Tell(why!);
+                return;
+            }
+            string name = work.Expeditions.First(x => x.Id == id).Name;
+            if (plan.Short is not string what)
+            {
+                Tell(work.SendOn(id, cell) ?? name + " is sent on to (" + cell.X + ", " + cell.Y + ").");
+                return;
+            }
+            var ask = new ConfirmationDialog
+            {
+                Title = "Send " + name + " on?",
+                DialogText = "Its " + what + " will not last the way there and home: about " + Math.Ceiling(plan.OutDays + plan.HomeDays)
+                             + " days, and it carries " + (what == "food" ? plan.FoodDays : plan.WaterDays).ToString("0.#")
+                             + " days' worth. It will turn home when its " + what + " is down to the way home.",
+                OkButtonText = "Send it on", CancelButtonText = "Not now", ProcessMode = ProcessModeEnum.Always,
+            };
+            ask.Confirmed += () => Tell(work.SendOn(id, cell) ?? name + " is sent on to (" + cell.X + ", " + cell.Y + ").");
+            ask.Confirmed += ask.QueueFree;
+            ask.Canceled += ask.QueueFree;
+            AddChild(ask);
+            ask.PopupCentered();
+        }, cell => DescribeSendOn(id, cell));
+    }
+
+    // What a cell means for sending a party on: the days on from where it is, and home from there.
+    (string Words, IReadOnlyList<(int X, int Y)>? Way) DescribeSendOn(CaravanId id, (int X, int Y) cell)
+    {
+        var work = Home.Work!;
+        string at = "(" + cell.X + ", " + cell.Y + ")";
+        var (plan, why) = work.SendOnPlan(id, cell);
+        if (plan == null)
+            return (at + ": " + why, null);
+        var e = work.Expeditions.First(x => x.Id == id);
+        var way = e.Cell is var (cx, cy) ? work.FindWay((cx, cy), cell) : null;
+        return (at + ": about " + Math.Ceiling(plan.OutDays) + " days on, and " + Math.Ceiling(plan.HomeDays) + " home from there; food for "
+                + plan.FoodDays.ToString("0.#") + " days, water for " + plan.WaterDays.ToString("0.#")
+                + (plan.Short is string s ? ". Its " + s + " will not last." : "."), way);
     }
 
     // How a party looks on the world map (step 44c2): waiting where it headed, returning home, camping for the night,
@@ -458,6 +566,9 @@ public partial class ColonyScreen : Node
         worldMap?.QueueFree();
         worldMap = null;
         GetTree().Paused = false;
+        view!.Visible = true;
+        view.ProcessMode = ProcessModeEnum.Inherit;
+        mapRunning = false;
     }
 
     void TogglePause() => SetSpeed(session.Speed == Speed.Paused ? lastSpeed : Speed.Paused);
@@ -871,6 +982,9 @@ public partial class ColonyScreen : Node
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (@event is not InputEventKey { Pressed: true } key)
+            return;
+        // With time running on the world map (step 49), only Space and the speed keys reach the colony.
+        if (worldMap != null && key.Keycode is not (Key.Space or Key.Key1 or Key.Key2 or Key.Key3 or Key.Key4 or Key.Key5 or Key.Key6))
             return;
         // While building, the arrows, Enter, R, F and Esc are the build tool's (arrows may repeat when held).
         if (BuildKey(key.Keycode))
