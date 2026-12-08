@@ -293,6 +293,9 @@ public enum Change
     /// <summary>Goods that left for another map, in a colonist's arms (step 44c2b: a party arriving at its site, or
     /// leaving it); on the other map they arrive (Arrived).</summary>
     Left,
+    /// <summary>Goods taken by others from a site the party left and kept (step 50, library Review 62 F1): gone from
+    /// the colony's hands.</summary>
+    Taken,
 }
 
 /// <summary>One line of the ledger: which operation, when, what changed, how much, from where and to where.</summary>
@@ -500,6 +503,21 @@ public sealed class Stocks(IdCounters ids)
         return Outcome.Ok;
     }
 
+    /// <summary>
+    /// Goods taken by others (step 50, library Review 62 F1: from a kept site while nobody is there): `amount` units of
+    /// `good` from `inventory`, none of them claimed, the most spent first. Recorded in the ledger as taken.
+    /// </summary>
+    public Outcome Lose(OperationId operation, long tick, InventoryId inventory, string good, int amount)
+    {
+        if (done.Contains(operation.Value))
+            return new Outcome(true, "already done", AlreadyDone: true);
+        if (amount < 1 || amount > Free(inventory, good))
+            return Outcome.No("not that much is there, unclaimed");
+        this[inventory].Take(good, amount);
+        Record(new Entry(operation, tick, Change.Taken, good, amount, inventory, null));
+        return Outcome.Ok;
+    }
+
     void Record(Entry entry, bool first = true)
     {
         ledger.Add(entry);
@@ -517,7 +535,7 @@ public sealed class Stocks(IdCounters ids)
     public int Accounted(string good) => ledger.Where(e => e.Good == good).Sum(e => e.Change switch
     {
         Change.Arrived or Change.Made => e.Amount,
-        Change.Used or Change.Spoiled or Change.Left => -e.Amount,
+        Change.Used or Change.Spoiled or Change.Left or Change.Taken => -e.Amount,
         _ => 0,
     });
 

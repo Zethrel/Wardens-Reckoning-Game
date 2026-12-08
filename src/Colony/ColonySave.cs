@@ -106,7 +106,9 @@ public static class ColonySave
     // sharing its identifier counters and time); the ledger's change "Left".
     // 40 (step 49): a journal entry gains the expedition's number ([tick, expedition, text, number]), so a renamed
     // expedition's entries follow its name.
-    public const int Version = 40;
+    // 41 (step 50, library Review 62 F1): "kept_sites" (each a colony save of its own: a site a party left, paused at
+    // the moment it left, its cell in its "world"."site"); the ledger's change "Taken".
+    public const int Version = 41;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -156,6 +158,7 @@ public static class ColonySave
         {
             ["expedition"] = v.Key, ["colony"] = Write(v.Value),
         }).ToArray()),
+        ["kept_sites"] = new JsonArray(colony.KeptSites.Values.Select(k => (JsonNode?)Write(k)).ToArray()),
         ["dice"] = new JsonObject(colony.AllDice.Select(p => KeyValuePair.Create(p.Key,
             (JsonNode?)new JsonArray(p.Value.State.Select(n => (JsonNode?)n.ToString(CultureInfo.InvariantCulture)).ToArray())))),
         ["closed_inventories"] = new JsonArray(colony.Stocks.Closed.Select(c => (JsonNode?)c.Value).ToArray()),
@@ -547,6 +550,27 @@ public static class ColonySave
             if (site.Now != colony.Now || site.Visits.Count > 0 || site.Work == null)
                 throw new ColonySaveException(at + " is not at the colony's time, holds visits of its own, or has no work");
             colony.AddVisit(new CaravanId(expedition), site);
+        }
+        // The kept sites (step 50): each a colony of its own, paused when its party left (not ahead of the colony),
+        // with nobody on it, at a cell of its own.
+        foreach (var (node, i) in Get<JsonArray>(save, "kept_sites").Select((n, i) => (n, i)))
+        {
+            string at = "kept_sites[" + i + "]";
+            if (node is not JsonObject inner || content == null)
+                throw new ColonySaveException(at + " is not a colony save, or there is no content");
+            Colony site;
+            try
+            {
+                site = Build(inner, content, colony.Ids);
+            }
+            catch (ColonySaveException e)
+            {
+                throw new ColonySaveException(at + ": " + e.Message);
+            }
+            if (site.Site is not (int, int) cell || colony.KeptSites.ContainsKey(cell) || site.Now.Tick > colony.Now.Tick
+                || site.Visits.Count > 0 || site.KeptSites.Count > 0 || site.Work == null || site.Work.Workers.Count > 0)
+                throw new ColonySaveException(at + " has no cell or the same cell as another, is ahead of the colony, holds visits, kept sites or people, or has no work");
+            colony.Keep(site);
         }
         foreach (var (system, state) in Get<JsonObject>(save, "dice"))
         {

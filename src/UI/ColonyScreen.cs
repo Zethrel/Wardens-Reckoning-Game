@@ -331,7 +331,7 @@ public partial class ColonyScreen : Node
         {
             mapRefresh = 0.25;
             var (destinations, parties) = MapMarkersNow();
-            worldMap.Refresh(destinations, parties);
+            worldMap.Refresh(destinations, parties, Home.KeptSites.Keys.ToList());
         }
         view!.Due = session.Speed == Speed.Paused ? 1 : session.Pacer.Due;
         view.Paused = session.Speed == Speed.Paused;     // step A5: paused, figures hold their pose
@@ -417,7 +417,15 @@ public partial class ColonyScreen : Node
         if (work.FindWay((sx, sy), cell) is not { } way || work.WayDays(way) is not double road)
             return (at + ": no way by land.", null);
         int days = (int)Math.Ceiling(2 * road);
-        return (at + ": to the " + work.EdgeFor(cell) + ", about " + days + (days == 1 ? " day" : " days") + " there and back.", way);
+        // A camp a party left there, kept (step 50): how long ago, and how long it is kept.
+        string camp = "";
+        if (Home.KeptSites.TryGetValue(cell, out var kept))
+        {
+            int ago = (int)((Home.Now.Tick - kept.Now.Tick) / Calendar.TicksPerDay);
+            camp = " Your camp, left " + (ago == 0 ? "today" : ago == 1 ? "a day ago" : ago + " days ago") + ", kept for "
+                   + Math.Max(0, Home.Content!.KeptSiteDays - ago) + " more days.";
+        }
+        return (at + ": to the " + work.EdgeFor(cell) + ", about " + days + (days == 1 ? " day" : " days") + " there and back." + camp, way);
     }
 
     // The colony's founders and what they told, for the hidden world's book (step 48): each founder's name, where they
@@ -455,7 +463,7 @@ public partial class ColonyScreen : Node
         worldMap = new MapScreen(main, world.World, world, "", Home.Knowledge.Whole, CloseWorldMap, Home.Site, FoundersTold())
         {
             Pick = pick, Describe = pick == null ? null : describe ?? DescribeCell,
-            Destinations = destinations, Parties = parties,
+            Destinations = destinations, Parties = parties, LeftCamps = Home.KeptSites.Keys.ToList(),
             PartyPicked = ShowParty,
             Running = mapRunning ? () => session.Speed == Speed.Paused ? "Paused" + (said!.Text != "" ? " \u00b7 " + said.Text : "") : (int)session.Speed + "x" : null,
         };

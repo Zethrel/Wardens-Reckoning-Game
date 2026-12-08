@@ -15,5 +15,8 @@
   "expedition_river": 0.6,
   "expedition_climb_m": 300,
   "expedition_sight_cells": 2,
-  "expedition_daylight": [6, 20]
+  "expedition_daylight": [6, 20],
+  "kept_site_days": 60,
+  "kept_site_taken_per_day": 0.05,
+  "kept_site_taken_reach_cells": 10
 }

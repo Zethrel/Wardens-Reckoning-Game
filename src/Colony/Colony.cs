@@ -103,6 +103,27 @@ public sealed class Colony
 
     internal void RemoveVisit(CaravanId expedition) => visits.Remove(expedition.Value);
 
+    /// <summary>
+    /// The sites parties have left and the colony keeps (step 50, library Review 62 F1), by world cell: each a colony of
+    /// its own, as a visit was, but **paused**: its clock stopped at the moment the party left (`Now`), and nothing on
+    /// it runs. A party coming back to that cell within content.KeptSiteDays finds it as it was left, once the days away
+    /// are caught up (Work.Visit). Only the colony at home keeps sites.
+    /// </summary>
+    public IReadOnlyDictionary<(int X, int Y), Colony> KeptSites => keptSites;
+    readonly SortedDictionary<(int X, int Y), Colony> keptSites = new();
+
+    // Keeps a site a party left (its Site is its cell); one at the same cell is replaced.
+    internal void Keep(Colony site)
+    {
+        if (site.Site is not (int, int) cell || site.Ids != Ids || site.Now.Tick > Now.Tick)
+            throw new InvalidOperationException("a kept site has a cell, shares the colony's numbers, and is not ahead of it");
+        site.VisitFor = null;
+        keptSites[cell] = site;
+    }
+
+    // Takes the kept site at `cell` out of the kept ones (to visit it again, or because it is gone); null if none.
+    internal Colony? Unkeep((int X, int Y) cell) => keptSites.Remove(cell, out var site) ? site : null;
+
     /// <summary>The colony's goods: inventories, reservations and the ledger (step 13).</summary>
     public Stocks Stocks { get; }
 

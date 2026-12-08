@@ -57,6 +57,15 @@ public partial class MapView : Node2D
     }
     IReadOnlyList<(int X, int Y, bool Reached)> destinations = Array.Empty<(int, int, bool)>();
 
+    /// <summary>The camps parties left and the colony keeps (step 50, library Review 62 F1): each drawn as a camping
+    /// party's marker (M2), faded.</summary>
+    public IReadOnlyList<(int X, int Y)> LeftCamps
+    {
+        get => leftCamps;
+        set { leftCamps = value; townLayer?.QueueRedraw(); }
+    }
+    IReadOnlyList<(int X, int Y)> leftCamps = Array.Empty<(int, int)>();
+
     /// <summary>The colony's parties on the world map (step 44b2): where each is, the cells of its way still ahead,
     /// and how it looks (step 44c2). Drawn as its M2 marker, its way as a brass line.</summary>
     public IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead, PartyLook Look)> Parties
@@ -299,6 +308,8 @@ public partial class MapView : Node2D
         if (preview.Count > 1)
             MapMarkers.DrawPreview(layer, preview.Select(Middle).ToArray(), size);
 
+        foreach (var camp in leftCamps)
+            MapMarkers.Draw(layer, "M2_party_camping", size, Middle(camp), faded: true);
         foreach (var (dx, dy, reached) in Destinations)
             MapMarkers.Draw(layer, reached ? "M3_destination_reached" : "M3_destination_planned", size, Middle((dx, dy)));
         if (Home is (int hx, int hy))

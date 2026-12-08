@@ -32,28 +32,52 @@ public sealed partial class Work
         return expedition.Members.Select(m => (away[m.Value], Stocks)).ToList();
     }
 
-    // A party reaches where it headed: a visit is made for the site, and the party moves in.
+    // A party reaches where it headed: a visit is made for the site (or the site kept from before is taken up again,
+    // step 50), and the party moves in.
     void Visit(Expedition expedition, ExportedWorld world)
     {
         var (cx, cy) = expedition.Destination;
-        var map = LocalMaker.Make(world, cx, cy, content.Local);
-        // Its own seed (for its own dice), from the colony's and the expedition's number; its own ground; the same time
-        // and numbers as home.
-        var site = new Colony(unchecked(colony.Seed * 1_000_003L + expedition.Id.Value * 4099L + cx * 131L + cy), colony.Now, content, colony.Ids);
-        site.Join(null, colony.YearsBefore);
-        site.Site = (cx, cy);
-        site.WorldSize = world.Size;
-        var ground = Ground.FromMap(map, content);
-        site.Lay(ground);
+        // A site kept from an earlier visit (step 50, library Review 62 F1): caught up on the days away, and taken up
+        // again if anything is left of it; otherwise it is gone and the site is made afresh.
+        Colony? site = null;
+        string found = "";
+        if (colony.Unkeep((cx, cy)) is Colony kept && colony.Now.Tick - kept.Now.Tick <= KeptTicks)
+        {
+            long since = colony.Now.Tick - kept.Now.Tick;
+            var (spoiled, taken) = CatchUp(kept, world);
+            int days = (int)(since / Calendar.TicksPerDay);
+            string ago = days == 0 ? "earlier today" : days == 1 ? "a day ago" : days + " days ago";
+            if (Worth(kept))
+            {
+                site = kept;
+                found = "found its camp as it was left " + ago
+                    + (spoiled + taken == 0 ? "." : ": " + Counted(spoiled, "spoiled") + (spoiled > 0 && taken > 0 ? ", " : "") + Counted(taken, "taken by others") + ".");
+            }
+            else
+                found = "found nothing left of its camp.";
+        }
+        LocalMap? map = null;
+        if (site == null)
+        {
+            map = LocalMaker.Make(world, cx, cy, content.Local);
+            // Its own seed (for its own dice), from the colony's and the expedition's number; its own ground; the same
+            // time and numbers as home.
+            site = new Colony(unchecked(colony.Seed * 1_000_003L + expedition.Id.Value * 4099L + cx * 131L + cy), colony.Now, content, colony.Ids);
+            site.Join(null, colony.YearsBefore);
+            site.Site = (cx, cy);
+            site.WorldSize = world.Size;
+            site.Lay(Ground.FromMap(map, content));
+            site.Work!.Cold = map.Biome != null && content.Water.ColdBiomes.Contains(map.Biome);
+        }
+        var ground = site.Ground!;
         var siteWork = site.Work!;
-        siteWork.Cold = map.Biome != null && content.Water.ColdBiomes.Contains(map.Biome);
         // The colony's own schedules go along, so each keeps theirs.
         foreach (var schedule in ownSchedules.Values)
             siteWork.PutSchedule(schedule);
         var used = new HashSet<(int, int)>();
-        var (mx, my) = Founding.OpenNear(ground, map.Size / 2, map.Size / 2, used);
-        // Water to drink, as at a founding: on the nearest bank, if the map has fresh water.
-        if (map.FreshWater && Founding.Bank(ground, map, mx, my, used) is var (bx, by))
+        var (mx, my) = Founding.OpenNear(ground, ground.Width / 2, ground.Height / 2, used);
+        // Water to drink on a new site, as at a founding: on the nearest bank, if the map has fresh water.
+        if (map != null && map.FreshWater && Founding.Bank(ground, map, mx, my, used) is var (bx, by))
             siteWork.AddSpring(bx + 0.5, by + 0.5, Founding.WaterName(map.Water), kind: Founding.KindOf(map.Water));
         colony.AddVisit(expedition.Id, site);
         var operation = colony.Ids.Next<OperationId>();
@@ -71,9 +95,14 @@ public sealed partial class Work
         expedition.Stage = ExpeditionStage.There;
         siteWork.Asks();
         Log(expedition, "reached (" + cx + ", " + cy + ") and made camp.");
+        if (found != "")
+            Log(expedition, found);
     }
 
-    // The party leaves its site for home, with what it carries: back among the colonists away, on the world map.
+    static string Counted(int units, string what) => units == 0 ? "" : units + (units == 1 ? " thing " : " things ") + what;
+
+    // The party leaves its site for home, with what it carries: back among the colonists away, on the world map. The
+    // site is kept, paused, if anything lies or stands there (step 50, F1).
     void Leave(Expedition expedition)
     {
         if (colony.VisitOf(expedition.Id) is not Colony site)
@@ -92,6 +121,87 @@ public sealed partial class Work
             away[member.Value] = w;
         }
         colony.RemoveVisit(expedition.Id);
+        if (Worth(site))
+        {
+            colony.Keep(site);
+            Log(expedition, "left its camp at (" + site.Site!.Value.X + ", " + site.Site.Value.Y + "); what is there is kept for "
+                + content.KeptSiteDays + " days.");
+        }
+    }
+
+    // ---- Kept sites (step 50, library Review 62 F1) ------------------------------------------------------------------
+
+    // How long a left site is kept, in ticks.
+    long KeptTicks => (long)content.KeptSiteDays * Calendar.TicksPerDay;
+
+    /// <summary>Whether anything of the party's is left at a site: goods lying anywhere (not counting the water a
+    /// spring gives), a stockpile, or anything built or marked to be built. A site with nothing is not kept.</summary>
+    internal static bool Worth(Colony site) =>
+        site.Ground?.Pieces.Any() == true || site.Stocks.Piles.Any()
+        || site.Stocks.Inventories.Any(i => !i.SourceOnly && i.Goods.Count > 0);
+
+    /// <summary>
+    /// A kept site catches up on the days it waited (step 50, F1), as if they had passed, though nothing ran: each
+    /// morning in between, its food spoils (Spoil, as every morning), and others take a share of what lies there
+    /// unclaimed, each thing by chance (`TakenShare`: more the nearer a living settlement). Its clock then stands at
+    /// the colony's again. Gives the things spoiled and taken.
+    /// </summary>
+    internal (int Spoiled, int Taken) CatchUp(Colony site, ExportedWorld? world)
+    {
+        var siteWork = site.Work!;
+        long before = site.Stocks.Ledger.Count;
+        double share = world == null || site.Site is not (int, int) cell ? 0 : TakenShare(world, cell);
+        var dice = site.DiceFor("kept site");
+        // The first morning after it was left, then each one up to now.
+        long morning = site.Now.AbsoluteDay * Calendar.TicksPerDay + (long)Autosave.MorningMinute * Calendar.TicksPerMinute;
+        if (morning <= site.Now.Tick)
+            morning += Calendar.TicksPerDay;
+        for (; morning <= colony.Now.Tick; morning += Calendar.TicksPerDay)
+        {
+            site.SetNow(new Moment(morning));
+            siteWork.Spoil();
+            if (share <= 0)
+                continue;
+            foreach (var inventory in site.Stocks.Inventories.Where(i => !i.SourceOnly).ToList())
+                foreach (string good in inventory.Goods.Keys.ToList())
+                {
+                    int free = site.Stocks.Free(inventory.Id, good), gone = 0;
+                    for (int unit = 0; unit < free; unit++)
+                        if (dice.Chance(share))
+                            gone++;
+                    if (gone > 0)
+                        site.Stocks.Lose(colony.Ids.Next<OperationId>(), morning, inventory.Id, good, gone);
+                }
+        }
+        site.SetNow(colony.Now);
+        var lines = site.Stocks.Ledger.Skip((int)before).ToList();
+        return (lines.Where(e => e.Change == Change.Spoiled).Sum(e => e.Amount), lines.Where(e => e.Change == Change.Taken).Sum(e => e.Amount));
+    }
+
+    /// <summary>The share of each free thing at a kept site in world cell `cell` taken in a day (step 50, F1): content's
+    /// KeptSiteTakenPerDay beside a living settlement (in the same cell or the next), falling off in a straight line
+    /// to none KeptSiteTakenReach cells away (counting cells across or on the slant alike); 0 without a world
+    /// running.</summary>
+    public double TakenShare(ExportedWorld world, (int X, int Y) cell)
+    {
+        if (colony.World is not WardensReckoning.Sim.Game game)
+            return 0;
+        int nearest = int.MaxValue;
+        for (int i = 0; i < world.Towns.Count; i++)
+            if (world.Town(i, game.Year) is TownState state && !state.Ruined)
+                nearest = Math.Min(nearest, Math.Max(Math.Abs(world.Towns[i].X - cell.X), Math.Abs(world.Towns[i].Y - cell.Y)));
+        if (nearest == int.MaxValue)
+            return 0;
+        double reach = content.KeptSiteTakenReach;
+        return content.KeptSiteTakenPerDay * Math.Clamp((reach - Math.Max(0, nearest - 1)) / reach, 0, 1);
+    }
+
+    // Each morning at home: kept sites older than content.KeptSiteDays are gone.
+    void ForgetOldSites()
+    {
+        foreach (var (cell, site) in colony.KeptSites.ToList())
+            if (colony.Now.Tick - site.Now.Tick > KeptTicks)
+                colony.Unkeep(cell);
     }
 
     /// <summary>A colonist from another map joins this colony's work at (`x`, `y`) (step 44c2b): they think at once.</summary>

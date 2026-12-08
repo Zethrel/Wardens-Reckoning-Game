@@ -64,8 +64,9 @@ public static class MapMarkers
     }
 
     /// <summary>Draws picture `name` at `size` on `layer` with its anchor at screen point `at` (the layer already
-    /// draws in screen pixels). `middleAnchor`: the anchor is the picture's middle (the M5 brackets), not its foot.</summary>
-    public static void Draw(CanvasItem layer, string name, int size, Vector2 at, bool middleAnchor = false)
+    /// draws in screen pixels). `middleAnchor`: the anchor is the picture's middle (the M5 brackets), not its foot.
+    /// `faded`: drawn at half strength (a camp a party left, step 50).</summary>
+    public static void Draw(CanvasItem layer, string name, int size, Vector2 at, bool middleAnchor = false, bool faded = false)
     {
         if (Picture(name, size) is not Texture2D picture)
             return;
@@ -73,8 +74,11 @@ public static class MapMarkers
         // pixels, so each picture pixel lands on one screen pixel.
         var anchor = new Vector2(size / 2, middleAnchor ? size / 2 : size - 1);
         var corner = new Vector2(Mathf.Round(at.X), Mathf.Round(at.Y)) - anchor;
-        layer.DrawTexture(picture, corner);
+        layer.DrawTexture(picture, corner, faded ? new Color(1, 1, 1, Faded) : null);
     }
+
+    /// <summary>How strongly a faded marker is drawn (step 50: a left camp): half.</summary>
+    public const float Faded = 0.5f;
 
     /// <summary>The screen box a foot-anchored marker of `size` covers when its anchor is at `at`, grown to at least
     /// 24 pixels (the art desk's smallest target for a click).</summary>

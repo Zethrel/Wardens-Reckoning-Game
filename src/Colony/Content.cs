@@ -348,6 +348,16 @@ public sealed class Content
     public double ExpeditionClimbMetres { get; private init; } = 1;
     public int ExpeditionSight { get; private init; }
     public (int Dawn, int Dusk) ExpeditionDaylight { get; private init; } = (6, 20);
+
+    /// <summary>A site a party leaves is kept, paused, for this many days (step 50, library Review 62 F1: colony.json
+    /// kept_site_days, 60 to begin with); after that, or once nothing is left there, it is gone.</summary>
+    public int KeptSiteDays { get; private init; } = 60;
+
+    /// <summary>While a kept site waits (step 50, F1), the share of each free good on it taken each day by chance
+    /// beside a living settlement (kept_site_taken_per_day), falling off to none at kept_site_taken_reach_cells
+    /// world cells from the nearest.</summary>
+    public double KeptSiteTakenPerDay { get; private init; }
+    public int KeptSiteTakenReach { get; private init; } = 1;
     /// <summary>Walking speed on a road, in metres a tick (step 24: colony.json walk_m_per_real_second, divided by
     /// `Calendar.TicksPerRealSecond` and not rounded: 1.2 m a real second are 0.05 m a tick).</summary>
     public double WalkMetresPerTick { get; }
@@ -666,11 +676,18 @@ public sealed class Content
         double expeditionCarry = 0, expeditionKm = 0, expeditionRiver = 1, expeditionClimb = 1;
         int expeditionSight = 0;
         (int, int) expeditionDaylight = (6, 20);
+        int keptDays = 60, keptReach = 1;
+        double keptTaken = 0;
         var expeditionSlower = new SortedDictionary<string, double>(StringComparer.Ordinal);
         if (Open("colony.json", "carry_kg", "walk_m_per_real_second", "pickup_real_seconds", "drop_real_seconds", "think_real_seconds",
                  "expedition_carry_kg", "expedition_km_per_day", "expedition_slower", "expedition_river", "expedition_climb_m",
-                 "expedition_sight_cells", "expedition_daylight") is JsonObject c)
+                 "expedition_sight_cells", "expedition_daylight", "kept_site_days", "kept_site_taken_per_day",
+                 "kept_site_taken_reach_cells") is JsonObject c)
         {
+            // Kept sites (step 50, library Review 62 F1): how long a left site is kept, and how much is taken from it.
+            keptDays = check.Int(c, "colony.json", "kept_site_days", 1) ?? 60;
+            keptTaken = check.Share(c, "colony.json", "kept_site_taken_per_day", zeroAllowed: true) ?? 0;
+            keptReach = check.Int(c, "colony.json", "kept_site_taken_reach_cells", 1) ?? 1;
             // On the world map (step 44b2, Review 60 E2): how much slower each biome is (a share of the open-land pace;
             // a biome not listed is open land), a river cell, and climbing (each `expedition_climb_m` metres up takes as
             // long again); how many cells round a party sees; the hours of daylight it travels by.
@@ -1856,6 +1873,7 @@ public sealed class Content
             Challenge = challenge, Learning = learning!, Leisure = leisure!, Rumours = rumourRules!, Local = localRules,
             ExpeditionCarryKg = expeditionCarry, ExpeditionKmPerDay = expeditionKm, ExpeditionSlower = expeditionSlower,
             ExpeditionRiver = expeditionRiver, ExpeditionClimbMetres = expeditionClimb, ExpeditionSight = expeditionSight,
+            KeptSiteDays = keptDays, KeptSiteTakenPerDay = keptTaken, KeptSiteTakenReach = keptReach,
             ExpeditionDaylight = expeditionDaylight,
             Fingerprint = FingerprintOf(files),
         };

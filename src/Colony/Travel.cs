@@ -223,7 +223,16 @@ public sealed partial class Work
                 continue;                                   // no world: they wait, as in step 44b1
             if (colony.VisitOf(expedition.Id) != null)
             {
-                TurnHomeIfNeeded(expedition);               // on the site's map, living there (step 44c2b)
+                // On the site's map, living there (step 44c2b): it leaves by itself if a threat is seen nearby (step
+                // 50, library Review 62 F2), or when WhyHome says so.
+                if (ThreatNearSite(expedition) is var (number, tx, ty, kind))
+                {
+                    expedition.ThreatsSeen.Add(number);
+                    Log(expedition, "saw signs of a " + kind + " near (" + tx + ", " + ty + ") and left: a threat was seen nearby.");
+                    TurnHome(expedition);
+                }
+                else
+                    TurnHomeIfNeeded(expedition);
                 continue;
             }
             var party = expedition.Members.Select(m => away[m.Value]).ToList();
@@ -320,6 +329,18 @@ public sealed partial class Work
         foreach (var (number, x, y, kind) in ThreatsNow())
             if (Math.Abs(x - cx) <= r + 1 && Math.Abs(y - cy) <= r + 1 && expedition.ThreatsSeen.Add(number))
                 Log(expedition, "saw signs of a " + kind + " near (" + x + ", " + y + ") and went round it.");
+    }
+
+    /// <summary>A threat awake in the world within sight of a party's site (step 50, library Review 62 F2: the same
+    /// reach as on the road, expedition_sight_cells and one more), the lowest-numbered; null if none.</summary>
+    public (int Number, int X, int Y, string Kind)? ThreatNearSite(Expedition expedition)
+    {
+        var (cx, cy) = expedition.Destination;
+        int r = content.ExpeditionSight + 1;
+        foreach (var threat in ThreatsNow())
+            if (Math.Abs(threat.X - cx) <= r && Math.Abs(threat.Y - cy) <= r)
+                return threat;
+        return null;
     }
 
     // At the end of its way: home (in at the edge), or where it headed: onto the site's own map (step 44c2b), or,

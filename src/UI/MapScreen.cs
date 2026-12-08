@@ -72,6 +72,9 @@ public partial class MapScreen : Node
     /// there (step 44c2).</summary>
     public IReadOnlyList<(int X, int Y, bool Reached)> Destinations { get; init; } = Array.Empty<(int, int, bool)>();
 
+    /// <summary>The camps parties left, kept by the colony (step 50), drawn faded.</summary>
+    public IReadOnlyList<(int X, int Y)> LeftCamps { get; init; } = Array.Empty<(int, int)>();
+
     /// <summary>Called when a party's marker is clicked (step 49): its place in `Parties`. Only from a colony.</summary>
     public Action<int>? PartyPicked { get; init; }
 
@@ -82,8 +85,10 @@ public partial class MapScreen : Node
 
     /// <summary>Puts the colony's markers where they are now (step 49, as time runs on the map).</summary>
     public void Refresh(IReadOnlyList<(int X, int Y, bool Reached)> destinations,
-                        IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead, PartyLook Look)> parties)
+                        IReadOnlyList<((double X, double Y) At, IReadOnlyList<(int X, int Y)> Ahead, PartyLook Look)> parties,
+                        IReadOnlyList<(int X, int Y)> leftCamps)
     {
+        map.LeftCamps = leftCamps;
         map.Destinations = destinations;
         map.Parties = parties;
     }
@@ -195,7 +200,7 @@ public partial class MapScreen : Node
         middle.AddChild(frame);
         var view = new SubViewport { HandleInputLocally = true };
         frame.AddChild(view);
-        map = new MapView(world) { Hidden = !whole, Sites = back == null, Home = home, Destinations = Destinations, Parties = Parties, PickingCell = Pick != null };
+        map = new MapView(world) { Hidden = !whole, Sites = back == null, Home = home, Destinations = Destinations, Parties = Parties, LeftCamps = LeftCamps, PickingCell = Pick != null };
         if (Pick != null)
             map.CellClicked += cell =>
             {
@@ -581,13 +586,14 @@ public partial class MapScreen : Node
     }
 
     // A legend row: the marker's 16-pixel picture, then what it means.
-    static Control MarkerRow(string marker, string words)
+    static Control MarkerRow(string marker, string words, bool faded = false)
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 8);
         if (MapMarkers.Picture(marker, 16) is Texture2D picture)
             row.AddChild(new TextureRect { Texture = picture, StretchMode = TextureRect.StretchModeEnum.KeepCentered,
-                                           TextureFilter = CanvasItem.TextureFilterEnum.Nearest, CustomMinimumSize = new Vector2(16, 16) });
+                                           TextureFilter = CanvasItem.TextureFilterEnum.Nearest, CustomMinimumSize = new Vector2(16, 16),
+                                           Modulate = new Color(1, 1, 1, faded ? MapMarkers.Faded : 1) });
         var label = Ledger.Label(words, Ledger.Body);
         label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;     // the words take the rest of the row
         row.AddChild(label);
@@ -635,6 +641,8 @@ public partial class MapScreen : Node
                                                   (PartyLook.Waiting, "A party waiting where it headed"), (PartyLook.Homeward, "A party returning home") })
                 if (Parties.Any(p => p.Look == look))
                     legend.AddChild(MarkerRow("M2_party_" + look.ToString().ToLowerInvariant(), words));
+            if (LeftCamps.Count > 0)
+                legend.AddChild(MarkerRow("M2_party_camping", "A camp a party left (kept for a while)", faded: true));
             legend.AddChild(new HSeparator());
         }
         else

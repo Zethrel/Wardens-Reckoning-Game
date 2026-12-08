@@ -739,6 +739,7 @@ public sealed partial class Work
             Morning();
             Spoil();
             Forget();
+            ForgetOldSites();          // kept sites past their days are gone (step 50, Visits.cs)
         }
         if (colony.Now.MinuteOfDay % Calendar.MinutesPerHour == 0)
             TopUp();
