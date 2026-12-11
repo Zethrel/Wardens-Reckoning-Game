@@ -53,6 +53,21 @@ after.
 `-- --world-cell x,y` (with `--world` and `--found`) opens the world map with that cell's box, so a screenshot can show
 it: see `Main.cs`.
 
+## Sending a party on from the map (step 51a3)
+
+"Send on to…" in a party's box used to close the world map and open a new one in picking mode: the zoom was lost,
+and the new map closed after the pick. Now the open map picks instead (`MapScreen.PickOnMap`): `MapView.PickingCell`
+became `{ get; set; }` instead of `{ get; init; }`, so it can change after the map is made, and the map keeps, in
+three fields, what a pick is for, how cells are described meanwhile and the legend's line:
+
+```csharp
+Func<(int X, int Y), CellWords>? DescribeNow => sendDescribe ?? Describe;
+```
+
+`??` gives the right side when the left is null, like Python's `a if a is not None else b`. The box's button is then
+**Send here**; Esc stops picking. What came of it is shown in a box on the map (`ShowNote`), and the markers move at
+once (`ColonyScreen.Told`).
+
 ## Exercise
 
 1. In `src/UI/MapScreen.cs`, find `ShowCell` and change the box's title from `"Cell ("` to `"World cell ("`.

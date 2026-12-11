@@ -125,13 +125,68 @@ public partial class MapScreen : Node
     // The button that picks the cell in its box, while picking.
     const string PickWords = "\u201cHead here\u201d";
 
+    // Picking on the open map (step 51a3: "Send on to" from a party's box): what a click picks for, what a cell means
+    // meanwhile, and the line the legend shows. Null: not picking on the open map.
+    Action<(int X, int Y)>? sendingOn;
+    Func<(int X, int Y), CellWords>? sendDescribe;
+    string? sendHint;
+
+    // What a cell means just now: as for the cell picked on the open map, or as ever.
+    Func<(int X, int Y), CellWords>? DescribeNow => sendDescribe ?? Describe;
+
+    // The legend's line before the mouse is over a cell.
+    string HoverHint => sendHint ?? "Move the mouse over the map; click a cell to see what is known of it.";
+
+    /// <summary>Picks a cell on this map, at its zoom, without closing it (step 51a3): `hint` is the legend's line
+    /// ("Click the cell to send Ka on to."), `describe` what each cell means meanwhile, and `pick` is given the cell
+    /// once the player presses "Send here" in its box. Esc stops picking.</summary>
+    public void PickOnMap(string hint, Action<(int X, int Y)> pick, Func<(int X, int Y), CellWords> describe)
+    {
+        CloseMenu();
+        ShowBox(null);
+        sendingOn = pick;
+        sendDescribe = describe;
+        sendHint = hint + " Esc: stop choosing.";
+        map!.PickingCell = true;
+        map.Hover = null;
+        if (hoverWords != null)
+            hoverWords.Text = HoverHint;
+    }
+
+    /// <summary>Stops picking on the open map (step 51a3): clicks show cells' boxes again.</summary>
+    public void StopPicking()
+    {
+        sendingOn = null;
+        sendDescribe = null;
+        sendHint = null;
+        map!.PickingCell = Pick != null;
+        map.Hover = null;
+        map.Preview = Array.Empty<(int, int)>();
+        if (hoverWords != null)
+            hoverWords.Text = HoverHint;
+    }
+
+    /// <summary>Shows `words` in a box over the map with a Close button (step 51a3: what came of sending a party on).</summary>
+    public void ShowNote(string words)
+    {
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 8);
+        var line = new Label { Text = words, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        line.AddThemeFontSizeOverride("font_size", 13);
+        column.AddChild(line);
+        var close = new Button { Text = "Close", SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
+        close.Pressed += () => ShowBox(null);
+        column.AddChild(close);
+        ShowBox(column);
+    }
+
     /// <summary>A cell's box (step 51a2): where it is and how far, what is known of it, and while picking the button
     /// that picks it. The cell stays outlined while the box is open.</summary>
     public void ShowCell((int X, int Y) cell)
     {
-        if (Describe == null)
+        if (DescribeNow is not { } describe)
             return;
-        var said = Describe(cell);
+        var said = describe(cell);
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 8);
         column.AddChild(Ledger.Label("Cell (" + cell.X + ", " + cell.Y + ")", 18));
@@ -147,7 +202,19 @@ public partial class MapScreen : Node
             Line(said.More, 13);
         var buttons = new HBoxContainer();
         buttons.AddThemeConstantOverride("separation", 8);
-        if (Pick != null)
+        if (sendingOn != null)
+        {
+            var send = new Button { Text = "Send here", TooltipText = "Send the party on to this cell" };
+            send.Pressed += () =>
+            {
+                var picked = sendingOn;
+                StopPicking();
+                ShowBox(null);
+                picked(cell);
+            };
+            buttons.AddChild(send);
+        }
+        else if (Pick != null)
         {
             var pick = new Button { Text = "Head here", TooltipText = "Pick this cell" };
             pick.Pressed += () =>
@@ -304,18 +371,18 @@ public partial class MapScreen : Node
         map = new MapView(world) { Hidden = !whole, Sites = back == null, Home = home, Destinations = Destinations, Parties = Parties, LeftCamps = LeftCamps, PickingCell = Pick != null };
         // A click on a cell (step 51a2, the maintainer's choice): a box with what is known of it. While picking, the box
         // has the button that picks it; without a Describe (no colony), a click picks at once, as before.
-        if (Pick != null)
-            map.CellClicked += cell =>
+        // CellClicked comes only while picking (from the start, or on the open map, step 51a3), CellLooked otherwise.
+        map.CellClicked += cell =>
+        {
+            if (DescribeNow != null)
+                ShowCell(cell);
+            else if (Pick != null)
             {
-                if (Describe != null)
-                    ShowCell(cell);
-                else
-                {
-                    Pick(cell);
-                    back?.Invoke();
-                }
-            };
-        else if (Describe != null)
+                Pick(cell);
+                back?.Invoke();
+            }
+        };
+        if (Describe != null)
             map.CellLooked += ShowCell;
         // The cell under the mouse (step 44b2b; on every map from a colony, step 51a2): outlined, the way there drawn
         // faintly, and its short line written in the legend, worked out again only when the mouse reaches another cell.
@@ -323,7 +390,7 @@ public partial class MapScreen : Node
             map.CellHovered += cell =>
             {
                 map.Hover = cell;
-                var said = cell is var (x, y) ? Describe((x, y)) : new CellWords("Off the world.", "", null);
+                var said = cell is var (x, y) ? DescribeNow!((x, y)) : new CellWords("Off the world.", "", null);
                 map.Preview = said.Way ?? (IReadOnlyList<(int X, int Y)>)Array.Empty<(int, int)>();
                 map.NoWay = cell != null && said.Way == null;
                 if (hoverWords != null)
@@ -333,7 +400,7 @@ public partial class MapScreen : Node
         if (PartyPicked != null && Pick == null)
             map.PartyClicked += i => PartyPicked(i);
         if (CellOrdered != null && Pick == null)
-            map.CellRightClicked += (cell, at) => CellOrdered(cell, at);
+            map.CellRightClicked += (cell, at) => { if (sendingOn == null) CellOrdered(cell, at); };
         if (NothingClicked != null && Pick == null)
             map.ClickedNothing += () => { CloseMenu(); NothingClicked(); };
         if (back == null)
@@ -532,6 +599,13 @@ public partial class MapScreen : Node
         if (menu != null && key.Keycode == Key.Escape)
         {
             CloseMenu();                                // Esc closes the order menu first (step 54b)
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (sendingOn != null && key.Keycode == Key.Escape)
+        {
+            StopPicking();                              // Esc stops picking on the open map first (step 51a3)
+            ShowBox(null);
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -749,7 +823,7 @@ public partial class MapScreen : Node
                                              Ledger.Body, Ledger.Warning));
             if (Describe != null)
             {
-                hoverWords = Ledger.Label("Move the mouse over the map; click a cell to see what is known of it.", Ledger.Body);
+                hoverWords = Ledger.Label(HoverHint, Ledger.Body);
                 legend.AddChild(hoverWords);
             }
             // Each marker on the map, with its own picture (step 44c2), only for what is there.

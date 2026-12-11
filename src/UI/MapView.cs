@@ -135,8 +135,9 @@ public partial class MapView : Node2D
     }
 
     /// <summary>Picking a cell (step 44b1, an expedition's destination): a left click anywhere gives its cell
-    /// (CellClicked) instead of opening a site or a town.</summary>
-    public bool PickingCell { get; init; }
+    /// (CellClicked) instead of opening a site or a town. It can be turned on and off on an open map (step 51a3:
+    /// sending a party on from the map itself).</summary>
+    public bool PickingCell { get; set; }
 
     /// <summary>Called when the player picks a cell while `PickingCell`.</summary>
     public event Action<(int X, int Y)>? CellClicked;

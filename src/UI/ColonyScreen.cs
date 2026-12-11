@@ -534,7 +534,9 @@ public partial class ColonyScreen : Node
             buttons.AddChild(camp);
         }
         var on = new Button { Text = "Send on to\u2026", TooltipText = "Pick another cell for it to go on to, without coming home first" };
-        on.Pressed += () => { CloseWorldMap(); PickSendOn(id); };
+        // On the open map, at its zoom (step 51a3, the maintainer's PC check): the cell is picked here, and the map stays.
+        on.Pressed += () => worldMap?.PickOnMap("Click the cell to send " + e.Name + " on to.", cell => AskSendOn(id, cell, camp: true),
+                                                cell => DescribeSendOn(id, cell));
         var back = new Button { Text = "Call back", Disabled = e.Stage == ExpeditionStage.Homeward, TooltipText = "It walks home the way it came" };
         back.Pressed += () => { Tell(Home.Work.CallBack(id) ?? e.Name + " is called back."); worldMap?.ShowBox(null); };
         var close = new Button { Text = "Close" };
@@ -587,13 +589,13 @@ public partial class ColonyScreen : Node
             var (plan, why) = work.SendOnPlan(id, cell);
             if (plan == null)
             {
-                Tell(why!);
+                Told(why!);
                 return;
             }
             string name = work.Expeditions.First(x => x.Id == id).Name;
             if (plan.Short is not string what)
             {
-                Tell(work.SendOn(id, cell, camp) ?? name + " is sent on to (" + cell.X + ", " + cell.Y + ").");
+                Told(work.SendOn(id, cell, camp) ?? name + " is sent on to (" + cell.X + ", " + cell.Y + ").");
                 return;
             }
             var ask = new ConfirmationDialog
@@ -604,12 +606,25 @@ public partial class ColonyScreen : Node
                              + " days' worth. It will turn home when its " + what + " is down to the way home.",
                 OkButtonText = "Send it on", CancelButtonText = "Not now", ProcessMode = ProcessModeEnum.Always,
             };
-            ask.Confirmed += () => Tell(work.SendOn(id, cell, camp) ?? name + " is sent on to (" + cell.X + ", " + cell.Y + ").");
+            ask.Confirmed += () => Told(work.SendOn(id, cell, camp) ?? name + " is sent on to (" + cell.X + ", " + cell.Y + ").");
             ask.Confirmed += ask.QueueFree;
             ask.Canceled += ask.QueueFree;
             AddChild(ask);
             ask.PopupCentered();
         }
+    }
+
+    // What came of sending a party on (step 51a3): in the colony's bar as ever, and, with the world map open, in a box
+    // on it, its markers moved at once.
+    void Told(string words)
+    {
+        Tell(words);
+        if (worldMap == null)
+            return;
+        var (destinations, parties) = MapMarkersNow();
+        worldMap.Refresh(destinations, parties, Home.KeptSites.Keys.ToList());
+        SelectNow();
+        worldMap.ShowNote(words);
     }
 
     // What a cell means for sending a party on: the days on from where it is, and home from there.
