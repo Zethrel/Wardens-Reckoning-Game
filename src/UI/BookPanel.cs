@@ -118,7 +118,8 @@ public partial class BookPanel : PanelContainer
         card = new VBoxContainer();
         column.AddChild(card);
 
-        chronicleOnly = new CheckBox { Text = "Only the chronicle", FocusMode = FocusModeEnum.None,
+        // On the world viewer it starts ticked (step 55b, library Review 63a): the notable events first.
+        chronicleOnly = new CheckBox { Text = "Only the chronicle", FocusMode = FocusModeEnum.None, ButtonPressed = pages == null,
                                        TooltipText = "Only the notable events the chronicle tells" };
         chronicleOnly.Toggled += _ => Refresh();
         column.AddChild(chronicleOnly);
@@ -358,7 +359,8 @@ public partial class BookPanel : PanelContainer
         }
 
         var asked = Book.Search.Parse(search!.Text);
-        var shown = Book.Read(entries(), year, Faction, chronicleOnly!.ButtonPressed, asked);
+        // Repeated lines merged into one (step 55b, library Review 63a).
+        var shown = Book.Merge(Book.Read(entries(), year, Faction, chronicleOnly!.ButtonPressed, asked), world);
         var lines = new System.Text.StringBuilder();
         foreach (var entry in shown.Take(MostShown))
             lines.Append(entry.Year).Append("   ").Append(entry.Shown).Append('\n');

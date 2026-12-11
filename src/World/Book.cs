@@ -125,6 +125,70 @@ public static class Book
         return shown;
     }
 
+    /// <summary>
+    /// The book's entries with repeated lines merged (step 55b, library Review 63a): entries of the same kind in the
+    /// same year that say the same thing of different peoples ("the Rimomen are angered that the Hearthfall Commons
+    /// dig where the dead lie", "the Moka are angered that ...") become one line, "the Rimomen, the Moka and 10 others
+    /// are angered that ...", where the first of them was, and concerning all their factions. An entry is merged only
+    /// when its text begins with "the " and the name of one of its factions (its subject); the chronicle's sentences
+    /// (`Told`) are never merged. `shown` is as Read gives it; the world's own events are not changed.
+    /// </summary>
+    public static List<BookEntry> Merge(IReadOnlyList<BookEntry> shown, ExportedWorld world)
+    {
+        // The faction an entry is about (the longest name its text begins with), and what it says of it; null when it
+        // cannot be merged.
+        (string Name, string Said)? Rest(BookEntry e)
+        {
+            if (e.Told != null)
+                return null;
+            string? name = e.Factions.Where(f => f >= 0 && f < world.Factions.Count)
+                .Select(f => world.Factions[f].Name)
+                .Where(n => e.Text.StartsWith("the " + n + " ", StringComparison.Ordinal))
+                .OrderByDescending(n => n.Length).FirstOrDefault();
+            return name == null ? null : (name, e.Text[("the " + name + " ").Length..]);
+        }
+        var groups = new Dictionary<(int, string, string), List<BookEntry>>();
+        var order = new List<object>();                 // each entry, or a group's key where its first entry was
+        foreach (var entry in shown)
+        {
+            if (Rest(entry) is not var (_, rest))
+            {
+                order.Add(entry);
+                continue;
+            }
+            var key = (entry.Year, entry.What, rest);
+            if (!groups.TryGetValue(key, out var group))
+            {
+                groups[key] = group = new List<BookEntry>();
+                order.Add(key);
+            }
+            group.Add(entry);
+        }
+        var merged = new List<BookEntry>();
+        foreach (var item in order)
+        {
+            if (item is BookEntry single)
+            {
+                merged.Add(single);
+                continue;
+            }
+            var key = ((int Year, string What, string Said))item;
+            var group = groups[key];
+            if (group.Count == 1)
+            {
+                merged.Add(group[0]);
+                continue;
+            }
+            var names = group.Select(e => "the " + Rest(e)!.Value.Name).Distinct().ToList();
+            string who = names.Count <= 3
+                ? string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1]
+                : names[0] + ", " + names[1] + " and " + (names.Count - 2) + " others";
+            var factions = group.SelectMany(e => e.Factions).Distinct().ToList();
+            merged.Add(new BookEntry(key.Year, key.What, who + " " + key.Said, null, factions));
+        }
+        return merged;
+    }
+
     /// <summary>Faction `index`'s card in `year`: its path, ruler, belief, government and capital as last changed
     /// by then, when it came to be and from whom, and its people every year up to then.</summary>
     public static FactionCard Card(ExportedWorld world, int index, int year)
