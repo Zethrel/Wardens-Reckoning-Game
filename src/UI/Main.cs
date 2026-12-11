@@ -105,7 +105,8 @@ public partial class Main : Node
         // For trying the colony screen without a mouse: `-- --build <wall|floor|small_house|stockpile|...>` takes
         // that tool, `-- --place x0,y0,x1,y1` places from one tile to the other (several may follow each other),
         // `-- --preview x0,y0,x1,y1` only shows it, `-- --do <key>,x,y` does the command of that key on the picked tile (a command needing a tile: on (x, y)),
-        // `-- --run <minutes>` lets the colony work, `-- --waiting` lists
+        // `-- --run <minutes>` lets the colony work, `-- --world-cell x,y` opens the world map with that cell's box (step
+        // 51a2), `-- --waiting` lists
         // what waits.
         if (screen is ColonyScreen building)
             for (int i = 0; i < arguments.Length - 1; i++)
@@ -127,6 +128,9 @@ public partial class Main : Node
                         break;
                     case "--do" when value.Split(',') is [var key, var dx, var dy]:
                         building.DoAt(key[0], int.Parse(dx), int.Parse(dy));
+                        break;
+                    case "--world-cell" when value.Split(',').Select(int.Parse).ToArray() is [var wx, var wy]:
+                        building.CallDeferred(ColonyScreen.MethodName.LookAtWorldCell, wx, wy);
                         break;
                     case "--run" when int.TryParse(value, out int minutes):
                         building.RunFor(minutes);

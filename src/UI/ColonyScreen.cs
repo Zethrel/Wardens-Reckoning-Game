@@ -407,18 +407,21 @@ public partial class ColonyScreen : Node
 
     MapScreen? worldMap;
 
-    // Picking an expedition's destination (step 44b2b): what a cell would mean, and the way there. "(66, 141): to the
-    // east, about 7 days there and back"; the colony's own cell; or no way by land.
-    (string Words, IReadOnlyList<(int X, int Y)>? Way) DescribeCell((int X, int Y) cell)
+    // What a cell of the world map means (step 44b2b; on every world map since step 51a2): the short line "(66, 141):
+    // to the east, about 7 days there and back" (the colony's own cell, or no way by land), what is known of the cell
+    // besides (what it holds, a camp left there), and the way there.
+    MapScreen.CellWords DescribeCell((int X, int Y) cell)
     {
         var work = Home.Work!;
         string at = "(" + cell.X + ", " + cell.Y + ")";
+        // What the cell holds, as far as the colony has seen (step 51a, library Review 62 F5).
+        string holds = work.CellHolds(cell) ?? "";
         if (Home.Site is not var (sx, sy))
-            return (at, null);
+            return new(at, holds, null);
         if (cell == (sx, sy))
-            return (at + ": your colony.", null);
+            return new(at + ": your colony.", holds, null);
         if (work.FindWay((sx, sy), cell) is not { } way || work.WayDays(way) is not double road)
-            return (at + ": no way by land." + (work.CellHolds(cell) is string seen ? " " + seen : ""), null);
+            return new(at + ": no way by land.", holds, null);
         int days = (int)Math.Ceiling(2 * road);
         // A camp a party left there, kept (step 50): how long ago, and how long it is kept.
         string camp = "";
@@ -428,9 +431,8 @@ public partial class ColonyScreen : Node
             camp = " Your camp, left " + (ago == 0 ? "today" : ago == 1 ? "a day ago" : ago + " days ago") + ", kept for "
                    + Math.Max(0, Home.Content!.KeptSiteDays - ago) + " more days.";
         }
-        // What the cell holds, as far as the colony has seen (step 51a, library Review 62 F5).
-        string holds = work.CellHolds(cell) is string h ? " " + h : "";
-        return (at + ": to the " + work.EdgeFor(cell) + ", about " + days + (days == 1 ? " day" : " days") + " there and back." + holds + camp, way);
+        return new(at + ": to the " + work.EdgeFor(cell) + ", about " + days + (days == 1 ? " day" : " days") + " there and back.",
+                   (holds + camp).Trim(), way);
     }
 
     // The colony's founders and what they told, for the hidden world's book (step 48): each founder's name, where they
@@ -444,6 +446,13 @@ public partial class ColonyScreen : Node
                .ToList();
     }
 
+    /// <summary>For testing without a mouse (`-- --world-cell x,y`, step 51a2): the world map, with cell (x, y)'s box open.</summary>
+    public void LookAtWorldCell(int x, int y)
+    {
+        OpenWorldMap();
+        worldMap?.ShowCell((x, y));
+    }
+
     // Opens the world map over the colony (the button, or M). The whole scene tree is paused while it is open, as
     // the in-game menu pauses it (M2): no ticks run, and the colony carries on at its speed when the map is closed.
     // The map itself keeps working while paused (MapScreen's looking-only mode sets ProcessMode Always). With `pick`
@@ -452,7 +461,7 @@ public partial class ColonyScreen : Node
     // With "Keep time running on the world map" on (step 49, library Review 61 X1), nothing is paused: the colony runs
     // on under the map (its own view hidden and still, so it takes no clicks), Space and 1 to 6 set the speed, alerts
     // pause as ever, and the markers move. `describe`: what a cell means while picking (DescribeCell by default).
-    void OpenWorldMap(Action<(int X, int Y)>? pick = null, Func<(int X, int Y), (string Words, IReadOnlyList<(int X, int Y)>? Way)>? describe = null)
+    void OpenWorldMap(Action<(int X, int Y)>? pick = null, Func<(int X, int Y), MapScreen.CellWords>? describe = null)
     {
         if (worldMap != null || Home.World is not WardensReckoning.Sim.Game world)
             return;
@@ -467,7 +476,7 @@ public partial class ColonyScreen : Node
         var (destinations, parties) = MapMarkersNow();
         worldMap = new MapScreen(main, world.World, world, "", Home.Knowledge.Whole, CloseWorldMap, Home.Site, FoundersTold())
         {
-            Pick = pick, Describe = pick == null ? null : describe ?? DescribeCell,
+            Pick = pick, Describe = describe ?? DescribeCell,
             Destinations = destinations, Parties = parties, LeftCamps = Home.KeptSites.Keys.ToList(), Colony = Home,
             PartyPicked = ShowParty,
             CellOrdered = OrderAt,
@@ -604,18 +613,19 @@ public partial class ColonyScreen : Node
     }
 
     // What a cell means for sending a party on: the days on from where it is, and home from there.
-    (string Words, IReadOnlyList<(int X, int Y)>? Way) DescribeSendOn(CaravanId id, (int X, int Y) cell)
+    MapScreen.CellWords DescribeSendOn(CaravanId id, (int X, int Y) cell)
     {
         var work = Home.Work!;
         string at = "(" + cell.X + ", " + cell.Y + ")";
+        string holds = work.CellHolds(cell) ?? "";      // what it holds, as for any cell (step 51a2)
         var (plan, why) = work.SendOnPlan(id, cell);
         if (plan == null)
-            return (at + ": " + why, null);
+            return new(at + ": " + why, holds, null);
         var e = work.Expeditions.First(x => x.Id == id);
         var way = e.Cell is var (cx, cy) ? work.FindWay((cx, cy), cell) : null;
-        return (at + ": about " + Math.Ceiling(plan.OutDays) + " days on, and " + Math.Ceiling(plan.HomeDays) + " home from there; food for "
+        return new(at + ": about " + Math.Ceiling(plan.OutDays) + " days on, and " + Math.Ceiling(plan.HomeDays) + " home from there; food for "
                 + plan.FoodDays.ToString("0.#") + " days, water for " + plan.WaterDays.ToString("0.#")
-                + (plan.Short is string s ? ". Its " + s + " will not last." : "."), way);
+                + (plan.Short is string s ? ". Its " + s + " will not last." : "."), holds, way);
     }
 
     // How a party looks on the world map (step 44c2): waiting where it headed, returning home, camping for the night,

@@ -141,9 +141,25 @@ public partial class MapView : Node2D
     /// <summary>Called when the player picks a cell while `PickingCell`.</summary>
     public event Action<(int X, int Y)>? CellClicked;
 
-    /// <summary>Called when the mouse moves onto another cell while `PickingCell` (step 44b2b), or off the world
-    /// (null).</summary>
+    /// <summary>Called when the mouse moves onto another cell (step 44b2b; since step 51a2 on any map that listens), or
+    /// off the world (null).</summary>
     public event Action<(int X, int Y)?>? CellHovered;
+
+    /// <summary>Called when the player left-clicks a cell where there is no party, site or town to click (step 51a2):
+    /// the map shows what is known of it. Not while `PickingCell` (CellClicked is called then).</summary>
+    public event Action<(int X, int Y)>? CellLooked;
+
+    /// <summary>The cell whose box is open (step 51a2): outlined as the cell under the mouse is, until the box
+    /// closes. Null: none.</summary>
+    public (int X, int Y)? Chosen
+    {
+        get => chosenCell;
+        set { chosenCell = value; townLayer?.QueueRedraw(); }
+    }
+    (int X, int Y)? chosenCell;
+
+    /// <summary>Whether no way by land reaches the chosen cell (its brackets get a cross, as NoWay for the hover).</summary>
+    public bool ChosenNoWay { get; set; }
 
     (int X, int Y)? hover;
     IReadOnlyList<(int X, int Y)> preview = Array.Empty<(int, int)>();
@@ -215,15 +231,17 @@ public partial class MapView : Node2D
                 townLayer?.QueueRedraw();
             }
         }
-        // Picking (step 44b2b): the cell under the mouse, each time it moves onto another.
-        if (PickingCell && @event is InputEventMouseMotion)
+        // The cell under the mouse, each time it moves onto another (step 44b2b while picking; step 51a2 on any map
+        // that listens). While picking, a moving mouse means nothing else.
+        if (@event is InputEventMouseMotion && (PickingCell || CellHovered != null))
         {
             var at = GetGlobalMousePosition();
             int hx = (int)Math.Floor(at.X), hy = (int)Math.Floor(at.Y);
             (int X, int Y)? cell = hx >= 0 && hy >= 0 && hx < world.Size && hy < world.Size ? (hx, hy) : null;
             if (cell != hover)
                 CellHovered?.Invoke(cell);
-            return;
+            if (PickingCell)
+                return;
         }
         // A right click (step 54): pressed and let go within a few pixels. The press may never reach the map: a right
         // press while the order menu is open only closes the menu (Godot keeps that press), so a let-go without a press
@@ -269,6 +287,13 @@ public partial class MapView : Node2D
             SiteClicked?.Invoke(site);
         else if (TownAt(point) is TownDrawing town)
             TownClicked?.Invoke(town);
+        else if (CellLooked != null && (int)Math.Floor(point.X) is int lx && (int)Math.Floor(point.Y) is int ly
+                 && lx >= 0 && ly >= 0 && lx < world.Size && ly < world.Size)
+        {
+            // A plain cell (step 51a2): the selection is dropped as for a click on nothing, then the cell's box opens.
+            ClickedNothing?.Invoke();
+            CellLooked((lx, ly));
+        }
         else
         {
             ClickedNothing?.Invoke();
@@ -378,8 +403,11 @@ public partial class MapView : Node2D
         // Picking (step 44b2b): brackets round the cell under the mouse, with a cross when no way by land reaches it;
         // and (step 44c2b, the maintainer's choice) the cell itself outlined on its own edges, a dark line with a light
         // one inside, once a cell is big enough on screen to tell its edges (4 pixels).
-        if (hover is var (ox, oy))
+        // The same for the cell whose box is open (step 51a2), so it stays marked when the mouse moves on.
+        foreach (var marked in new (int X, int Y)?[] { chosenCell, chosenCell == hover ? null : hover })
         {
+            if (marked is not var (ox, oy))
+                continue;
             var corner = Screen(ox, oy);
             var cellBox = new Rect2(corner.Round(), (Screen(ox + 1, oy + 1) - corner).Round());
             if (cellBox.Size.X >= 4)
@@ -387,7 +415,7 @@ public partial class MapView : Node2D
                 layer.DrawRect(cellBox.Grow(1), Ledger.Ink, false, 2);
                 layer.DrawRect(cellBox, Ledger.Focus, false, 1);
             }
-            MapMarkers.Draw(layer, noWay ? "M5_pick_no_land_way" : "M5_pick_land_way", size, Middle((ox, oy)), middleAnchor: true);
+            MapMarkers.Draw(layer, (marked == hover ? noWay : ChosenNoWay) ? "M5_pick_no_land_way" : "M5_pick_land_way", size, Middle((ox, oy)), middleAnchor: true);
         }
 
         foreach (var site in Sites ? world.FoundingSites : Array.Empty<FoundingSite>())

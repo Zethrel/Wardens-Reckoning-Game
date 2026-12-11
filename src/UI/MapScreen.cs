@@ -57,16 +57,23 @@ public partial class MapScreen : Node
     readonly Action? back;
     // Looking only from a colony (step 48): the colony's place, and its founders' rumours for the hidden world's book.
     readonly (int X, int Y)? home;
-    Label? hoverWords;          // picking: what the cell under the mouse means (step 44b2b)
+    Label? hoverWords;          // what the cell under the mouse means (step 44b2b; from a colony, step 51a2)
     readonly IReadOnlyList<BookPanel.Rumours>? told;
 
     /// <summary>Picking an expedition's destination (step 44b1): the cell clicked is given to this, and the map
     /// closes. Null for looking only.</summary>
     public Action<(int X, int Y)>? Pick { get; init; }
 
-    /// <summary>While picking (step 44b2b): what the cell under the mouse would mean, in words ("(66, 141): to the
-    /// east, about 7 days there and back"), and the way a party would take there (null: none).</summary>
-    public Func<(int X, int Y), (string Words, IReadOnlyList<(int X, int Y)>? Way)>? Describe { get; init; }
+    /// <summary>What a cell means, in words, and the way a party would take there (null: none).</summary>
+    /// <param name="Short">One line, shown in the legend while the mouse is over the cell: "(66, 141): to the east,
+    /// about 7 days there and back."</param>
+    /// <param name="More">What is known of the cell besides (step 51a2: what it holds, a camp left there), shown with
+    /// Short in the box a click opens; "" for nothing more.</param>
+    public sealed record CellWords(string Short, string More, IReadOnlyList<(int X, int Y)>? Way);
+
+    /// <summary>From a colony (step 44b2b; on every world map since step 51a2): what a cell means. Null: cells are not
+    /// described (the map of a world without a colony).</summary>
+    public Func<(int X, int Y), CellWords>? Describe { get; init; }
 
     /// <summary>The colony's expeditions' destinations, drawn on the map (step 44b1), and whether a party has got
     /// there (step 44c2).</summary>
@@ -115,9 +122,55 @@ public partial class MapScreen : Node
 
     Control? partyBox;
 
+    // The button that picks the cell in its box, while picking.
+    const string PickWords = "\u201cHead here\u201d";
+
+    /// <summary>A cell's box (step 51a2): where it is and how far, what is known of it, and while picking the button
+    /// that picks it. The cell stays outlined while the box is open.</summary>
+    public void ShowCell((int X, int Y) cell)
+    {
+        if (Describe == null)
+            return;
+        var said = Describe(cell);
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 8);
+        column.AddChild(Ledger.Label("Cell (" + cell.X + ", " + cell.Y + ")", 18));
+        Label Line(string text, int size)
+        {
+            var line = new Label { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            line.AddThemeFontSizeOverride("font_size", size);
+            column.AddChild(line);
+            return line;
+        }
+        Line(said.Short, 13);
+        if (said.More != "")
+            Line(said.More, 13);
+        var buttons = new HBoxContainer();
+        buttons.AddThemeConstantOverride("separation", 8);
+        if (Pick != null)
+        {
+            var pick = new Button { Text = "Head here", TooltipText = "Pick this cell" };
+            pick.Pressed += () =>
+            {
+                Pick(cell);
+                back?.Invoke();
+            };
+            buttons.AddChild(pick);
+        }
+        var close = new Button { Text = "Close" };
+        close.Pressed += () => ShowBox(null);
+        buttons.AddChild(close);
+        column.AddChild(buttons);
+        ShowBox(column);
+        map!.Chosen = cell;
+        map.ChosenNoWay = said.Way == null;
+    }
+
     /// <summary>Shows `content` in a box over the map (step 49: a party's box), replacing the one shown; null closes it.</summary>
     public void ShowBox(Control? content)
     {
+        if (map != null)
+            map.Chosen = null;                          // a cell's box (ShowCell) marks its cell; any other box does not
         partyBox?.QueueFree();
         partyBox = null;
         if (content == null)
@@ -249,23 +302,32 @@ public partial class MapScreen : Node
         var view = new SubViewport { HandleInputLocally = true };
         frame.AddChild(view);
         map = new MapView(world) { Hidden = !whole, Sites = back == null, Home = home, Destinations = Destinations, Parties = Parties, LeftCamps = LeftCamps, PickingCell = Pick != null };
+        // A click on a cell (step 51a2, the maintainer's choice): a box with what is known of it. While picking, the box
+        // has the button that picks it; without a Describe (no colony), a click picks at once, as before.
         if (Pick != null)
             map.CellClicked += cell =>
             {
-                Pick(cell);
-                back?.Invoke();
+                if (Describe != null)
+                    ShowCell(cell);
+                else
+                {
+                    Pick(cell);
+                    back?.Invoke();
+                }
             };
-        // Picking (step 44b2b): the cell under the mouse outlined, the way there drawn faintly, and what it means
-        // written in the legend, worked out again only when the mouse reaches another cell.
-        if (Pick != null && Describe != null)
+        else if (Describe != null)
+            map.CellLooked += ShowCell;
+        // The cell under the mouse (step 44b2b; on every map from a colony, step 51a2): outlined, the way there drawn
+        // faintly, and its short line written in the legend, worked out again only when the mouse reaches another cell.
+        if (Describe != null)
             map.CellHovered += cell =>
             {
                 map.Hover = cell;
-                var (words, way) = cell is var (x, y) ? Describe((x, y)) : ("Off the world.", null);
-                map.Preview = way ?? (IReadOnlyList<(int X, int Y)>)Array.Empty<(int, int)>();
-                map.NoWay = cell != null && way == null;
+                var said = cell is var (x, y) ? Describe((x, y)) : new CellWords("Off the world.", "", null);
+                map.Preview = said.Way ?? (IReadOnlyList<(int X, int Y)>)Array.Empty<(int, int)>();
+                map.NoWay = cell != null && said.Way == null;
                 if (hoverWords != null)
-                    hoverWords.Text = words;
+                    hoverWords.Text = said.Short;
             };
         map.TownClicked += town => { if (whole && town.Faction is int f) OpenFaction(f); };
         if (PartyPicked != null && Pick == null)
@@ -683,9 +745,11 @@ public partial class MapScreen : Node
         if (back != null)
         {
             if (Pick != null)
+                legend.AddChild(Ledger.Label("Click the cell the expedition heads for, then " + PickWords + ". Esc: back without choosing.",
+                                             Ledger.Body, Ledger.Warning));
+            if (Describe != null)
             {
-                legend.AddChild(Ledger.Label("Click the cell the expedition heads for. Esc: back without choosing.", Ledger.Body, Ledger.Warning));
-                hoverWords = Ledger.Label("Move the mouse over the map.", Ledger.Body);
+                hoverWords = Ledger.Label("Move the mouse over the map; click a cell to see what is known of it.", Ledger.Body);
                 legend.AddChild(hoverWords);
             }
             // Each marker on the map, with its own picture (step 44c2), only for what is there.
