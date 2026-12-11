@@ -13,9 +13,12 @@ namespace WardensReckoning.UI;
 public partial class Main : Node
 {
     Node? screen;
+    bool quitting;
 
     public override void _Ready()
     {
+        GetTree().AutoAcceptQuit = false;
+        GetTree().Root.CloseRequested += Quit;
         Settings.Load();
         Settings.Apply();
         // The Warden's Ledger look for every control (step 47a): merged into Godot's default theme, which every control
@@ -160,8 +163,17 @@ public partial class Main : Node
         Quit();
     }
 
+    internal SessionMusic? Music { get; private set; }
+
     void Show(Node next)
     {
+        if (next is not ColonyScreen && Music != null)
+        {
+            Music.Screen = null;
+            RemoveChild(Music);
+            Music.QueueFree();
+            Music = null;
+        }
         screen?.QueueFree();
         screen = next;
         AddChild(next);
@@ -172,6 +184,17 @@ public partial class Main : Node
     public void ShowColony(Session session, string name, CaravanId? visit, string? message = null)
     {
         var shown = new ColonyScreen(this, session, name, visit);
+        if (Music?.Session != session)
+        {
+            if (Music != null)
+            {
+                RemoveChild(Music);
+                Music.QueueFree();
+            }
+            Music = new SessionMusic { Session = session };
+            AddChild(Music);
+        }
+        Music!.Screen = shown;
         Show(shown);
         if (message != null)
             shown.Tell(message);
@@ -359,8 +382,8 @@ public partial class Main : Node
         GetTree().Paused = false;
         string name = "colony-" + colony.Seed;
         var session = new Session(colony, Saves.AutosavesOf(name));
-        var shown = new ColonyScreen(this, session, name);
-        Show(shown);
+        ShowColony(session, name, null);
+        var shown = (ColonyScreen)screen!;
         foreach (var warning in warnings ?? Array.Empty<string>())
             shown.Tell(warning);
     }
@@ -373,5 +396,17 @@ public partial class Main : Node
         return at >= 0 && at + 1 < arguments.Length && long.TryParse(arguments[at + 1], out long seed) ? seed : null;
     }
 
-    public void Quit() => GetTree().Quit();
+    public async void Quit()
+    {
+        if (quitting)
+            return;
+        quitting = true;
+        Music?.StopPlayback();
+
+        // Let the audio server retire its playback objects before the scene tree shuts down.
+        var tree = GetTree();
+        double drain = Math.Max(0.1, AudioServer.GetTimeToNextMix() + AudioServer.GetOutputLatency());
+        await ToSignal(tree.CreateTimer(drain, processAlways: true, ignoreTimeScale: true), SceneTreeTimer.SignalName.Timeout);
+        tree.Quit();
+    }
 }

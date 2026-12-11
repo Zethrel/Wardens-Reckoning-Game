@@ -91,6 +91,12 @@ public partial class SettingsPanel : Control
                                                    : "The window's size when not fullscreen");
         fullscreen.Toggled += on => window.Disabled = on || embedded;
 
+        // Sound (step 56, library Review 64 H11): the master volume and the music's; ambience and work sounds get their
+        // own sliders when those sounds come.
+        Slider("Master volume", 0, 1, 0.05, Settings.MasterVolume, v => Math.Round(v * 100) + "%",
+               "The volume of everything the game plays", v => { Settings.MasterVolume = v; Settings.ApplyVolumes(); });
+        Slider("Music volume", 0, 1, 0.05, Settings.MusicVolume, v => Math.Round(v * 100) + "%",
+               "The music's volume", v => { Settings.MusicVolume = v; Settings.ApplyVolumes(); });
         Slider("Border strength", 0, 255, 1, Settings.BorderAlpha, v => v.ToString("0"),
                "How strongly the factions' borders are drawn on the world map", v =>
         {

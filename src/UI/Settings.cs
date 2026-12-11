@@ -14,6 +14,23 @@ public static class Settings
     /// <summary>The world.json opened last, offered again in the main menu.</summary>
     public static string LastWorld { get; set; } = "";
 
+    /// <summary>The volume of everything the game plays, 0 to 1 (step 56, library Review 64 H11).</summary>
+    public static double MasterVolume { get; set; } = 1;
+
+    /// <summary>The music's volume, 0 to 1 (step 56, H11): the Music bus's. Ambience and work sounds get their own with
+    /// those sounds.</summary>
+    public static double MusicVolume { get; set; } = 0.5;
+
+    /// <summary>Sets the buses' volumes from MasterVolume and MusicVolume (0 is silent).</summary>
+    public static void ApplyVolumes()
+    {
+        static float Db(double share) => share <= 0 ? -80 : (float)(20 * Math.Log10(share));
+        AudioServer.SetBusVolumeDb(0, Db(MasterVolume));
+        int music = AudioServer.GetBusIndex("Music");
+        if (music >= 0)
+            AudioServer.SetBusVolumeDb(music, Db(MusicVolume));
+    }
+
     public static bool Fullscreen { get; set; }
 
     /// <summary>The window's sizes to choose from (step 46, the maintainer's decision of 6 Dec 2026), smallest first.
@@ -73,6 +90,8 @@ public static class Settings
         var config = new ConfigFile();
         if (config.Load(File) != Error.Ok)
             return;                             // the first time there is no file yet
+        MasterVolume = Math.Clamp(config.GetValue("audio", "master_volume", 1.0).AsDouble(), 0, 1);
+        MusicVolume = Math.Clamp(config.GetValue("audio", "music_volume", 0.5).AsDouble(), 0, 1);
         LastWorld = config.GetValue("game", "last_world", "").AsString();
         ShowWholeWorld = config.GetValue("game", "show_whole_world", false).AsBool();
         Fullscreen = config.GetValue("display", "fullscreen", false).AsBool();
@@ -94,6 +113,8 @@ public static class Settings
     public static void Save()
     {
         var config = new ConfigFile();
+        config.SetValue("audio", "master_volume", MasterVolume);
+        config.SetValue("audio", "music_volume", MusicVolume);
         config.SetValue("game", "last_world", LastWorld);
         config.SetValue("game", "show_whole_world", ShowWholeWorld);
         config.SetValue("display", "fullscreen", Fullscreen);
@@ -116,6 +137,7 @@ public static class Settings
     /// <summary>Puts the display settings into effect.</summary>
     public static void Apply()
     {
+        ApplyVolumes();
         var mode = Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
         if (DisplayServer.WindowGetMode() != mode)
             DisplayServer.WindowSetMode(mode);

@@ -233,6 +233,8 @@ public partial class ColonyScreen : Node
         mapsMenu.GetPopup().AboutToPopup += FillMaps;
         mapsMenu.GetPopup().IdPressed += id => main.ShowColony(session, name, id == 0 ? null : new CaravanId(id));
         ShowMaps();
+        if (SessionMusic.TestEnabled)
+            AddMusicTestMenu(row);
         // The world map (step 43, library Review 57; in every game since step 48, Review 59).
         if (WorldShown)
             Bar(row, "World  M", "The world as it stands; the colony waits while it is open (M)", () => OpenWorldMap());
@@ -651,6 +653,8 @@ public partial class ColonyScreen : Node
     /// <summary>Sets the speed (Paused or one of `Pacer.Speeds`), and shows it on the bar.</summary>
     public void SetSpeed(Speed speed)
     {
+        if (main.Music?.CombatPreview == true && speed != Speed.Paused)
+            speed = Speed.X1;
         if (speed != Speed.Paused)
             lastSpeed = speed;
         session.Speed = speed;
@@ -664,7 +668,10 @@ public partial class ColonyScreen : Node
         bool paused = session.Speed == Speed.Paused;
         pause!.Text = paused ? "Play" : "Pause";
         for (int i = 0; i < speeds.Length; i++)
+        {
             speeds[i].ButtonPressed = !paused && session.Speed == Pacer.Speeds[i];
+            speeds[i].Disabled = main.Music?.CombatPreview == true && Pacer.Speeds[i] != Speed.X1;
+        }
         pause.TooltipText = paused ? "Paused: play at " + (int)lastSpeed + "x (Space)" : "Playing at " + (int)session.Speed + "x: pause (Space)";
     }
 
