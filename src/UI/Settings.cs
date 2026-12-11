@@ -45,6 +45,12 @@ public static class Settings
     /// whole book from the start, as before Review 52. Off by default: the world is hidden until discovered.</summary>
     public static bool ShowWholeWorld { get; set; }
 
+    /// <summary>The map pilot (step 59, library Review 65 L8): the world map's cells as the art desk's sample tiles
+    /// (true) or colour squares with a grid (false), T on the world map; and cells the colony has not seen as
+    /// parchment (true) or broad terrain (false), F. Kept so a comparison can be picked up again.</summary>
+    public static bool MapPilotTiles { get; set; }
+    public static bool MapPilotParchment { get; set; }
+
     /// <summary>How strongly the borders are coloured over the land, from 0 (not at all) to 255 (solid).
     /// The first value is the history atlas's, 105.</summary>
     public static int BorderAlpha { get; set; } = 105;
@@ -98,6 +104,8 @@ public static class Settings
         string size = config.GetValue("display", "window_size", "1280x720").AsString();
         WindowSize = WindowSizes.FirstOrDefault(s => s.Width + "x" + s.Height == size, WindowSizes[0]);
         BorderAlpha = Math.Clamp(config.GetValue("map", "border_alpha", 105).AsInt32(), 0, 255);
+        MapPilotTiles = config.GetValue("map_pilot", "tiles", false).AsBool();
+        MapPilotParchment = config.GetValue("map_pilot", "parchment", false).AsBool();
         YearsPerSecond = Math.Clamp(config.GetValue("game", "years_per_second", 2.0).AsDouble(), 0.5, 20);
         InterfaceSize = Math.Clamp(config.GetValue("display", "interface_size", 1.0).AsDouble(), 0.75, 2);
         CanopyOpacity = Math.Clamp(config.GetValue("canopy", "fade_opacity", 0.45).AsDouble(), 0.1, 0.9);
@@ -120,6 +128,8 @@ public static class Settings
         config.SetValue("display", "fullscreen", Fullscreen);
         config.SetValue("display", "window_size", WindowSize.Width + "x" + WindowSize.Height);
         config.SetValue("map", "border_alpha", BorderAlpha);
+        config.SetValue("map_pilot", "tiles", MapPilotTiles);
+        config.SetValue("map_pilot", "parchment", MapPilotParchment);
         config.SetValue("game", "years_per_second", YearsPerSecond);
         config.SetValue("display", "interface_size", InterfaceSize);
         config.SetValue("canopy", "fade_opacity", CanopyOpacity);

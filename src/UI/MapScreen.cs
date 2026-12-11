@@ -92,6 +92,35 @@ public partial class MapScreen : Node
     /// <summary>Called when the player clicks where there is nothing to click (step 54: the selection is dropped).</summary>
     public Action? NothingClicked { get; init; }
 
+    /// <summary>From a colony in the hidden world (step 59, the map pilot): whether the colony has seen a cell, and a
+    /// number that changes when it sees more. Null: no fog.</summary>
+    public Func<int, int, bool>? Seen { get; init; }
+    public Func<int>? SeenVersion { get; init; }
+
+    // The map pilot's lines in the legend (step 59): which cells and which fog are shown, and the keys that switch them.
+    Label? pilotCells, pilotFog;
+
+    // The pilot's two switches (library Review 65 L8): T for the cells, F for the fog; kept in the settings.
+    void SwitchPilot(bool cells)
+    {
+        if (cells)
+            map!.Tiles = Settings.MapPilotTiles = !Settings.MapPilotTiles;
+        else
+            map!.Parchment = Settings.MapPilotParchment = !Settings.MapPilotParchment;
+        Settings.Save();
+        ShowPilot();
+    }
+
+    void ShowPilot()
+    {
+        if (pilotCells != null)
+            pilotCells.Text = "T  Cells: " + (Settings.MapPilotTiles
+                ? "picture tiles" + (MapView.TilesDelivered ? " (the art desk's sample; other land as squares)" : " (no sample tiles yet: squares)")
+                : "colour squares with a grid");
+        if (pilotFog != null)
+            pilotFog.Text = "F  Not seen: " + (Settings.MapPilotParchment ? "parchment" : "broad terrain");
+    }
+
     /// <summary>The colony being played, from a colony (step 55): the book is then its own record, in tabs.</summary>
     public WardensReckoning.Colony.Colony? Colony { get; init; }
 
@@ -368,7 +397,9 @@ public partial class MapScreen : Node
         middle.AddChild(frame);
         var view = new SubViewport { HandleInputLocally = true };
         frame.AddChild(view);
-        map = new MapView(world) { Hidden = !whole, Sites = back == null, Home = home, Destinations = Destinations, Parties = Parties, LeftCamps = LeftCamps, PickingCell = Pick != null };
+        map = new MapView(world) { Hidden = !whole, Sites = back == null, Home = home, Destinations = Destinations, Parties = Parties, LeftCamps = LeftCamps, PickingCell = Pick != null,
+                           Pilot = back != null && home != null, Seen = Seen, SeenVersion = SeenVersion,
+                           Tiles = Settings.MapPilotTiles, Parchment = Settings.MapPilotParchment };
         // A click on a cell (step 51a2, the maintainer's choice): a box with what is known of it. While picking, the box
         // has the button that picks it; without a Describe (no colony), a click picks at once, as before.
         // CellClicked comes only while picking (from the start, or on the open map, step 51a3), CellLooked otherwise.
@@ -408,7 +439,7 @@ public partial class MapScreen : Node
         view.AddChild(map);
         // From the colony (step 44c2b, the maintainer's choice), the map opens close over the colony, a world cell 11
         // screen pixels wide, so the cells near it can be told apart; zoom out (the wheel) for the whole world.
-        view.AddChild(new MapCamera(world.Size) { Start = back != null && home is var (hx, hy) ? (new Vector2(hx + 0.5f, hy + 0.5f), 11f) : null });
+        view.AddChild(new MapCamera(world.Size) { Start = back != null && home is var (hx, hy) ? (new Vector2(hx + 0.5f, hy + 0.5f), 16f) : null });
 
         var side = new PanelContainer { CustomMinimumSize = new Vector2(300, 0), Visible = !PanelHidden };
         middle.AddChild(side);
@@ -586,6 +617,13 @@ public partial class MapScreen : Node
         if (key.Keycode == Key.L)
         {
             togglePanel?.Invoke();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        // The map pilot's switches (step 59), on a colony's world map.
+        if (map is { Pilot: true } && key.Keycode is Key.T or Key.F)
+        {
+            SwitchPilot(cells: key.Keycode == Key.T);
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -825,6 +863,19 @@ public partial class MapScreen : Node
             {
                 hoverWords = Ledger.Label(HoverHint, Ledger.Body);
                 legend.AddChild(hoverWords);
+            }
+            // The map pilot (step 59, library Review 65 L8): what is shown, and the keys that switch it.
+            if (home != null)
+            {
+                legend.AddChild(Ledger.Label("Map pilot", Ledger.Body, Ledger.Warning));
+                pilotCells = Ledger.Label("", Ledger.Body);
+                legend.AddChild(pilotCells);
+                if (Seen != null)
+                {
+                    pilotFog = Ledger.Label("", Ledger.Body);
+                    legend.AddChild(pilotFog);
+                }
+                ShowPilot();
             }
             // Each marker on the map, with its own picture (step 44c2), only for what is there.
             if (home != null)

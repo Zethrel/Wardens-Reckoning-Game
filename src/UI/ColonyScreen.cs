@@ -478,6 +478,8 @@ public partial class ColonyScreen : Node
         {
             Pick = pick, Describe = describe ?? DescribeCell,
             Destinations = destinations, Parties = parties, LeftCamps = Home.KeptSites.Keys.ToList(), Colony = Home,
+            // The map pilot's fog (step 59): only in the hidden world.
+            Seen = Home.Knowledge.Whole ? null : (x, y) => Home.Work!.Seen(x, y), SeenVersion = () => Home.Knowledge.Seen.Count,
             PartyPicked = ShowParty,
             CellOrdered = OrderAt,
             NothingClicked = () => { selectedParty = null; worldMap?.Select(null); worldMap?.ShowBox(null); },

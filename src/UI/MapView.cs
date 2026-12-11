@@ -179,6 +179,124 @@ public partial class MapView : Node2D
         set { preview = value; townLayer?.QueueRedraw(); }
     }
 
+    // ---- The map pilot (step 59, library Review 65 L2, L5 and L8) ------------------------------------------------
+
+    /// <summary>The map pilot is on (a colony's world map): the grid or the sample tiles are drawn.</summary>
+    public bool Pilot { get; init; }
+
+    /// <summary>From a colony in the hidden world: whether the colony has seen cell (x, y). The pilot's fog covers the
+    /// cells not seen (Review 65 L5). Null: no fog (the whole world shown, or no colony).</summary>
+    public Func<int, int, bool>? Seen { get; init; }
+
+    /// <summary>A number that changes whenever the colony sees more (how many cells it has seen), so the fog is made
+    /// again only then.</summary>
+    public Func<int>? SeenVersion { get; init; }
+
+    /// <summary>The pilot's fog (Review 65 L5): parchment for cells not seen (true) or their broad terrain (false).</summary>
+    public bool Parchment
+    {
+        get => parchment;
+        set { parchment = value; UpdateFog(force: true); }
+    }
+    bool parchment;
+
+    /// <summary>The pilot's cells (Review 65 L2): the art desk's sample tiles where there is one (true), or colour
+    /// squares with a grid (false).</summary>
+    public bool Tiles
+    {
+        get => tiles;
+        set { tiles = value; townLayer?.QueueRedraw(); }
+    }
+    bool tiles;
+
+    Sprite2D? fog;
+    byte[]? fogBytes;
+    ImageTexture? fogTexture;
+    Pictures.Broad[]? broad;
+    int? fogVersion;
+
+    /// <summary>Makes the fog again if the colony has seen more since (or at once, `force`).</summary>
+    public void UpdateFog(bool force = false)
+    {
+        if (Seen == null || fog == null)
+            return;
+        int version = SeenVersion?.Invoke() ?? 0;
+        if (!force && version == fogVersion)
+            return;
+        fogVersion = version;
+        broad ??= Pictures.BroadMap(world);
+        fogBytes ??= new byte[world.Size * world.Size * 4];
+        Pictures.FogInto(fogBytes, world.Size, broad, Seen, parchment);
+        var image = Image.CreateFromData(world.Size, world.Size, false, Image.Format.Rgba8, fogBytes);
+        if (fogTexture == null)
+        {
+            fogTexture = ImageTexture.CreateFromImage(image);
+            fog.Texture = fogTexture;
+        }
+        else
+            fogTexture.Update(image);
+        townLayer?.QueueRedraw();
+    }
+
+    // The art desk's sample tiles (Review 65 L8), by name and size: assets/map_pilot/<name>_<16 or 48>.png. Missing
+    // ones are null, and their cells keep the colour square.
+    static readonly Dictionary<string, Texture2D?> sampleTiles = new();
+
+    /// <summary>Whether any of the sample tiles has been delivered (assets/map_pilot).</summary>
+    public static bool TilesDelivered => new[] { "forest", "grassland", "cold", "dry", "river" }.Any(n => SampleTile(n, 48) != null || SampleTile(n, 16) != null);
+
+    static Texture2D? SampleTile(string name, int size)
+    {
+        string file = "res://assets/map_pilot/" + name + "_" + size + ".png";
+        if (!sampleTiles.TryGetValue(file, out var picture))
+        {
+            picture = ResourceLoader.Exists(file) ? GD.Load<Texture2D>(file) : null;
+            sampleTiles[file] = picture;
+        }
+        return picture;
+    }
+
+    // The pilot's cells, under the towns and markers: the sample tiles on seen cells (tiles), or a grid over every
+    // cell (squares), once cells are big enough on screen (Review 65 L3: tiles from about 12 pixels a cell, the grid
+    // from 8). Only the cells on screen are drawn.
+    void DrawPilot(Node2D layer, Transform2D toScreen, float pixelsPerCell)
+    {
+        if (!Pilot)
+            return;                                     // the pilot is for a colony's world map only
+        var inverse = toScreen.AffineInverse();
+        var screen = layer.GetViewportRect();
+        var from = inverse * screen.Position;
+        var to = inverse * screen.End;
+        int x0 = Math.Max(0, (int)Math.Floor(from.X)), y0 = Math.Max(0, (int)Math.Floor(from.Y));
+        int x1 = Math.Min(world.Size - 1, (int)Math.Ceiling(to.X)), y1 = Math.Min(world.Size - 1, (int)Math.Ceiling(to.Y));
+        if (tiles && pixelsPerCell >= 12)
+        {
+            broad ??= Pictures.BroadMap(world);
+            var water = world.Grid("water").Values;
+            int tileSize = pixelsPerCell >= 32 ? 48 : 16;
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    if (Seen != null && !Seen(x, y))
+                        continue;                       // not seen: the fog's broad colour or parchment stays
+                    int i = y * world.Size + x;
+                    if (Pictures.SampleTile(broad[i], water[i] == 3) is string name && SampleTile(name, tileSize) is Texture2D picture)
+                        layer.DrawTextureRect(picture, new Rect2(x, y, 1, 1), false);
+                }
+        }
+        else if (!tiles && pixelsPerCell >= 8)
+        {
+            // The grid in screen pixels, one pixel wide whatever the zoom: dark lines, faint enough not to hide the land.
+            layer.DrawSetTransformMatrix(inverse);
+            var line = new Color(Ledger.Ink, 0.45f);
+            for (int x = x0; x <= x1 + 1; x++)
+                layer.DrawLine((toScreen * new Vector2(x, y0)).Round(), (toScreen * new Vector2(x, y1 + 1)).Round(), line, 1);
+            for (int y = y0; y <= y1 + 1; y++)
+                layer.DrawLine((toScreen * new Vector2(x0, y)).Round(), (toScreen * new Vector2(x1 + 1, y)).Round(), line, 1);
+            layer.DrawSetTransformMatrix(Transform2D.Identity);
+        }
+    }
+
     public MapView() : this(null!) { }
 
     public MapView(ExportedWorld world)
@@ -197,6 +315,13 @@ public partial class MapView : Node2D
         else
             GD.PushWarning("This world has no terrain.png: export it again with the newer generator.");
         AddChild(terrain);
+        // The pilot's fog over the cells the colony has not seen (step 59), between the land and everything else.
+        if (Seen != null)
+        {
+            fog = new Sprite2D { Centered = false, TextureFilter = TextureFilterEnum.Nearest };
+            AddChild(fog);
+            UpdateFog(force: true);
+        }
 
         borders = new Sprite2D { Centered = false, TextureFilter = TextureFilterEnum.Nearest };
         AddChild(borders);
@@ -218,6 +343,7 @@ public partial class MapView : Node2D
     {
         if (townLayer != null && townLayer.GetGlobalTransformWithCanvas() != drawnAt)
             townLayer.QueueRedraw();
+        UpdateFog();                                    // only when the colony has seen more (step 59)
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -358,6 +484,7 @@ public partial class MapView : Node2D
         float pixelsPerCell = toScreen.X.Length();
         markerSize = MapMarkers.BucketFor(pixelsPerCell, markerSize);
         townSide = MapSettlements.ClickSide(markerSize) / pixelsPerCell;
+        DrawPilot(layer, toScreen, pixelsPerCell);
         DrawTownPictures(layer, toScreen);
         DrawMarkers(layer, toScreen);
     }

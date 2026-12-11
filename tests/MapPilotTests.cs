@@ -1,0 +1,71 @@
+// Copyright (c) 2026 Zethrel. All rights reserved. See LICENSE.
+using WardensReckoning.World;
+using Xunit;
+
+namespace WardensReckoning.Tests;
+
+/// <summary>Step 59, the map pilot (library Review 65 L5, L5a, L7, L8): the broad map and the fog over unseen cells.</summary>
+public class MapPilotTests
+{
+    static readonly ExportedWorld World = ExportedWorld.Read(Path.Combine(AppContext.BaseDirectory, "fixtures", "world-7"));
+
+    [Fact]
+    public void The_broad_map_follows_the_water_and_has_every_land_kind_the_test_world_has()
+    {
+        var broad = Pictures.BroadMap(World);
+        var water = World.Grid("water").Values;
+        for (int i = 0; i < water.Length; i++)
+        {
+            if (water[i] == 1) Assert.Equal(Pictures.Broad.Sea, broad[i]);
+            else if (water[i] is 2 or 3) Assert.Equal(Pictures.Broad.InlandWater, broad[i]);
+            else Assert.NotEqual(Pictures.Broad.Sea, broad[i]);
+        }
+        Assert.Contains(Pictures.Broad.Mountain, broad);
+        Assert.Contains(Pictures.Broad.Forest, broad);
+        Assert.Contains(Pictures.Broad.Open, broad);
+    }
+
+    [Fact]
+    public void Seen_cells_are_clear_and_unseen_ones_broad_or_parchment()
+    {
+        int size = World.Size;
+        var broad = Pictures.BroadMap(World);
+        var rgba = new byte[size * size * 4];
+        bool Seen(int x, int y) => x < 10 && y < 10;
+        Pictures.FogInto(rgba, size, broad, Seen, parchment: false);
+        Assert.Equal(0, rgba[3]);                                           // cell (0, 0): seen, clear
+        int far = ((size - 5) * size + size - 5) * 4;          // a cell far from the seen corner
+        var (r, g, b) = Pictures.BroadColour(broad[(size - 5) * size + size - 5]);
+        Assert.Equal(new byte[] { r, g, b, 255 }, rgba[far..(far + 4)]);
+        Pictures.FogInto(rgba, size, broad, Seen, parchment: true);
+        Assert.Equal(0, rgba[3]);
+        Assert.Equal(new byte[] { Pictures.Parchment.R, Pictures.Parchment.G, Pictures.Parchment.B, 255 }, rgba[far..(far + 4)]);
+    }
+
+    [Fact]
+    public void No_two_broad_land_colours_are_told_apart_by_hue_alone()
+    {
+        // Review 65 L7, for red-green colour blindness: every two kinds of land differ in lightness by at least 20 (of
+        // 255), so they can be told apart without telling red from green. (The pilot's check, not a proof: the
+        // maintainer judges with their own eyes.)
+        static double Light((byte R, byte G, byte B) c) => 0.299 * c.R + 0.587 * c.G + 0.114 * c.B;
+        var land = new[] { Pictures.Broad.Mountain, Pictures.Broad.Forest, Pictures.Broad.Open, Pictures.Broad.Cold,
+                           Pictures.Broad.Dry, Pictures.Broad.Wet };
+        foreach (var a in land)
+            foreach (var b in land.Where(k => k != a))
+                Assert.True(Math.Abs(Light(Pictures.BroadColour(a)) - Light(Pictures.BroadColour(b))) >= 20,
+                            a + " and " + b + " are too close in lightness");
+    }
+
+    [Fact]
+    public void The_sample_tiles_stand_for_four_kinds_of_land_and_rivers()
+    {
+        Assert.Equal("river", Pictures.SampleTile(Pictures.Broad.Forest, river: true));
+        Assert.Equal("forest", Pictures.SampleTile(Pictures.Broad.Forest, river: false));
+        Assert.Equal("grassland", Pictures.SampleTile(Pictures.Broad.Open, false));
+        Assert.Equal("cold", Pictures.SampleTile(Pictures.Broad.Cold, false));
+        Assert.Equal("dry", Pictures.SampleTile(Pictures.Broad.Dry, false));
+        Assert.Null(Pictures.SampleTile(Pictures.Broad.Sea, false));
+        Assert.Null(Pictures.SampleTile(Pictures.Broad.Wet, false));
+    }
+}
