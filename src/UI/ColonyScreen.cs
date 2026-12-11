@@ -418,7 +418,7 @@ public partial class ColonyScreen : Node
         if (cell == (sx, sy))
             return (at + ": your colony.", null);
         if (work.FindWay((sx, sy), cell) is not { } way || work.WayDays(way) is not double road)
-            return (at + ": no way by land.", null);
+            return (at + ": no way by land." + (work.CellHolds(cell) is string seen ? " " + seen : ""), null);
         int days = (int)Math.Ceiling(2 * road);
         // A camp a party left there, kept (step 50): how long ago, and how long it is kept.
         string camp = "";
@@ -428,7 +428,9 @@ public partial class ColonyScreen : Node
             camp = " Your camp, left " + (ago == 0 ? "today" : ago == 1 ? "a day ago" : ago + " days ago") + ", kept for "
                    + Math.Max(0, Home.Content!.KeptSiteDays - ago) + " more days.";
         }
-        return (at + ": to the " + work.EdgeFor(cell) + ", about " + days + (days == 1 ? " day" : " days") + " there and back." + camp, way);
+        // What the cell holds, as far as the colony has seen (step 51a, library Review 62 F5).
+        string holds = work.CellHolds(cell) is string h ? " " + h : "";
+        return (at + ": to the " + work.EdgeFor(cell) + ", about " + days + (days == 1 ? " day" : " days") + " there and back." + holds + camp, way);
     }
 
     // The colony's founders and what they told, for the hidden world's book (step 48): each founder's name, where they

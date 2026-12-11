@@ -345,6 +345,10 @@ public sealed class Content
     /// again (expedition_climb_m), the cells round a party it sees (expedition_sight_cells), and the hours it travels
     /// by daylight (expedition_daylight: dawn, dusk).</summary>
     public double ExpeditionRiver { get; private init; } = 1;
+
+    /// <summary>How much faster a party goes along a road on the world map (step 51a, library Review 62 F9: colony.json
+    /// expedition_road, 1.25 times to begin with), once the road is seen.</summary>
+    public double ExpeditionRoad { get; private init; } = 1;
     public double ExpeditionClimbMetres { get; private init; } = 1;
     public int ExpeditionSight { get; private init; }
     public (int Dawn, int Dusk) ExpeditionDaylight { get; private init; } = (6, 20);
@@ -673,14 +677,14 @@ public sealed class Content
         // The physical values (step 24, library Review 41) are written in real seconds at ×1, for a pace that is
         // pleasant to watch, and turned into ticks here, once: durations by `Calendar.TicksOf`, the walking speed (a
         // rate) divided by the ticks of a real second.
-        double expeditionCarry = 0, expeditionKm = 0, expeditionRiver = 1, expeditionClimb = 1;
+        double expeditionCarry = 0, expeditionKm = 0, expeditionRiver = 1, expeditionClimb = 1, expeditionRoad = 1;
         int expeditionSight = 0;
         (int, int) expeditionDaylight = (6, 20);
         int keptDays = 60, keptReach = 1;
         double keptTaken = 0;
         var expeditionSlower = new SortedDictionary<string, double>(StringComparer.Ordinal);
         if (Open("colony.json", "carry_kg", "walk_m_per_real_second", "pickup_real_seconds", "drop_real_seconds", "think_real_seconds",
-                 "expedition_carry_kg", "expedition_km_per_day", "expedition_slower", "expedition_river", "expedition_climb_m",
+                 "expedition_carry_kg", "expedition_km_per_day", "expedition_slower", "expedition_river", "expedition_road", "expedition_climb_m",
                  "expedition_sight_cells", "expedition_daylight", "kept_site_days", "kept_site_taken_per_day",
                  "kept_site_taken_reach_cells") is JsonObject c)
         {
@@ -696,6 +700,8 @@ public sealed class Content
                     if (check.Positive(slower, "colony.json.expedition_slower", biome) is double share)
                         expeditionSlower[biome] = share > 1 ? Bad<double>("colony.json.expedition_slower." + biome + ": a share of the pace, 1 at most") : share;
             expeditionRiver = check.Positive(c, "colony.json", "expedition_river") ?? 1;
+            expeditionRoad = check.Positive(c, "colony.json", "expedition_road") is double road
+                ? road < 1 ? Bad<double>("colony.json.expedition_road: 1 or more (a road is never slower)") : road : 1;
             expeditionClimb = check.Positive(c, "colony.json", "expedition_climb_m") ?? 1;
             expeditionSight = check.Int(c, "colony.json", "expedition_sight_cells", 0) ?? 0;
             if (check.Range(c, "colony.json", "expedition_daylight") is var (dawn, dusk))
@@ -1872,7 +1878,7 @@ public sealed class Content
             Skills = skills, SkillFor = skillFor, Ranks = ranks, SkillSpeed = paces, StandardProficiency = standard!.Value,
             Challenge = challenge, Learning = learning!, Leisure = leisure!, Rumours = rumourRules!, Local = localRules,
             ExpeditionCarryKg = expeditionCarry, ExpeditionKmPerDay = expeditionKm, ExpeditionSlower = expeditionSlower,
-            ExpeditionRiver = expeditionRiver, ExpeditionClimbMetres = expeditionClimb, ExpeditionSight = expeditionSight,
+            ExpeditionRiver = expeditionRiver, ExpeditionRoad = expeditionRoad, ExpeditionClimbMetres = expeditionClimb, ExpeditionSight = expeditionSight,
             KeptSiteDays = keptDays, KeptSiteTakenPerDay = keptTaken, KeptSiteTakenReach = keptReach,
             ExpeditionDaylight = expeditionDaylight,
             Fingerprint = FingerprintOf(files),

@@ -13,6 +13,7 @@
     "glacier": 0.4, "ice_field": 0.4, "permafrost": 0.7, "tundra": 0.85, "desert": 0.8
   },
   "expedition_river": 0.6,
+  "expedition_road": 1.25,
   "expedition_climb_m": 300,
   "expedition_sight_cells": 2,
   "expedition_daylight": [6, 20],

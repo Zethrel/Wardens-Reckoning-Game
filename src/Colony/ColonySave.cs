@@ -113,7 +113,8 @@ public static class ColonySave
     // walking off its site has a visit while on its way (away or homeward).
     // 43 (step 55, library Review 63 G2): "knowledge" gains "found" and "met": [number, tick, expedition or null] for
     // each town found and each faction met, for the book's Places and peoples.
-    public const int Version = 43;
+    // 44 (step 51a, library Review 62 F5): "knowledge" gains "seen", the world cells the colony has seen.
+    public const int Version = 44;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -131,6 +132,7 @@ public static class ColonySave
             ["factions"] = new JsonArray(colony.Knowledge.Factions.Select(f => (JsonNode?)f).ToArray()),
             ["towns"] = new JsonArray(colony.Knowledge.Towns.Select(t => (JsonNode?)t).ToArray()),
             ["found"] = new JsonArray(colony.Knowledge.Found.Select(f => (JsonNode?)new JsonArray(f.Key, f.Value.Tick, f.Value.By?.Value)).ToArray()),
+            ["seen"] = new JsonArray(colony.Knowledge.Seen.Select(c => (JsonNode?)c).ToArray()),
             ["met"] = new JsonArray(colony.Knowledge.Met.Select(f => (JsonNode?)new JsonArray(f.Key, f.Value.Tick, f.Value.By?.Value)).ToArray()),
         },
         ["world"] = new JsonObject
@@ -670,7 +672,7 @@ public static class ColonySave
     static WorldKnowledge ReadKnowledge(JsonObject node)
     {
         var knowledge = new WorldKnowledge(Get<bool>(node, "whole"));
-        foreach (var (key, into) in new[] { ("factions", knowledge.Factions), ("towns", knowledge.Towns) })
+        foreach (var (key, into) in new[] { ("factions", knowledge.Factions), ("towns", knowledge.Towns), ("seen", knowledge.Seen) })
             foreach (var n in Get<JsonArray>(node, key))
             {
                 long number = Number(n, "knowledge." + key);

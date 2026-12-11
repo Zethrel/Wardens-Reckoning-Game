@@ -29,6 +29,11 @@ public sealed class WorldKnowledge
     /// `Factions`.</summary>
     public SortedDictionary<int, (long Tick, CaravanId? By)> Met { get; } = new();
 
+    /// <summary>The world cells the colony has seen (step 51a, library Review 62 F5), by number (y × width + x): those a
+    /// party passed within sight of. What a cell holds is told only once it is seen, unless the whole world is shown;
+    /// the cells round the colony itself count as seen without being listed (Work.Seen).</summary>
+    public SortedSet<int> Seen { get; } = new();
+
     public WorldKnowledge(bool whole = false) => Whole = whole;
 
     /// <summary>The colony learns of town `town` at `tick` (by expedition `by`): true if it did not know it.</summary>

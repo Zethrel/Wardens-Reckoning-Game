@@ -56,7 +56,10 @@ public sealed partial class Work
         int start = from.Y * size + from.X, goal = to.Y * size + to.X;
         cost[start] = 0;
         var todo = new PriorityQueue<int, (double, int)>();
-        double Guess(int x, int y) => Math.Sqrt((x - to.X) * (double)(x - to.X) + (y - to.Y) * (double)(y - to.Y)) * km / content.ExpeditionKmPerDay;
+        // The guess must never be more than the real time, or the search could miss the quickest way: so it counts the
+        // straight line at the fastest pace there is (open land, along a road: step 51a).
+        double Guess(int x, int y) => Math.Sqrt((x - to.X) * (double)(x - to.X) + (y - to.Y) * (double)(y - to.Y)) * km
+                                      / (content.ExpeditionKmPerDay * content.ExpeditionRoad);
         todo.Enqueue(start, (Guess(from.X, from.Y), start));
         while (todo.TryDequeue(out int i, out var priority))
         {
@@ -94,8 +97,8 @@ public sealed partial class Work
     }
 
     // The world's cells as a party sees them, read once per world: water (0 land, 1 sea, 2 lake, 3 river), fresh
-    // lakes, the share of the pace by biome, and the height in metres.
-    sealed record Terrain(ExportedWorld World, int[] Water, bool[] FreshLake, double[] BiomeShare, double[] Metres, int[] Island);
+    // lakes, the share of the pace by biome, the height in metres, and the roads (step 51a: the export's routes).
+    sealed record Terrain(ExportedWorld World, int[] Water, bool[] FreshLake, double[] BiomeShare, double[] Metres, int[] Island, bool[] Road);
     Terrain? terrain;
 
     Terrain TerrainOf(ExportedWorld world)
@@ -107,9 +110,41 @@ public sealed partial class Work
         double peak = world.Data["peak_metres"] is System.Text.Json.Nodes.JsonValue p && p.TryGetValue(out double pm) ? pm : 0;
         terrain = new Terrain(world, world.Grid("water").Values, world.Grid("lakes").Values.Select(v => v == 1).ToArray(),
             biomes.Select(b => b > 0 && b - 1 < names.Count && content.ExpeditionSlower.TryGetValue(names[b - 1]!.ToString(), out double s) ? s : 1).ToArray(),
-            world.Grid("height").Values.Select(h => h / 65535.0 * peak).ToArray(), Islands(world));
+            world.Grid("height").Values.Select(h => h / 65535.0 * peak).ToArray(), Islands(world), Roads(world));
         return terrain;
     }
+
+    // The cells a road crosses (step 51a, library Review 62 F9): every cell of the export's routes between settlements.
+    static bool[] Roads(ExportedWorld world)
+    {
+        int size = world.Size;
+        var road = new bool[size * size];
+        if (world.Data["routes"] is System.Text.Json.Nodes.JsonArray routes)
+            foreach (var route in routes)
+                if (route?["cells"] is System.Text.Json.Nodes.JsonArray cells)
+                    foreach (var cell in cells)
+                        if (cell is System.Text.Json.Nodes.JsonArray { Count: 2 } xy && (int)xy[0]! is int x && (int)xy[1]! is int y
+                            && x >= 0 && y >= 0 && x < size && y < size)
+                            road[y * size + x] = true;
+        return road;
+    }
+
+    /// <summary>Whether the colony has seen world cell (x, y) (step 51a, library Review 62 F5): with the whole world shown,
+    /// every cell; otherwise those its parties passed within sight of (WorldKnowledge.Seen), and those within sight of
+    /// the colony itself.</summary>
+    public bool Seen(int x, int y)
+    {
+        if (colony.Knowledge.Whole)
+            return true;
+        if (colony.Site is var (sx, sy) && Math.Abs(sx - x) <= content.ExpeditionSight && Math.Abs(sy - y) <= content.ExpeditionSight)
+            return true;
+        return colony.WorldSize > 0 && colony.Knowledge.Seen.Contains(y * colony.WorldSize + x);
+    }
+
+    /// <summary>Whether a road crosses world cell (x, y) that the colony has seen (step 51a): a party goes faster along
+    /// it, and the way is found along it.</summary>
+    public bool RoadSeen(int x, int y) => WorldMap is ExportedWorld world && x >= 0 && y >= 0 && x < world.Size && y < world.Size
+                                          && TerrainOf(world).Road[y * world.Size + x] && Seen(x, y);
 
     // Which stretch of land each cell belongs to (step 44b2b): cells a party can walk between, eight steps round,
     // share a number (0 for the sea and lakes). A way between two stretches is answered at once, without searching.
@@ -180,6 +215,9 @@ public sealed partial class Work
         double share = land.BiomeShare[i];
         if (land.Water[i] == 3)
             share *= content.ExpeditionRiver;
+        // Along a road it has seen, faster (step 51a, F9): the road's way through rough land counts as well.
+        if (land.Road[i] && Seen(to.X, to.Y))
+            share *= content.ExpeditionRoad;
         double climb = land.Metres[i] - land.Metres[from.Y * world.Size + from.X];
         if (climb > 0)
             share /= 1 + climb / content.ExpeditionClimbMetres;
@@ -320,6 +358,10 @@ public sealed partial class Work
             return;
         var (cx, cy) = expedition.Way[expedition.At];
         int r = content.ExpeditionSight;
+        // The cells within sight are seen (step 51a): what they hold is told from now on.
+        for (int y = Math.Max(0, cy - r); y <= Math.Min(world.Size - 1, cy + r); y++)
+            for (int x = Math.Max(0, cx - r); x <= Math.Min(world.Size - 1, cx + r); x++)
+                colony.Knowledge.Seen.Add(y * world.Size + x);
         for (int i = 0; i < world.Towns.Count; i++)
         {
             var town = world.Towns[i];
