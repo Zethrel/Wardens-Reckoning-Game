@@ -85,6 +85,16 @@ public partial class MapScreen : Node
     /// <summary>Called when the player clicks where there is nothing to click (step 54: the selection is dropped).</summary>
     public Action? NothingClicked { get; init; }
 
+    /// <summary>The colony being played, from a colony (step 55): the book is then its own record, in tabs.</summary>
+    public WardensReckoning.Colony.Colony? Colony { get; init; }
+
+    /// <summary>Opens the book at tab `tab` (step 55: "Read the journal").</summary>
+    public void OpenBook(BookPanel.Tab tab)
+    {
+        book!.ShowYear(map!.Year);
+        book.ShowTab(tab);
+    }
+
     /// <summary>Selects the party at `index` in `Parties` (drawn with brackets), or none.</summary>
     public void Select(int? index) => map.SelectedParty = index;
 
@@ -229,7 +239,8 @@ public partial class MapScreen : Node
 
         // The book, on the left: the whole book or one faction's history (BookPanel.cs).
         book = new BookPanel(world, () => game?.BookEntries ?? (exportBook ??= Book.FromExport(world)),
-                             whole ? null : told ?? RumourLines());
+                             whole ? null : told ?? RumourLines(),
+                             Colony is { } playing ? new BookPanel.ColonyPages(playing, told ?? RumourLines(), whole) : null);
         middle.AddChild(book);
 
         var frame = new SubViewportContainer { Stretch = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,

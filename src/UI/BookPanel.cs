@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Zethrel. All rights reserved. See LICENSE.
 using Godot;
+using WardensReckoning.Colony;
 using WardensReckoning.World;
 
 namespace WardensReckoning.UI;
@@ -8,9 +9,21 @@ namespace WardensReckoning.UI;
 /// The book, to the left of the map: everything that happened up to the year shown, the newest first. Opened for
 /// one faction (by clicking it in the list on the right, or one of its towns on the map), it shows that faction's
 /// card and only its own entries. "Only the chronicle" leaves the chronicle's sentences, the notable events.
+///
+/// **In a game** (step 55, library Review 63 G2 and G3) the book is the colony's own record, in tabs: Rumours (what
+/// the founders heard), Journal (the expeditions' journal in full, with a filter by expedition), Places and peoples
+/// (what the colony has found and met), and World history (the world's book above) only with "Show the whole world".
+/// The lines come from ColonyBook (src/Colony), in plain .NET.
 /// </summary>
 public partial class BookPanel : PanelContainer
 {
+    /// <summary>The colony whose record the book holds in a game (step 55): the colony, what its founders heard, and
+    /// whether the whole world is shown (then the World history tab is there too).</summary>
+    public sealed record ColonyPages(WardensReckoning.Colony.Colony Colony, IReadOnlyList<Rumours> Told, bool Whole);
+
+    /// <summary>The book's tabs in a game (step 55).</summary>
+    public enum Tab { Rumours, Journal, Places, History }
+
     /// <summary>One founder's part of the rumours book: their name, where they came from (seen from the middle of the
     /// world), and the reports they heard, each as it was said.</summary>
     public sealed record Rumours(string Name, string From, IReadOnlyList<string> Said);
@@ -22,6 +35,15 @@ public partial class BookPanel : PanelContainer
     readonly Func<IReadOnlyList<BookEntry>> entries;
     // The hidden world (step 38, library Review 52): the rumours, the only thing the book holds; null for the whole book.
     readonly IReadOnlyList<Rumours>? rumours;
+    // In a game (step 55): the colony's record, in tabs; null on the world viewer.
+    readonly ColonyPages? pages;
+    Tab tab = Tab.Journal;
+    readonly Dictionary<Tab, Button> tabButtons = new();
+    readonly List<Control> historyParts = new();     // shown in the World history tab
+    Control? rumourParts;                            // the Rumours tab (the reminder and the founders)
+    VBoxContainer? journalPage, placesPage;
+    OptionButton? journalFilter;
+    VBoxContainer? journalLines, placesLines;
     Label? title;
     // The rumours, a founder at a time, in a box that scrolls (step 47e); the reminder stays above it.
     ScrollContainer? rumourScroll;
@@ -39,11 +61,13 @@ public partial class BookPanel : PanelContainer
 
     /// <summary>`entries` gives the book as it stands (the game adds to it as the years run). With `rumours` (the
     /// hidden world, step 38), the book holds only those, marked as rumours.</summary>
-    public BookPanel(ExportedWorld world, Func<IReadOnlyList<BookEntry>> entries, IReadOnlyList<Rumours>? rumours = null)
+    public BookPanel(ExportedWorld world, Func<IReadOnlyList<BookEntry>> entries, IReadOnlyList<Rumours>? rumours = null,
+                     ColonyPages? pages = null)
     {
         this.world = world;
         this.entries = entries;
-        this.rumours = rumours;
+        this.pages = pages;
+        this.rumours = pages?.Told ?? rumours;
     }
 
     public override void _Ready()
@@ -73,6 +97,24 @@ public partial class BookPanel : PanelContainer
         top.AddChild(close);
         column.AddChild(top);
 
+        // The tabs, in a game (step 55): one button each, the one shown pressed.
+        if (pages != null)
+        {
+            var tabs = new HFlowContainer();
+            tabs.AddThemeConstantOverride("h_separation", 4);
+            foreach (var (which, label) in new[] { (Tab.Rumours, "Rumours"), (Tab.Journal, "Journal"),
+                                                   (Tab.Places, "Places and peoples"), (Tab.History, "World history") })
+            {
+                if (which == Tab.History && !pages.Whole)
+                    continue;               // the world's history only with the whole world shown (G2)
+                var button = new Button { Text = label, ToggleMode = true, FocusMode = FocusModeEnum.None };
+                button.Pressed += () => ShowTab(which);
+                tabButtons[which] = button;
+                tabs.AddChild(button);
+            }
+            column.AddChild(tabs);
+        }
+
         card = new VBoxContainer();
         column.AddChild(card);
 
@@ -92,20 +134,39 @@ public partial class BookPanel : PanelContainer
                                    SizeFlagsVertical = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
         text.AddThemeFontSizeOverride("normal_font_size", 13);
         column.AddChild(text);
+        historyParts.AddRange(new Control[] { all, card, chronicleOnly, search, text });
+        if (pages != null)
+        {
+            // The Journal tab (G3): a filter by expedition, then every entry, the newest first.
+            journalPage = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+            journalPage.AddThemeConstantOverride("separation", 6);
+            journalFilter = new OptionButton { FocusMode = FocusModeEnum.None, TooltipText = "Show one expedition's entries, or all" };
+            journalFilter.ItemSelected += _ => FillJournal();
+            journalPage.AddChild(journalFilter);
+            journalLines = Lines(journalPage);
+            column.AddChild(journalPage);
+            // The Places and peoples tab.
+            placesPage = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+            placesLines = Lines(placesPage);
+            column.AddChild(placesPage);
+        }
         if (rumours != null)
         {
             all.Visible = chronicleOnly.Visible = search.Visible = text.Visible = false;      // nothing else to read yet
             // The rumours book (step 47e, the art desk's proposal): a reminder that stays put, then a founder at a
             // time: their name, where they came from, and what they heard in quotation marks, as on the founding screen.
+            var rumourPage = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+            rumourParts = rumourPage;
+            column.AddChild(rumourPage);
             reminder = Ledger.Label("What the founders heard before setting out. Rumours, not knowledge: they may be out of date, or wrong.",
                                     Ledger.Small, Ledger.Warning);
-            column.AddChild(reminder);
+            rumourPage.AddChild(reminder);
             rumourScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
                                                  SizeFlagsVertical = SizeFlags.ExpandFill };
             var told = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             told.AddThemeConstantOverride("separation", 2);
             rumourScroll.AddChild(told);
-            column.AddChild(rumourScroll);
+            rumourPage.AddChild(rumourScroll);
             foreach (var founder in rumours)
             {
                 var name = Ledger.Label(founder.Name, Ledger.Body + 1);
@@ -125,12 +186,128 @@ public partial class BookPanel : PanelContainer
         }
     }
 
-    /// <summary>Opens the book: for `faction`'s history, or the whole book if null.</summary>
+    /// <summary>Opens the book: for `faction`'s history, or the whole book if null. In a game, a faction opens the
+    /// World history tab (there only with the whole world); otherwise the tab shown last.</summary>
     public void Open(int? faction)
     {
         Faction = faction;
         Visible = true;
-        Refresh();
+        if (pages != null && faction != null && pages.Whole)
+            tab = Tab.History;
+        if (pages != null)
+            ShowTab(tab);
+        else
+            Refresh();
+    }
+
+    /// <summary>In a game: opens the book at tab `which` (step 55: "Read the journal" opens the Journal).</summary>
+    public void ShowTab(Tab which)
+    {
+        if (pages == null)
+            return;
+        if (which == Tab.History && !pages.Whole)
+            which = Tab.Journal;
+        tab = which;
+        Visible = true;
+        foreach (var (t, button) in tabButtons)
+            button.SetPressedNoSignal(t == which);
+        foreach (var part in historyParts)
+            part.Visible = which == Tab.History;
+        if (rumourParts != null)
+            rumourParts.Visible = which == Tab.Rumours;
+        journalPage!.Visible = which == Tab.Journal;
+        placesPage!.Visible = which == Tab.Places;
+        title!.RemoveThemeColorOverride("font_color");
+        switch (which)
+        {
+            case Tab.Rumours:
+                title.Text = "Rumours";
+                break;
+            case Tab.Journal:
+                title.Text = "Journal";
+                FillJournal(refilter: true);
+                break;
+            case Tab.Places:
+                title.Text = "Places and peoples";
+                FillPlaces();
+                break;
+            case Tab.History:
+                Refresh();
+                break;
+        }
+    }
+
+    // A box of lines that scrolls, filling the rest of `page`.
+    static VBoxContainer Lines(VBoxContainer page)
+    {
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+                                           SizeFlagsVertical = SizeFlags.ExpandFill };
+        var lines = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        lines.AddThemeConstantOverride("separation", 6);
+        scroll.AddChild(lines);
+        page.AddChild(scroll);
+        return lines;
+    }
+
+    static void Clear(Node box)
+    {
+        foreach (var child in box.GetChildren())
+        {
+            box.RemoveChild(child);
+            child.QueueFree();
+        }
+    }
+
+    // The Journal tab (G3): the filter's expeditions (kept as chosen when it can be), then the entries, newest first,
+    // the date small above each.
+    void FillJournal(bool refilter = false)
+    {
+        var colony = pages!.Colony;
+        var filter = journalFilter!;
+        if (refilter)
+        {
+            long chosen = filter.Selected > 0 ? filter.GetItemId(filter.Selected) : -1;
+            filter.Clear();
+            filter.AddItem("All expeditions", 0);
+            foreach (var (id, name) in ColonyBook.Expeditions(colony))
+                filter.AddItem(name, (int)id.Value);
+            int at = chosen > 0 ? filter.GetItemIndex((int)chosen) : 0;
+            filter.Select(at < 0 ? 0 : at);
+        }
+        CaravanId? only = filter.Selected > 0 ? new CaravanId(filter.GetItemId(filter.Selected)) : null;
+        Clear(journalLines!);
+        var lines = ColonyBook.Journal(colony, only);
+        foreach (var line in lines.Take(MostShown))
+        {
+            var entry = new VBoxContainer();
+            entry.AddThemeConstantOverride("separation", 0);
+            entry.AddChild(Ledger.Label(line.When, Ledger.Small, Ledger.Faded));
+            entry.AddChild(Ledger.Label(line.Expedition + " " + line.Text, Ledger.Body - 1));
+            journalLines!.AddChild(entry);
+        }
+        if (lines.Count > MostShown)
+            journalLines!.AddChild(Ledger.Label("(the newest " + MostShown + " of " + lines.Count + " entries)", Ledger.Small, Ledger.Faded));
+        if (lines.Count == 0)
+            journalLines!.AddChild(Ledger.Label("Nothing written down yet: the journal tells what expeditions did.", Ledger.Body - 1, Ledger.Faded));
+    }
+
+    // The Places and peoples tab: the settlements and ruins found, then the peoples met.
+    void FillPlaces()
+    {
+        var colony = pages!.Colony;
+        int shownYear = colony.World is WardensReckoning.Sim.Game game ? game.Year : year;
+        Clear(placesLines!);
+        void Part(string heading, List<string> lines, string none)
+        {
+            placesLines!.AddChild(Ledger.Label(heading, Ledger.Body + 1));
+            foreach (var line in lines)
+                placesLines.AddChild(Ledger.Label(line, Ledger.Body - 1));
+            if (lines.Count == 0)
+                placesLines.AddChild(Ledger.Label(none, Ledger.Body - 1, Ledger.Faded));
+            placesLines.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
+        }
+        Part("Places", ColonyBook.Places(colony, world, shownYear), "None found yet: expeditions find the settlements and ruins they pass.");
+        Part("Peoples", ColonyBook.Peoples(colony, world), "None met yet.");
     }
 
     public void Close() => Visible = false;
@@ -149,7 +326,7 @@ public partial class BookPanel : PanelContainer
         if (Visible)
             Close();
         else
-            Open(Faction);
+            Open(pages != null ? null : Faction);
     }
 
     /// <summary>Shows the book as it stood in `year` (the year on the map).</summary>
@@ -162,9 +339,9 @@ public partial class BookPanel : PanelContainer
 
     void Refresh()
     {
-        if (text == null)
-            return;
-        if (rumours != null)
+        if (text == null || pages != null && tab != Tab.History)
+            return;                  // in a game, only the World history tab is the world's book
+        if (rumours != null && pages == null)
         {
             title!.Text = "Rumours";
             title.RemoveThemeColorOverride("font_color");

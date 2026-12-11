@@ -466,7 +466,7 @@ public partial class ColonyScreen : Node
         worldMap = new MapScreen(main, world.World, world, "", Home.Knowledge.Whole, CloseWorldMap, Home.Site, FoundersTold())
         {
             Pick = pick, Describe = pick == null ? null : describe ?? DescribeCell,
-            Destinations = destinations, Parties = parties, LeftCamps = Home.KeptSites.Keys.ToList(),
+            Destinations = destinations, Parties = parties, LeftCamps = Home.KeptSites.Keys.ToList(), Colony = Home,
             PartyPicked = ShowParty,
             CellOrdered = OrderAt,
             NothingClicked = () => { selectedParty = null; worldMap?.Select(null); worldMap?.ShowBox(null); },

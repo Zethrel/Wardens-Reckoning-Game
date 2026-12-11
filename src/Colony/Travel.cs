@@ -325,9 +325,9 @@ public sealed partial class Work
             var town = world.Towns[i];
             if (Math.Abs(town.X - cx) > r || Math.Abs(town.Y - cy) > r || world.Town(i, game.Year) is not TownState state)
                 continue;
-            if (colony.Knowledge.Towns.Add(i))
+            if (colony.Knowledge.FindTown(i, colony.Now.Tick, expedition.Id))
                 Log(expedition, "found " + town.Name + " at (" + town.X + ", " + town.Y + ")" + (state.Ruined ? ", in ruins." : "."));
-            if (state.Holder is int holder && colony.Knowledge.Factions.Add(holder))
+            if (state.Holder is int holder && colony.Knowledge.Meet(holder, colony.Now.Tick, expedition.Id))
                 Log(expedition, "met the " + world.Factions[holder].Name + ".");
         }
         foreach (var (number, x, y, kind) in ThreatsNow())

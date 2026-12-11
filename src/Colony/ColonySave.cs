@@ -111,7 +111,9 @@ public static class ColonySave
     // 42 (step 54, library Review 63): an expedition gains "camp" (true: it makes camp where it heads; false: it waits
     // there on the world map) and "walking_out" (the tick its party began walking off its site's map, or null); a party
     // walking off its site has a visit while on its way (away or homeward).
-    public const int Version = 42;
+    // 43 (step 55, library Review 63 G2): "knowledge" gains "found" and "met": [number, tick, expedition or null] for
+    // each town found and each faction met, for the book's Places and peoples.
+    public const int Version = 43;
 
     /// <summary>The colony as JSON.</summary>
     public static JsonObject Write(Colony colony) => new()
@@ -128,6 +130,8 @@ public static class ColonySave
             ["whole"] = colony.Knowledge.Whole,
             ["factions"] = new JsonArray(colony.Knowledge.Factions.Select(f => (JsonNode?)f).ToArray()),
             ["towns"] = new JsonArray(colony.Knowledge.Towns.Select(t => (JsonNode?)t).ToArray()),
+            ["found"] = new JsonArray(colony.Knowledge.Found.Select(f => (JsonNode?)new JsonArray(f.Key, f.Value.Tick, f.Value.By?.Value)).ToArray()),
+            ["met"] = new JsonArray(colony.Knowledge.Met.Select(f => (JsonNode?)new JsonArray(f.Key, f.Value.Tick, f.Value.By?.Value)).ToArray()),
         },
         ["world"] = new JsonObject
         {
@@ -672,6 +676,19 @@ public static class ColonySave
                 long number = Number(n, "knowledge." + key);
                 if (number < 0 || number > int.MaxValue || !into.Add((int)number))
                     throw new ColonySaveException("knowledge." + key + " holds " + number + " twice or out of range");
+            }
+        // When each was found or met (step 55): one of the known, once, not in the future.
+        foreach (var (key, known, into) in new[] { ("found", knowledge.Towns, knowledge.Found), ("met", knowledge.Factions, knowledge.Met) })
+            foreach (var (n, i) in Get<JsonArray>(node, key).Select((n, i) => (n, i)))
+            {
+                string at = "knowledge." + key + "[" + i + "]";
+                if (n is not JsonArray { Count: 3 } row)
+                    throw new ColonySaveException(at + " is not [number, tick, expedition]");
+                long number = Number(row[0], at), tick = Number(row[1], at);
+                long? by = row[2] is null ? null : Number(row[2], at);
+                if (number < 0 || number > int.MaxValue || !known.Contains((int)number) || into.ContainsKey((int)number) || tick < 0)
+                    throw new ColonySaveException(at + " is not one of the known, is there twice, or has no time");
+                into[(int)number] = (tick, by is long b ? new CaravanId(b) : null);
             }
         return knowledge;
     }

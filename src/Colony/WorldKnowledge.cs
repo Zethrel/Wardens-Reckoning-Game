@@ -21,7 +21,33 @@ public sealed class WorldKnowledge
     /// <summary>The towns the colony knows of, by number.</summary>
     public SortedSet<int> Towns { get; } = new();
 
+    /// <summary>When each town was found, and by which expedition (null: not by one), for the book's Places and peoples
+    /// (step 55, library Review 63 G2). Every town here is also in `Towns`.</summary>
+    public SortedDictionary<int, (long Tick, CaravanId? By)> Found { get; } = new();
+
+    /// <summary>When each faction was met, and by which expedition, as `Found` for towns. Every faction here is also in
+    /// `Factions`.</summary>
+    public SortedDictionary<int, (long Tick, CaravanId? By)> Met { get; } = new();
+
     public WorldKnowledge(bool whole = false) => Whole = whole;
+
+    /// <summary>The colony learns of town `town` at `tick` (by expedition `by`): true if it did not know it.</summary>
+    public bool FindTown(int town, long tick, CaravanId? by)
+    {
+        if (!Towns.Add(town))
+            return false;
+        Found[town] = (tick, by);
+        return true;
+    }
+
+    /// <summary>The colony meets faction `faction` at `tick` (by expedition `by`): true if it did not know it.</summary>
+    public bool Meet(int faction, long tick, CaravanId? by)
+    {
+        if (!Factions.Add(faction))
+            return false;
+        Met[faction] = (tick, by);
+        return true;
+    }
 
     /// <summary>Whether faction `faction` is to be shown: always with the whole world, else once known.</summary>
     public bool Knows(int faction) => Whole || Factions.Contains(faction);

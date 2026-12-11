@@ -103,6 +103,10 @@ public partial class ColonyScreen
 
         // ---- The journal (step 44b3): what happened to the expeditions, newest first; it scrolls.
         column.AddChild(Ledger.Heading("Journal"));
+        // The whole journal, in the book (step 55, library Review 63 G3): on the world map, at the Journal tab.
+        var read = new Button { Text = "Read the journal", TooltipText = "Every entry, with a filter by expedition, in the book (B on the world map)" };
+        read.Pressed += () => { OpenWorldMap(); worldMap?.OpenBook(BookPanel.Tab.Journal); };
+        column.AddChild(read);
         if (work.Journal.Count == 0)
             column.AddChild(Words("Nothing yet", 14, Ledger.Faded));
         else
