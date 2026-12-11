@@ -1,12 +1,14 @@
 {
   "version": 1,
-  "about": "The local maps the game makes itself (step 44c1, library Review 60 E10), for a world cell an expedition reaches: a port of the generator's local maps (its north/local_settings.py), first values of 9 November 2026. 'size' tiles across (a metre each); 'clearing' tiles round the middle kept free of trees and rocks; a river crosses a river cell 'river_offset' metres from the middle, winding up to 'river_winding' metres, 'river_width' metres wide (between the two); 'beach' tiles of sand along salt water; a landform adds 'landform_rough' to the share of rough ground and multiplies rocks by 'landform_rocks'. 'biome_ground': each biome's usual surface, its share of rough ground, and how thick its trees and rocks are (a share of the tiles); a biome not listed is grass with 0.1 rough.",
+  "about": "The local maps the game makes itself (step 44c1, library Review 60 E10), for a world cell an expedition reaches: a port of the generator's local maps (its north/local_settings.py), first values of 9 November 2026. 'size' tiles across (a metre each); 'clearing' tiles round the middle kept free of trees and rocks; a river crosses a river cell 'river_offset' metres from the middle, winding up to 'river_winding' metres, 'river_width' metres wide (between the two); 'beach' tiles of sand along salt water; mud along fresh water, 'mud_bank' metres wide (between the two, wandering with a noise whose waves are 'mud_bank_scale' metres; step 51b, library Review 62 F6); a landform adds 'landform_rough' to the share of rough ground and multiplies rocks by 'landform_rocks'. 'biome_ground': each biome's usual surface, its share of rough ground, and how thick its trees and rocks are (a share of the tiles); a biome not listed is grass with 0.1 rough.",
   "size": 256,
   "clearing": 14,
   "river_offset": 30,
   "river_winding": 18,
   "river_width": [4, 8],
   "beach": 4,
+  "mud_bank": [2, 4],
+  "mud_bank_scale": 12.0,
   "landform_rough": 0.3,
   "landform_rocks": 3.0,
   "biome_ground": {

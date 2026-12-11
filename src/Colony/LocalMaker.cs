@@ -10,7 +10,8 @@ public sealed record BiomeGround(string Surface, double Rough, double Trees, dou
 
 /// <summary>How the game makes local maps (step 44c1, content/local_maps.json).</summary>
 public sealed record LocalRules(int Size, int Clearing, double RiverOffset, double RiverWinding, (double Low, double High) RiverWidth,
-                                int Beach, double LandformRough, double LandformRocks, IReadOnlyDictionary<string, BiomeGround> Ground)
+                                int Beach, double LandformRough, double LandformRocks, IReadOnlyDictionary<string, BiomeGround> Ground,
+                                (double Low, double High) MudBank = default, double MudBankScale = 12)
 {
     public static readonly LocalRules None = new(256, 14, 30, 18, (4, 8), 4, 0.3, 3, new Dictionary<string, BiomeGround>());
 }
@@ -25,7 +26,9 @@ public sealed record LocalRules(int Size, int Clearing, double RiverOffset, doub
 /// 1. **Which world cell is it in?** On a world whose cells are wider than the map (most), all of them are the
 ///    cell's own; on a very big world, the edges reach into the next cells and take their water and biome.
 /// 2. **Its surface:** its biome's own (local_maps.json biome_ground), then rough ground where a smooth noise is
-///    highest, covering exactly the biome's share of rough land (more on a landform); sand on a beach.
+///    highest, covering exactly the biome's share of rough land (more on a landform); sand on a beach; mud along fresh
+///    water, a band MudBank metres wide, wider or narrower as a third noise says (step 51b, library Review 62 F6, the
+///    same as the generator's).
 /// 3. **Water:** salt in the sea and salt lakes, fresh in fresh lakes; a river cell has a winding band of fresh water
 ///    across it, from the higher river cell beside it towards the lower.
 /// 4. **Trees and rocks:** by the dice, thicker where a second noise is high (so they stand in clumps), never on
@@ -137,6 +140,22 @@ public static class LocalMaker
         for (int i = 0; i < n * n; i++)
             if (beach[i] && !wet[i])
                 surface[i] = "sand";
+        // Mud banks (step 51b): each tile's steps from fresh water (counted as Near counts them) against a width that
+        // wanders between MudBank.Low and MudBank.High with a third noise, as the generator's north/local.py does.
+        if (fresh.Any(f => f) && rules.MudBank.High > 0)
+        {
+            var (low, high) = rules.MudBank;
+            var widths = Noise.FractalAxes(xs.Select(v => v / rules.MudBankScale).ToArray(), ys.Select(v => v / rules.MudBankScale).ToArray(),
+                                           seedHere + 3, octaves: 2);
+            var reached = (bool[])fresh.Clone();
+            for (int step = 1; step <= (int)Math.Ceiling(high); step++)
+            {
+                reached = Near(reached, n, 1);
+                for (int i = 0; i < n * n; i++)
+                    if (reached[i] && !wet[i] && !beach[i] && step <= low + widths[i / n, i % n] * (high - low))
+                        surface[i] = "mud";
+            }
+        }
 
         // 4. Trees and rocks, in clumps, not on water and not in the clearing.
         var clumps = Noise.FractalAxes(xs.Select(v => v / 25.0).ToArray(), ys.Select(v => v / 25.0).ToArray(), seedHere + 1, octaves: 3);

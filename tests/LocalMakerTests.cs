@@ -127,4 +127,46 @@ public class LocalMakerTests
         Assert.Contains("salt_water", moved.Surfaces);
         Assert.Contains("sand", moved.Surfaces);
     }
+
+    [Fact]
+    public void Fresh_water_has_banks_of_mud_two_to_four_tiles_wide_and_the_sea_none()
+    {
+        // Step 51b (library Review 62 F6): along a river, every dry tile one or two steps from fresh water is mud, and
+        // no mud lies more than four steps away. By the sea there is sand, not mud.
+        var (x, y) = First((x, y) => World.Grid("water")[x, y] == 3);
+        var map = LocalMaker.Make(World, x, y, Rules);
+        int n = map.Size;
+        // Steps from fresh water, counted across sides (not corners), as LocalMaker's Near counts them.
+        var steps = new int[n, n];
+        var queue = new Queue<(int, int)>();
+        for (int ty = 0; ty < n; ty++)
+            for (int tx = 0; tx < n; tx++)
+            {
+                steps[tx, ty] = map.SurfaceAt(tx, ty) == "fresh_water" ? 0 : int.MaxValue;
+                if (steps[tx, ty] == 0) queue.Enqueue((tx, ty));
+            }
+        while (queue.Count > 0)
+        {
+            var (tx, ty) = queue.Dequeue();
+            foreach (var (ax, ay) in new[] { (tx + 1, ty), (tx - 1, ty), (tx, ty + 1), (tx, ty - 1) })
+                if (ax >= 0 && ay >= 0 && ax < n && ay < n && steps[ax, ay] == int.MaxValue)
+                {
+                    steps[ax, ay] = steps[tx, ty] + 1;
+                    queue.Enqueue((ax, ay));
+                }
+        }
+        int mud = 0;
+        for (int ty = 0; ty < n; ty++)
+            for (int tx = 0; tx < n; tx++)
+            {
+                string surface = map.SurfaceAt(tx, ty)!;
+                if (surface == "mud") { mud++; Assert.True(steps[tx, ty] <= 4, "mud " + steps[tx, ty] + " steps from water"); }
+                else if (steps[tx, ty] is 1 or 2) Assert.Contains(surface, new[] { "salt_water", "sand" });
+            }
+        Assert.True(mud > 0);
+
+        var (sx, sy) = First((x, y) => World.Grid("water")[x, y] == 0 && World.Grid("water")[x + 1, y] == 1);
+        var sea = LocalMaker.Make(World, sx, sy, Rules, side: (1, 0), gap: 60);
+        Assert.DoesNotContain("mud", sea.Surfaces);
+    }
 }
