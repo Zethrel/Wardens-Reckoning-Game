@@ -159,6 +159,10 @@ public partial class Main : Node
     {
         for (int i = 0; i < 10; i++)
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        // `-- --shot-wait <seconds>` waits longer first (step 59c: the painted map takes a second or two to make).
+        int wait = Array.IndexOf(OS.GetCmdlineUserArgs(), "--shot-wait");
+        if (wait >= 0 && wait + 1 < OS.GetCmdlineUserArgs().Length && double.TryParse(OS.GetCmdlineUserArgs()[wait + 1], System.Globalization.CultureInfo.InvariantCulture, out double seconds))
+            await ToSignal(GetTree().CreateTimer(seconds, processAlways: true), SceneTreeTimer.SignalName.Timeout);
         if (menu)
             Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = true });
         for (int i = 0; i < 10; i++)

@@ -102,8 +102,9 @@ public static class Pictures
         _ => (90, 102, 76),     // wet
     };
 
-    /// <summary>The parchment of land not seen (Review 65 L5 B).</summary>
-    public static readonly (byte R, byte G, byte B) Parchment = (222, 208, 170);
+    /// <summary>The colour of land not seen (Review 65 L5 B, the maintainer's choice of 12-12-2026: a dark slate
+    /// grey-blue, calm and clearly unknown; the pilot's first parchment was too bright).</summary>
+    public static readonly (byte R, byte G, byte B) Hidden = (52, 60, 72);
 
     /// <summary>The broad kind of every map cell, row after row (cell (x, y) at y * Size + x): the sea and salt or
     /// fresh lakes and rivers from the water grid, mountains from the height, the rest from the biome.</summary>
@@ -131,7 +132,7 @@ public static class Pictures
 
     /// <summary>
     /// The fog over the world map in the pilot (Review 65 L5): every cell the colony has not seen in its broad colour
-    /// (`parchment` false) or in parchment (true), every seen cell clear, so the full map shows through. Written
+    /// (`parchment` false) or hidden in dark slate (true), every seen cell clear, so the full map shows through. Written
     /// into `rgba` (Size * Size * 4 bytes), so the same bytes are filled again as the colony sees more.
     /// </summary>
     public static void FogInto(byte[] rgba, int size, Broad[] broad, Func<int, int, bool> seen, bool parchment)
@@ -145,7 +146,7 @@ public static class Pictures
                     rgba[at + 3] = 0;
                     continue;
                 }
-                var (r, g, b) = parchment ? Parchment : BroadColour(broad[y * size + x]);
+                var (r, g, b) = parchment ? Hidden : BroadColour(broad[y * size + x]);
                 rgba[at] = r;
                 rgba[at + 1] = g;
                 rgba[at + 2] = b;

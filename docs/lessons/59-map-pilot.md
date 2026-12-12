@@ -101,6 +101,43 @@ Under parchment, unseen cells get no relief: hills there would show what the col
 then runs north to south. `RunsNorthSouth` asks whether a river cell has water north or south of it and none west or
 east.
 
+## Round three (step 59c): the painted map
+
+The art desk's mock-up showed the world as one landscape. `src/World/Landscape.cs` paints such a picture from the
+world's own grids, 12 pixels a cell on a 256-cell world, once per world; **V** switches between it and the plain map,
+**G** puts the grid over it. Land not seen is now dark slate grey-blue (the maintainer's choice), not parchment.
+
+### A coast that curves but stays true
+
+Each cell is sea (1) or not (0). Smoothing those numbers between cell middles and cutting at one half draws the coast
+between a sea cell and a land cell. Two things make it curve: the 1s and 0s are half blurred with their neighbours
+(`Rounded`), so staircases round off, and a little noise (`Wiggle`) is added. Both are kept small enough that a cell's
+own middle never changes side: a sea cell's value stays at least 0.625, a land cell's at most 0.375, and the wiggle
+is at most 0.1. The test `Every_cell_middle_is_painted_as_water_or_land_as_the_world_has_it` checks every cell.
+
+The smoothing between middles uses a *Catmull-Rom* curve: through each cell middle exactly, bending smoothly between:
+
+```csharp
+b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+```
+
+`b` and `c` are the two middles either side, `a` and `d` the next ones out, `t` how far along (0 to 1).
+
+### Its own noise
+
+The wiggles, the frayed edges between kinds of land and the textures come from *value noise*: random numbers on a
+lattice of whole-number points, blended smoothly between them. The random numbers are not drawn from dice; each is a
+`Hash` of the world's seed, a layer number and the lattice point, so the same point always gives the same number,
+whatever order the pixels are painted in. That is why the picture can be painted on several cores at once
+(`Parallel.For`) and still come out the same every time (`The_same_world_is_always_painted_the_same`).
+
+### Painting off the screen's thread
+
+Painting takes a second or two. `MapView.StartPainting` runs it with `Task.Run`, on another thread, and the plain map
+shows meanwhile. When it is done, `Callable.From(...).CallDeferred()` hands the picture back to Godot's own thread,
+the only one allowed to change what is on screen. The finished picture is kept per world, so opening the map again is
+instant.
+
 ## Exercise
 
 1. In `src/World/Pictures.cs`, change `MountainHeight` from `0.3` to `0.2`.
@@ -109,3 +146,5 @@ east.
 3. Put it back to `0.3`.
 4. In `src/World/Pictures.cs`, set `ReliefSteepness` to `80`: hills get bolder. Run the game and press M; then
    put it back to `40`.
+5. In `src/World/Landscape.cs`, change `Forest = (40, 74, 46)` to `(30, 60, 38)`: darker forests on the painted
+   map. Run `dotnet test --filter LandscapeTests` (still passing), then the game; put it back.

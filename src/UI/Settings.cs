@@ -51,6 +51,11 @@ public static class Settings
     public static bool MapPilotTiles { get; set; }
     public static bool MapPilotParchment { get; set; }
 
+    /// <summary>The painted world map (step 59c), V on the map; and its optional grid, G. Painted, without the grid, by
+    /// default.</summary>
+    public static bool MapPainted { get; set; } = true;
+    public static bool MapGrid { get; set; }
+
     /// <summary>The relief shading on the world map (step 59b), R on the map. On by default.</summary>
     public static bool MapRelief { get; set; } = true;
 
@@ -113,6 +118,8 @@ public static class Settings
         MapPilotTiles = config.GetValue("map_pilot", "tiles", false).AsBool();
         MapPilotParchment = config.GetValue("map_pilot", "parchment", false).AsBool();
         MapRelief = config.GetValue("map", "relief", true).AsBool();
+        MapPainted = config.GetValue("map", "painted", true).AsBool();
+        MapGrid = config.GetValue("map", "grid", false).AsBool();
         MapOpenZoom = Math.Clamp(config.GetValue("map", "open_zoom", 32).AsInt32(), 16, 96);
         YearsPerSecond = Math.Clamp(config.GetValue("game", "years_per_second", 2.0).AsDouble(), 0.5, 20);
         InterfaceSize = Math.Clamp(config.GetValue("display", "interface_size", 1.0).AsDouble(), 0.75, 2);
@@ -139,6 +146,8 @@ public static class Settings
         config.SetValue("map_pilot", "tiles", MapPilotTiles);
         config.SetValue("map_pilot", "parchment", MapPilotParchment);
         config.SetValue("map", "relief", MapRelief);
+        config.SetValue("map", "painted", MapPainted);
+        config.SetValue("map", "grid", MapGrid);
         config.SetValue("map", "open_zoom", MapOpenZoom);
         config.SetValue("game", "years_per_second", YearsPerSecond);
         config.SetValue("display", "interface_size", InterfaceSize);

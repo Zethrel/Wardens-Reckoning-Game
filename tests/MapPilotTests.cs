@@ -39,7 +39,7 @@ public class MapPilotTests
         Assert.Equal(new byte[] { r, g, b, 255 }, rgba[far..(far + 4)]);
         Pictures.FogInto(rgba, size, broad, Seen, parchment: true);
         Assert.Equal(0, rgba[3]);
-        Assert.Equal(new byte[] { Pictures.Parchment.R, Pictures.Parchment.G, Pictures.Parchment.B, 255 }, rgba[far..(far + 4)]);
+        Assert.Equal(new byte[] { Pictures.Hidden.R, Pictures.Hidden.G, Pictures.Hidden.B, 255 }, rgba[far..(far + 4)]);
     }
 
     [Fact]

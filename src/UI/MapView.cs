@@ -192,7 +192,8 @@ public partial class MapView : Node2D
     /// again only then.</summary>
     public Func<int>? SeenVersion { get; init; }
 
-    /// <summary>The pilot's fog (Review 65 L5): parchment for cells not seen (true) or their broad terrain (false).</summary>
+    /// <summary>The pilot's fog (Review 65 L5): hidden, dark slate, for cells not seen (true) or their broad terrain
+    /// (false).</summary>
     public bool Parchment
     {
         get => parchment;
@@ -209,11 +210,81 @@ public partial class MapView : Node2D
     }
     bool tiles;
 
-    /// <summary>Relief shading over the land (step 59b): on (true, the first choice) or off, R on the world map.</summary>
+    /// <summary>Relief shading over the land (step 59b): on (true, the first choice) or off, R on the world map. Not
+    /// over the painted map, which has its own light.</summary>
     public bool Relief
     {
         get => relief;
-        set { relief = value; if (reliefSprite != null) reliefSprite.Visible = value; }
+        set { relief = value; ShowLayers(); }
+    }
+
+    /// <summary>The painted map (step 59c, Landscape) instead of the squares and tiles: V on the world map.</summary>
+    public bool Painted
+    {
+        get => painted;
+        set { painted = value; ShowLayers(); }
+    }
+    bool painted;
+
+    /// <summary>The grid over the painted map (step 59c): G on the world map.</summary>
+    public bool Grid
+    {
+        get => grid;
+        set { grid = value; townLayer?.QueueRedraw(); }
+    }
+    bool grid;
+
+    Sprite2D? terrainSprite, paintedSprite;
+
+    // The painted maps made so far, one a world (by its folder), kept while the game runs: painting takes a second or
+    // two, so it is done once, away from the screen's own thread, and the plain map shows until it is ready.
+    static readonly Dictionary<string, Task<(byte[] Bytes, int Scale)>> paintings = new();
+
+    // Which layers show: the painted map or the plain one with its relief.
+    void ShowLayers()
+    {
+        bool paintedReady = paintedSprite?.Texture != null;
+        if (paintedSprite != null)
+            paintedSprite.Visible = painted;
+        if (terrainSprite != null)
+            terrainSprite.Visible = !(painted && paintedReady);
+        if (reliefSprite != null)
+            reliefSprite.Visible = relief && !painted;
+        townLayer?.QueueRedraw();
+    }
+
+    // Starts painting this world (or finds it painted), and shows it when ready.
+    void StartPainting()
+    {
+        paintedSprite = new Sprite2D { Centered = false, TextureFilter = TextureFilterEnum.Linear, Visible = painted };
+        AddChild(paintedSprite);
+        Task<(byte[] Bytes, int Scale)> task;
+        lock (paintings)
+        {
+            if (!paintings.TryGetValue(world.Folder, out task!))
+            {
+                var made = world;
+                task = Task.Run(() => { int scale = Landscape.ScaleFor(made.Size); return (Landscape.Paint(made, scale), scale); });
+                paintings[world.Folder] = task;
+            }
+        }
+        task.ContinueWith(done =>
+        {
+            if (done.IsCompletedSuccessfully)
+                Callable.From(() => ShowPainting(done.Result.Bytes, done.Result.Scale)).CallDeferred();
+            else
+                GD.PushWarning("The painted map could not be made: " + done.Exception?.GetBaseException().Message);
+        });
+    }
+
+    void ShowPainting(byte[] bytes, int scale)
+    {
+        if (!IsInstanceValid(this) || paintedSprite == null || !IsInstanceValid(paintedSprite))
+            return;                                     // the map was closed while it was being painted
+        int side = world.Size * scale;
+        paintedSprite.Texture = ImageTexture.CreateFromImage(Image.CreateFromData(side, side, false, Image.Format.Rgba8, bytes));
+        paintedSprite.Scale = new Vector2(1f / scale, 1f / scale);   // one map cell is one unit, as the plain map
+        ShowLayers();
     }
     bool relief = true;
 
@@ -300,7 +371,13 @@ public partial class MapView : Node2D
         var to = inverse * screen.End;
         int x0 = Math.Max(0, (int)Math.Floor(from.X)), y0 = Math.Max(0, (int)Math.Floor(from.Y));
         int x1 = Math.Min(world.Size - 1, (int)Math.Ceiling(to.X)), y1 = Math.Min(world.Size - 1, (int)Math.Ceiling(to.Y));
-        if (tiles && pixelsPerCell >= 12)
+        if (painted)
+        {
+            // The painted map has no squares; the grid only when asked for (G), from 8 pixels a cell.
+            if (grid && pixelsPerCell >= 8)
+                DrawGrid(layer, toScreen, inverse, x0, y0, x1, y1);
+        }
+        else if (tiles && pixelsPerCell >= 12)
         {
             broad ??= Pictures.BroadMap(world);
             var water = world.Grid("water").Values;
@@ -318,16 +395,19 @@ public partial class MapView : Node2D
                 }
         }
         else if (!tiles && pixelsPerCell >= 8)
-        {
-            // The grid in screen pixels, one pixel wide whatever the zoom: dark lines, faint enough not to hide the land.
-            layer.DrawSetTransformMatrix(inverse);
-            var line = new Color(Ledger.Ink, 0.45f);
-            for (int x = x0; x <= x1 + 1; x++)
-                layer.DrawLine((toScreen * new Vector2(x, y0)).Round(), (toScreen * new Vector2(x, y1 + 1)).Round(), line, 1);
-            for (int y = y0; y <= y1 + 1; y++)
-                layer.DrawLine((toScreen * new Vector2(x0, y)).Round(), (toScreen * new Vector2(x1 + 1, y)).Round(), line, 1);
-            layer.DrawSetTransformMatrix(Transform2D.Identity);
-        }
+            DrawGrid(layer, toScreen, inverse, x0, y0, x1, y1);
+    }
+
+    // The grid in screen pixels, one pixel wide whatever the zoom: dark lines, faint enough not to hide the land.
+    static void DrawGrid(Node2D layer, Transform2D toScreen, Transform2D inverse, int x0, int y0, int x1, int y1)
+    {
+        layer.DrawSetTransformMatrix(inverse);
+        var line = new Color(Ledger.Ink, 0.45f);
+        for (int x = x0; x <= x1 + 1; x++)
+            layer.DrawLine((toScreen * new Vector2(x, y0)).Round(), (toScreen * new Vector2(x, y1 + 1)).Round(), line, 1);
+        for (int y = y0; y <= y1 + 1; y++)
+            layer.DrawLine((toScreen * new Vector2(x0, y)).Round(), (toScreen * new Vector2(x1 + 1, y)).Round(), line, 1);
+        layer.DrawSetTransformMatrix(Transform2D.Identity);
     }
 
     // Whether a river cell runs north to south (step 59b): water (river, lake or sea) north or south of it, and none
@@ -349,13 +429,16 @@ public partial class MapView : Node2D
 
     public override void _Ready()
     {
-        var terrain = new Sprite2D { Centered = false, TextureFilter = TextureFilterEnum.Nearest };
+        var terrain = terrainSprite = new Sprite2D { Centered = false, TextureFilter = TextureFilterEnum.Nearest };
         var image = Image.LoadFromFile(world.PathOf("terrain.png"));
         if (image != null)
             terrain.Texture = ImageTexture.CreateFromImage(image);
         else
             GD.PushWarning("This world has no terrain.png: export it again with the newer generator.");
         AddChild(terrain);
+        // The painted map (step 59c), over the plain one, under the fog.
+        if (Pilot)
+            StartPainting();
         // The pilot's fog over the cells the colony has not seen (step 59), between the land and everything else.
         if (Seen != null)
         {
@@ -368,7 +451,7 @@ public partial class MapView : Node2D
         {
             reliefSprite = new Sprite2D
             {
-                Centered = false, TextureFilter = TextureFilterEnum.Linear, Visible = relief,
+                Centered = false, TextureFilter = TextureFilterEnum.Linear, Visible = relief && !painted,
                 Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Mul },
             };
             AddChild(reliefSprite);
