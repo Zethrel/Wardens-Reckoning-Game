@@ -55,7 +55,7 @@ public partial class MapCamera : Camera2D
     }
 
     float Smallest => Math.Min(GetViewportRect().Size.X, GetViewportRect().Size.Y) / Math.Max(1, mapSize) / 2;
-    const float Largest = 40f;        // one map cell 40 screen pixels wide
+    const float Largest = 96f;        // one map cell 96 screen pixels wide (step 59b, was 40: the maintainer wanted bigger cells)
 
     public override void _UnhandledInput(InputEvent @event)
     {

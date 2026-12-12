@@ -103,6 +103,8 @@ public partial class SettingsPanel : Control
             Settings.BorderAlpha = (int)v;
             Changed?.Invoke();
         });
+        Slider("World map opens at", 16, 96, 8, Settings.MapOpenZoom, v => v.ToString("0") + " px a cell",
+               "How close the world map opens over the colony: screen pixels a map cell", v => Settings.MapOpenZoom = (int)v);
         Slider("Interface size", 0.75, 2, 0.25, Settings.InterfaceSize, v => Math.Round(v * 100) + "%",
                "How large the words and buttons are", v =>
         {

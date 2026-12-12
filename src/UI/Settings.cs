@@ -51,6 +51,12 @@ public static class Settings
     public static bool MapPilotTiles { get; set; }
     public static bool MapPilotParchment { get; set; }
 
+    /// <summary>The relief shading on the world map (step 59b), R on the map. On by default.</summary>
+    public static bool MapRelief { get; set; } = true;
+
+    /// <summary>How close the world map opens over the colony (step 59b): screen pixels a map cell, 16 to 96.</summary>
+    public static int MapOpenZoom { get; set; } = 32;
+
     /// <summary>How strongly the borders are coloured over the land, from 0 (not at all) to 255 (solid).
     /// The first value is the history atlas's, 105.</summary>
     public static int BorderAlpha { get; set; } = 105;
@@ -106,6 +112,8 @@ public static class Settings
         BorderAlpha = Math.Clamp(config.GetValue("map", "border_alpha", 105).AsInt32(), 0, 255);
         MapPilotTiles = config.GetValue("map_pilot", "tiles", false).AsBool();
         MapPilotParchment = config.GetValue("map_pilot", "parchment", false).AsBool();
+        MapRelief = config.GetValue("map", "relief", true).AsBool();
+        MapOpenZoom = Math.Clamp(config.GetValue("map", "open_zoom", 32).AsInt32(), 16, 96);
         YearsPerSecond = Math.Clamp(config.GetValue("game", "years_per_second", 2.0).AsDouble(), 0.5, 20);
         InterfaceSize = Math.Clamp(config.GetValue("display", "interface_size", 1.0).AsDouble(), 0.75, 2);
         CanopyOpacity = Math.Clamp(config.GetValue("canopy", "fade_opacity", 0.45).AsDouble(), 0.1, 0.9);
@@ -130,6 +138,8 @@ public static class Settings
         config.SetValue("map", "border_alpha", BorderAlpha);
         config.SetValue("map_pilot", "tiles", MapPilotTiles);
         config.SetValue("map_pilot", "parchment", MapPilotParchment);
+        config.SetValue("map", "relief", MapRelief);
+        config.SetValue("map", "open_zoom", MapOpenZoom);
         config.SetValue("game", "years_per_second", YearsPerSecond);
         config.SetValue("display", "interface_size", InterfaceSize);
         config.SetValue("canopy", "fade_opacity", CanopyOpacity);

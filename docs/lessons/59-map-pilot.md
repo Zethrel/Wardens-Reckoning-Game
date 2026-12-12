@@ -69,9 +69,43 @@ only on a seen cell, so the fog is never painted over.
 The sample tiles are read from `assets/map_pilot/<name>_<16 or 48>.png`; until the art desk delivers them, picture
 tiles show the squares, and the legend says so.
 
+## Round two (step 59b): relief, bigger cells, the sample tiles
+
+After the maintainer's first checks: the colony marker now sits in the middle of its cell (`middleAnchor: true`);
+the map zooms in to 96 pixels a cell (was 40) and opens at a size set in Settings ("World map opens at", 32 first);
+the art desk's ten sample tiles are in `assets/map_pilot/` for the trial; and **R** turns relief shading on and off.
+
+### Relief shading (`Pictures.ReliefInto`)
+
+A map looks like land when hills catch the light. For each land cell the slope is measured from its neighbours'
+heights, east-west and north-south, and turned into the way the ground faces (its *normal*, an arrow standing out of
+the ground). The light comes from the north-west and above, as on most maps; the closer the ground faces the light,
+the lighter it is:
+
+```csharp
+double facing = (-nx - ny + 1) / length / Math.Sqrt(3);
+light = Math.Clamp(0.9 + 0.6 * (facing - flat), 0.5, 1);
+```
+
+`facing` is the *dot product* of the two arrows, 1 when they point the same way; flat ground gives `flat`, so flat
+land is 0.9, and slopes go lighter or darker from there.
+
+The map draws these values as a grey picture over the land with a material that **multiplies** the colours under it
+(`CanvasItemMaterial`'s `BlendMode.Mul`): grey 255 leaves a colour as it is, 128 halves it. The picture is drawn
+smooth (`TextureFilterEnum.Linear`) instead of in sharp squares, so slopes run across cells like real hillsides.
+Under parchment, unseen cells get no relief: hills there would show what the colony does not know (Review 65 L5a).
+
+### Turning a tile
+
+`DrawTextureRect` has a last argument, `transpose`, that swaps a picture's rows and columns: the west-to-east river
+then runs north to south. `RunsNorthSouth` asks whether a river cell has water north or south of it and none west or
+east.
+
 ## Exercise
 
 1. In `src/World/Pictures.cs`, change `MountainHeight` from `0.3` to `0.2`.
 2. Run `dotnet test --filter MapPilotTests`: still passing. Build and run the game, found a colony, press M: more grey
    mountains on the broad map. Press F to see the parchment instead, and F again to go back.
 3. Put it back to `0.3`.
+4. In `src/World/Pictures.cs`, set `ReliefSteepness` to `80`: hills get bolder. Run the game and press M; then
+   put it back to `40`.

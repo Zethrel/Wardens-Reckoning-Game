@@ -164,4 +164,44 @@ public static class Pictures
         Broad.Dry => "dry",
         _ => null,
     };
+
+    /// <summary>How steep the relief shading draws slopes (step 59b): the height's change across a cell is multiplied
+    /// by this before the light is worked out (first value, judged on the test world: more makes hills bolder).</summary>
+    public const double ReliefSteepness = 40;
+
+    /// <summary>
+    /// Relief shading (step 59b, the maintainer: "look like an actual map with oceans, mountains, valleys"): how light
+    /// each land cell is drawn, lit from the north-west as maps are, from 0.5 (a slope facing away) to 1 (facing the
+    /// light); flat land is 0.9. The sea, lakes and every cell `hide` says to keep plain (parchment) stay 1, so they are
+    /// drawn as they are. Written into `rgba` (Size * Size * 4 bytes) as grey (the same value in red, green and blue),
+    /// for the map to multiply the colours under it by.
+    /// </summary>
+    public static void ReliefInto(byte[] rgba, ExportedWorld world, Func<int, int, bool>? hide)
+    {
+        int size = world.Size;
+        var height = world.Grid("height").Values;
+        var water = world.Grid("water").Values;
+        double H(int x, int y) => height[Math.Clamp(y, 0, size - 1) * size + Math.Clamp(x, 0, size - 1)] / 65535.0;
+        double flat = 1 / Math.Sqrt(3);
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int i = y * size + x;
+                double light = 1;
+                if ((water[i] == 0 || water[i] == 3) && (hide == null || !hide(x, y)))
+                {
+                    // The slope across the cell, east-west and north-south, and the way the ground faces (its normal).
+                    double nx = -ReliefSteepness * (H(x + 1, y) - H(x - 1, y)) / 2;
+                    double ny = -ReliefSteepness * (H(x, y + 1) - H(x, y - 1)) / 2;
+                    double length = Math.Sqrt(nx * nx + ny * ny + 1);
+                    // The light comes from the north-west and above: (-1, -1, 1), made one long.
+                    double facing = (-nx - ny + 1) / length / Math.Sqrt(3);
+                    light = Math.Clamp(0.9 + 0.6 * (facing - flat), 0.5, 1);
+                }
+                byte v = (byte)Math.Round(light * 255);
+                int at = i * 4;
+                rgba[at] = rgba[at + 1] = rgba[at + 2] = v;
+                rgba[at + 3] = 255;
+            }
+    }
 }

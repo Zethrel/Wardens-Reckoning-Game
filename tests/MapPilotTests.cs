@@ -68,4 +68,28 @@ public class MapPilotTests
         Assert.Null(Pictures.SampleTile(Pictures.Broad.Sea, false));
         Assert.Null(Pictures.SampleTile(Pictures.Broad.Wet, false));
     }
+
+    [Fact]
+    public void Relief_shades_land_only_and_leaves_hidden_cells_plain()
+    {
+        // Step 59b: slopes lit from the north-west are lighter than those facing away; the sea and lakes, and the
+        // cells hidden under parchment, are left as they are (255).
+        int size = World.Size;
+        var rgba = new byte[size * size * 4];
+        Pictures.ReliefInto(rgba, World, hide: null);
+        var water = World.Grid("water").Values;
+        var shades = new List<byte>();
+        for (int i = 0; i < water.Length; i++)
+        {
+            Assert.Equal(rgba[i * 4], rgba[i * 4 + 1]);                     // grey
+            if (water[i] is 1 or 2)
+                Assert.Equal(255, rgba[i * 4]);
+            else
+                shades.Add(rgba[i * 4]);
+        }
+        Assert.True(shades.Min() < shades.Max(), "the land has light and shade");
+        Assert.All(shades, v => Assert.InRange(v, 127, 255));
+        Pictures.ReliefInto(rgba, World, hide: (x, y) => true);
+        Assert.All(Enumerable.Range(0, size * size), i => Assert.Equal(255, rgba[i * 4]));
+    }
 }

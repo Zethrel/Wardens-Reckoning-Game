@@ -209,6 +209,36 @@ public partial class MapView : Node2D
     }
     bool tiles;
 
+    /// <summary>Relief shading over the land (step 59b): on (true, the first choice) or off, R on the world map.</summary>
+    public bool Relief
+    {
+        get => relief;
+        set { relief = value; if (reliefSprite != null) reliefSprite.Visible = value; }
+    }
+    bool relief = true;
+
+    Sprite2D? reliefSprite;
+    byte[]? reliefBytes;
+    ImageTexture? reliefTexture;
+
+    // Makes the relief shading again (step 59b): over every land cell, but not over parchment (an unseen cell under
+    // parchment must not show its hills, library Review 65 L5a).
+    void UpdateRelief()
+    {
+        if (reliefSprite == null)
+            return;
+        reliefBytes ??= new byte[world.Size * world.Size * 4];
+        Pictures.ReliefInto(reliefBytes, world, Seen != null && parchment ? (x, y) => !Seen(x, y) : null);
+        var image = Image.CreateFromData(world.Size, world.Size, false, Image.Format.Rgba8, reliefBytes);
+        if (reliefTexture == null)
+        {
+            reliefTexture = ImageTexture.CreateFromImage(image);
+            reliefSprite.Texture = reliefTexture;
+        }
+        else
+            reliefTexture.Update(image);
+    }
+
     Sprite2D? fog;
     byte[]? fogBytes;
     ImageTexture? fogTexture;
@@ -224,6 +254,7 @@ public partial class MapView : Node2D
         if (!force && version == fogVersion)
             return;
         fogVersion = version;
+        UpdateRelief();                                 // under parchment, the cells seen just now get their hills
         broad ??= Pictures.BroadMap(world);
         fogBytes ??= new byte[world.Size * world.Size * 4];
         Pictures.FogInto(fogBytes, world.Size, broad, Seen, parchment);
@@ -281,7 +312,9 @@ public partial class MapView : Node2D
                         continue;                       // not seen: the fog's broad colour or parchment stays
                     int i = y * world.Size + x;
                     if (Pictures.SampleTile(broad[i], water[i] == 3) is string name && SampleTile(name, tileSize) is Texture2D picture)
-                        layer.DrawTextureRect(picture, new Rect2(x, y, 1, 1), false);
+                        // The river tile runs west to east; a river with water to its north or south and none to its
+                        // west or east is drawn turned (transposed: the picture's rows become columns).
+                        layer.DrawTextureRect(picture, new Rect2(x, y, 1, 1), false, null, name == "river" && RunsNorthSouth(x, y, water));
                 }
         }
         else if (!tiles && pixelsPerCell >= 8)
@@ -295,6 +328,14 @@ public partial class MapView : Node2D
                 layer.DrawLine((toScreen * new Vector2(x0, y)).Round(), (toScreen * new Vector2(x1 + 1, y)).Round(), line, 1);
             layer.DrawSetTransformMatrix(Transform2D.Identity);
         }
+    }
+
+    // Whether a river cell runs north to south (step 59b): water (river, lake or sea) north or south of it, and none
+    // west or east.
+    bool RunsNorthSouth(int x, int y, int[] water)
+    {
+        bool Wet(int ax, int ay) => ax >= 0 && ay >= 0 && ax < world.Size && ay < world.Size && water[ay * world.Size + ax] != 0;
+        return !Wet(x - 1, y) && !Wet(x + 1, y) && (Wet(x, y - 1) || Wet(x, y + 1));
     }
 
     public MapView() : this(null!) { }
@@ -320,8 +361,20 @@ public partial class MapView : Node2D
         {
             fog = new Sprite2D { Centered = false, TextureFilter = TextureFilterEnum.Nearest };
             AddChild(fog);
-            UpdateFog(force: true);
         }
+        // The pilot's relief shading (step 59b), over the land and the fog: the colours under it are multiplied by its
+        // grey (CanvasItemMaterial's Mul), and it is drawn smooth (Linear), so hills and valleys run across cells.
+        if (Pilot)
+        {
+            reliefSprite = new Sprite2D
+            {
+                Centered = false, TextureFilter = TextureFilterEnum.Linear, Visible = relief,
+                Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Mul },
+            };
+            AddChild(reliefSprite);
+            UpdateRelief();
+        }
+        UpdateFog(force: true);
 
         borders = new Sprite2D { Centered = false, TextureFilter = TextureFilterEnum.Nearest };
         AddChild(borders);
@@ -516,7 +569,7 @@ public partial class MapView : Node2D
         foreach (var (dx, dy, reached) in Destinations)
             MapMarkers.Draw(layer, reached ? "M3_destination_reached" : "M3_destination_planned", size, Middle((dx, dy)));
         if (Home is (int hx, int hy))
-            MapMarkers.Draw(layer, "M1_colony_normal", size, Middle((hx, hy)));
+            MapMarkers.Draw(layer, "M1_colony_normal", size, Middle((hx, hy)), middleAnchor: true);   // in the middle of its cell (step 59b)
         // The selected party (step 54): the picking brackets round its marker.
         if (selectedParty is int chosen && chosen < Parties.Count)
             MapMarkers.Draw(layer, "M5_pick_land_way", size, Screen(Parties[chosen].At.X, Parties[chosen].At.Y) - new Vector2(0, size / 2), middleAnchor: true);
