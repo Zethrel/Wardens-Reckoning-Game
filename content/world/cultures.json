@@ -1,0 +1,1376 @@
+{
+  "about": "The peoples' cultures (game step 63): the generator's north/culture_settings.py. Each people: its name (a race of races.json), its colour on the map, the homeland it prefers when no faction chooses for it (coast, rivers, highlands or lowlands), the syllables its names are made of, how many syllables a name has (fewest and most), and for each kind of name the endings it may get, with 'ending_chance' the chance a name gets one. A name never has the same syllable twice in a row; a letter tripled by the joins is cut to two.",
+  "cultures": [
+    {
+      "name": "human",
+      "colour": [
+        180,
+        160,
+        120
+      ],
+      "homeland": "rivers",
+      "syllables": [
+        "ka",
+        "ta",
+        "na",
+        "ri",
+        "lo",
+        "ve",
+        "mo",
+        "sa"
+      ],
+      "length": [
+        2,
+        3
+      ],
+      "endings": {
+        "settlement": [
+          "ton",
+          "ford",
+          "field",
+          "hill"
+        ],
+        "river": [
+          "brook",
+          "creek",
+          "wash",
+          "stream"
+        ],
+        "lake": [
+          "mere",
+          "pool",
+          "basin",
+          "pond"
+        ],
+        "peak": [
+          "knob",
+          "rise",
+          "bluff",
+          "knoll"
+        ],
+        "person": [
+          "son",
+          "er",
+          "man",
+          "ley",
+          "t",
+          "r",
+          "s"
+        ],
+        "people": [
+          "folk",
+          "men",
+          "ers",
+          "ians"
+        ],
+        "rift": [
+          "scar",
+          "wound",
+          "fracture"
+        ],
+        "island": [
+          "holm",
+          "isle",
+          "eyot",
+          "skerry"
+        ],
+        "sea": [
+          "shore",
+          "strand",
+          "tide",
+          "sound"
+        ],
+        "ocean": [
+          "deep",
+          "brine",
+          "waves",
+          "main"
+        ],
+        "range": [
+          "ridge",
+          "fell",
+          "crest",
+          "down"
+        ],
+        "forest": [
+          "wood",
+          "grove",
+          "holt",
+          "wold",
+          "shade",
+          "thicket",
+          "copse",
+          "bracken"
+        ],
+        "land": [
+          "plain",
+          "down",
+          "lea",
+          "weald",
+          "heath",
+          "moor",
+          "veldt",
+          "steppe"
+        ],
+        "desert": [
+          "dune",
+          "waste",
+          "barrens",
+          "sands",
+          "scrub",
+          "march",
+          "dryland",
+          "wold"
+        ],
+        "swamp": [
+          "fen",
+          "bog",
+          "marsh",
+          "mire",
+          "slough",
+          "quag",
+          "muskeg",
+          "morass"
+        ],
+        "jungle": [
+          "storm",
+          "rain",
+          "deluge",
+          "tempest",
+          "cloudburst",
+          "downpour",
+          "wash",
+          "soak"
+        ],
+        "savanna": [
+          "plains",
+          "range",
+          "veld",
+          "bush",
+          "prairie",
+          "open",
+          "flat",
+          "stretch"
+        ],
+        "mediterranean": [
+          "coast",
+          "sun",
+          "olive",
+          "vine",
+          "terrace",
+          "cove",
+          "beach",
+          "harbor"
+        ],
+        "tundra": [
+          "barren",
+          "turf",
+          "taiga",
+          "permafrost",
+          "icefield",
+          "plain",
+          "expanse",
+          "waste"
+        ]
+      },
+      "ending_chance": 0.4
+    },
+    {
+      "name": "elf",
+      "colour": [
+        119,
+        180,
+        177
+      ],
+      "homeland": "highlands",
+      "syllables": [
+        "va",
+        "ze",
+        "thra",
+        "omy",
+        "syl",
+        "ara",
+        "lyn",
+        "dra",
+        "lyx",
+        "eth",
+        "ory",
+        "wyn"
+      ],
+      "length": [
+        2,
+        3
+      ],
+      "endings": {
+        "settlement": [
+          "ora",
+          "wyn",
+          "ith",
+          "ae"
+        ],
+        "river": [
+          "wyn",
+          "thas",
+          "ia",
+          "yl"
+        ],
+        "lake": [
+          "ys",
+          "ea",
+          "ora",
+          "yn"
+        ],
+        "peak": [
+          "spire",
+          "crown",
+          "apex",
+          "pinnacle"
+        ],
+        "person": [
+          "a",
+          "e",
+          "i",
+          "o",
+          "u",
+          "urk",
+          "gah"
+        ],
+        "people": [
+          "cians",
+          "ites",
+          "ers",
+          "oks"
+        ],
+        "rift": [
+          "chasm",
+          "cleft",
+          "gash",
+          "crevasse"
+        ],
+        "island": [
+          "valeth",
+          "irth",
+          "naeya",
+          "ylys"
+        ],
+        "sea": [
+          "myrr",
+          "thal",
+          "vessa",
+          "irryn"
+        ],
+        "ocean": [
+          "abyssal",
+          "nyx",
+          "toren",
+          "waeth"
+        ],
+        "range": [
+          "carath",
+          "veil",
+          "torrin",
+          "mourn"
+        ],
+        "forest": [
+          "flx",
+          "veg",
+          "wdz",
+          "arb",
+          "can",
+          "fol",
+          "bio",
+          "tim"
+        ],
+        "land": [
+          "verdys",
+          "openia",
+          "flowyr",
+          "prairae",
+          "graswyn",
+          "pastora",
+          "sylvale",
+          "meadowyn"
+        ],
+        "desert": [
+          "aridor",
+          "sandwyn",
+          "duneth",
+          "wastaeth",
+          "drythas",
+          "xeris",
+          "burnorn",
+          "sandyra"
+        ],
+        "swamp": [
+          "murketh",
+          "sloughyn",
+          "fenora",
+          "mireth",
+          "bramblen",
+          "wetmyrr",
+          "sludgeaeth",
+          "bogwyn"
+        ],
+        "jungle": [
+          "stormwyn",
+          "raintha",
+          "delugaeth",
+          "tempora",
+          "cloudyn",
+          "bursther",
+          "washorn",
+          "soaka"
+        ],
+        "savanna": [
+          "savaryn",
+          "planora",
+          "rangeth",
+          "veldwyn",
+          "bushaeth",
+          "openth",
+          "flatyr",
+          "stretcha"
+        ],
+        "mediterranean": [
+          "coastaeth",
+          "sunwyn",
+          "olivera",
+          "vineth",
+          "terrora",
+          "covwyn",
+          "beacha",
+          "harbora"
+        ],
+        "tundra": [
+          "barrenaeth",
+          "turfwyn",
+          "taigora",
+          "permaeth",
+          "icefieldyn",
+          "plainth",
+          "expandra",
+          "wasta"
+        ]
+      },
+      "ending_chance": 0.5
+    },
+    {
+      "name": "gnome",
+      "colour": [
+        85,
+        95,
+        150
+      ],
+      "homeland": "highlands",
+      "syllables": [
+        "k",
+        "t",
+        "n",
+        "r",
+        "l",
+        "v",
+        "m",
+        "s",
+        "kr",
+        "tr",
+        "dr",
+        "gr",
+        "pr",
+        "st",
+        "sk",
+        "sp",
+        "str",
+        "scr"
+      ],
+      "length": [
+        3,
+        7
+      ],
+      "endings": {
+        "settlement": [
+          "tx",
+          "cn",
+          "hz",
+          "st"
+        ],
+        "river": [
+          "brk",
+          "flw",
+          "chn",
+          "drn"
+        ],
+        "lake": [
+          "lk",
+          "bas",
+          "rsl",
+          "str"
+        ],
+        "peak": [
+          "evt",
+          "alt",
+          "eln",
+          "grd"
+        ],
+        "person": [
+          "o",
+          "a",
+          "i",
+          "u",
+          "e",
+          "k",
+          "na",
+          "lo"
+        ],
+        "people": [
+          "ians",
+          "ites",
+          "ers",
+          "ons"
+        ],
+        "rift": [
+          "schism",
+          "tear",
+          "fissure"
+        ],
+        "island": [
+          "isl",
+          "ato",
+          "kyt",
+          "rgd"
+        ],
+        "sea": [
+          "mr",
+          "aq",
+          "clst",
+          "hyd"
+        ],
+        "ocean": [
+          "ocn",
+          "dpth",
+          "aby",
+          "mrn"
+        ],
+        "range": [
+          "rng",
+          "mas",
+          "frm",
+          "chn"
+        ],
+        "land": [
+          "plyn",
+          "prd",
+          "vlc",
+          "stp",
+          "drv",
+          "fld",
+          "plt",
+          "mes"
+        ],
+        "desert": [
+          "drs",
+          "dne",
+          "wst",
+          "scr",
+          "drld",
+          "sand",
+          "bar",
+          "xrs"
+        ],
+        "swamp": [
+          "fn",
+          "bg",
+          "mrsh",
+          "mr",
+          "sl",
+          "qag",
+          "sk",
+          "mos"
+        ],
+        "jungle": [
+          "stm",
+          "rn",
+          "dlg",
+          "tmpst",
+          "cbd",
+          "dnp",
+          "ws",
+          "sk"
+        ],
+        "savanna": [
+          "pls",
+          "rng",
+          "vld",
+          "bs",
+          "prd",
+          "opn",
+          "flt",
+          "str"
+        ],
+        "mediterranean": [
+          "cst",
+          "sn",
+          "olv",
+          "vn",
+          "trc",
+          "cv",
+          "bch",
+          "hrb"
+        ],
+        "tundra": [
+          "brn",
+          "trf",
+          "tg",
+          "pmf",
+          "icfl",
+          "pln",
+          "exp",
+          "wst"
+        ]
+      },
+      "ending_chance": 0.3
+    },
+    {
+      "name": "dwarf",
+      "colour": [
+        150,
+        105,
+        70
+      ],
+      "homeland": "highlands",
+      "syllables": [
+        "dur",
+        "bal",
+        "gim",
+        "thor",
+        "kaz",
+        "dum",
+        "bor",
+        "grim",
+        "oin",
+        "thra",
+        "mor",
+        "dak"
+      ],
+      "length": [
+        2,
+        2
+      ],
+      "endings": {
+        "settlement": [
+          "hold",
+          "delve",
+          "forge",
+          "hall"
+        ],
+        "river": [
+          "run",
+          "spill",
+          "race"
+        ],
+        "lake": [
+          "tarn",
+          "deep",
+          "well"
+        ],
+        "peak": [
+          "horn",
+          "anvil",
+          "crag",
+          "tor"
+        ],
+        "mine": [
+          "shaft",
+          "seam",
+          "lode"
+        ],
+        "person": [
+          "in",
+          "ur",
+          "ak",
+          "i"
+        ],
+        "people": [
+          "folk",
+          "kin",
+          "clan"
+        ],
+        "range": [
+          "peaks",
+          "spine",
+          "teeth"
+        ]
+      },
+      "ending_chance": 0.5
+    },
+    {
+      "name": "halfling",
+      "colour": [
+        200,
+        170,
+        90
+      ],
+      "homeland": "rivers",
+      "syllables": [
+        "bil",
+        "bo",
+        "pip",
+        "mer",
+        "ry",
+        "sam",
+        "wise",
+        "tuck",
+        "brandy",
+        "mug",
+        "wort",
+        "hob",
+        "lin"
+      ],
+      "length": [
+        2,
+        2
+      ],
+      "endings": {
+        "settlement": [
+          "bottom",
+          "burrow",
+          "end",
+          "wich",
+          "hollow"
+        ],
+        "river": [
+          "water",
+          "brook",
+          "wash"
+        ],
+        "lake": [
+          "pond",
+          "mere"
+        ],
+        "peak": [
+          "knoll",
+          "barrow"
+        ],
+        "person": [
+          "o",
+          "y",
+          "kin",
+          "foot"
+        ],
+        "people": [
+          "folk",
+          "lings"
+        ]
+      },
+      "ending_chance": 0.6
+    },
+    {
+      "name": "orc",
+      "colour": [
+        110,
+        130,
+        60
+      ],
+      "homeland": "lowlands",
+      "syllables": [
+        "gro",
+        "mak",
+        "thak",
+        "ug",
+        "rok",
+        "naz",
+        "gash",
+        "dur",
+        "zug",
+        "kral",
+        "bur",
+        "mog"
+      ],
+      "length": [
+        2,
+        3
+      ],
+      "endings": {
+        "settlement": [
+          "gor",
+          "bash",
+          "skar",
+          "mok"
+        ],
+        "river": [
+          "gul",
+          "ruk"
+        ],
+        "lake": [
+          "muk",
+          "pit"
+        ],
+        "peak": [
+          "fang",
+          "tusk",
+          "skull"
+        ],
+        "person": [
+          "ash",
+          "uk",
+          "a"
+        ],
+        "people": [
+          "horde",
+          "uk",
+          "ai"
+        ]
+      },
+      "ending_chance": 0.4
+    },
+    {
+      "name": "goblin",
+      "colour": [
+        90,
+        150,
+        90
+      ],
+      "homeland": "lowlands",
+      "syllables": [
+        "snik",
+        "grib",
+        "nob",
+        "zit",
+        "krik",
+        "lug",
+        "pog",
+        "skab",
+        "rat",
+        "nix",
+        "gob",
+        "fiz"
+      ],
+      "length": [
+        2,
+        3
+      ],
+      "endings": {
+        "settlement": [
+          "warren",
+          "nook",
+          "heap",
+          "hole"
+        ],
+        "river": [
+          "drip",
+          "slop"
+        ],
+        "lake": [
+          "puddle",
+          "sump"
+        ],
+        "person": [
+          "it",
+          "le",
+          "ik",
+          "o"
+        ],
+        "people": [
+          "lings",
+          "gang",
+          "lot"
+        ]
+      },
+      "ending_chance": 0.4
+    },
+    {
+      "name": "kobold",
+      "colour": [
+        190,
+        90,
+        60
+      ],
+      "homeland": "highlands",
+      "syllables": [
+        "kik",
+        "yip",
+        "rax",
+        "tes",
+        "kru",
+        "zik",
+        "irr",
+        "sas",
+        "tak",
+        "ixa",
+        "kol",
+        "vis"
+      ],
+      "length": [
+        2,
+        3
+      ],
+      "endings": {
+        "settlement": [
+          "den",
+          "lair",
+          "nest"
+        ],
+        "river": [
+          "trickle",
+          "seep"
+        ],
+        "peak": [
+          "scale",
+          "claw"
+        ],
+        "person": [
+          "ix",
+          "ak",
+          "is"
+        ],
+        "people": [
+          "brood",
+          "scales"
+        ]
+      },
+      "ending_chance": 0.3
+    },
+    {
+      "name": "merfolk",
+      "colour": [
+        60,
+        140,
+        190
+      ],
+      "homeland": "coast",
+      "syllables": [
+        "mar",
+        "ili",
+        "nau",
+        "sel",
+        "ora",
+        "thal",
+        "ae",
+        "lu",
+        "wa",
+        "nera",
+        "cor",
+        "ysa"
+      ],
+      "length": [
+        2,
+        3
+      ],
+      "endings": {
+        "settlement": [
+          "reef",
+          "shoal",
+          "grotto"
+        ],
+        "river": [
+          "inflow",
+          "sweet"
+        ],
+        "lake": [
+          "pool"
+        ],
+        "sea": [
+          "deep",
+          "drift",
+          "swell"
+        ],
+        "ocean": [
+          "abyss",
+          "vast"
+        ],
+        "person": [
+          "a",
+          "is",
+          "el"
+        ],
+        "people": [
+          "shoal",
+          "kin"
+        ]
+      },
+      "ending_chance": 0.4
+    },
+    {
+      "name": "selkie",
+      "colour": [
+        120,
+        130,
+        140
+      ],
+      "homeland": "coast",
+      "syllables": [
+        "ron",
+        "an",
+        "mair",
+        "sei",
+        "lach",
+        "fin",
+        "ola",
+        "brae",
+        "skerr",
+        "eil",
+        "mor",
+        "nia"
+      ],
+      "length": [
+        2,
+        2
+      ],
+      "endings": {
+        "settlement": [
+          "haven",
+          "skerry",
+          "wick"
+        ],
+        "river": [
+          "burn",
+          "spate"
+        ],
+        "lake": [
+          "loch",
+          "lochan"
+        ],
+        "sea": [
+          "sound",
+          "firth",
+          "kyle"
+        ],
+        "person": [
+          "a",
+          "ach",
+          "ie"
+        ],
+        "people": [
+          "kin",
+          "folk"
+        ]
+      },
+      "ending_chance": 0.5
+    },
+    {
+      "name": "harpy",
+      "colour": [
+        170,
+        120,
+        170
+      ],
+      "homeland": "highlands",
+      "syllables": [
+        "kre",
+        "aeo",
+        "pyx",
+        "cel",
+        "ae",
+        "no",
+        "thy",
+        "ia",
+        "ocy",
+        "ska",
+        "rhe",
+        "pet"
+      ],
+      "length": [
+        2,
+        3
+      ],
+      "endings": {
+        "settlement": [
+          "eyrie",
+          "roost",
+          "perch"
+        ],
+        "river": [
+          "fall",
+          "plume"
+        ],
+        "peak": [
+          "aerie",
+          "talon",
+          "wing"
+        ],
+        "person": [
+          "a",
+          "e",
+          "is"
+        ],
+        "people": [
+          "flock",
+          "wings"
+        ]
+      },
+      "ending_chance": 0.4
+    },
+    {
+      "name": "dryad",
+      "colour": [
+        70,
+        120,
+        60
+      ],
+      "homeland": "lowlands",
+      "syllables": [
+        "syl",
+        "ael",
+        "fae",
+        "ivy",
+        "lia",
+        "rowan",
+        "elm",
+        "wil",
+        "lo",
+        "ash",
+        "thea",
+        "bri"
+      ],
+      "length": [
+        2,
+        3
+      ],
+      "endings": {
+        "settlement": [
+          "grove",
+          "bower",
+          "glade",
+          "ring"
+        ],
+        "river": [
+          "rill",
+          "spring"
+        ],
+        "lake": [
+          "mere",
+          "pool"
+        ],
+        "forest": [
+          "wood",
+          "heart",
+          "deep"
+        ],
+        "person": [
+          "a",
+          "ia",
+          "en"
+        ],
+        "people": [
+          "circle",
+          "kin"
+        ]
+      },
+      "ending_chance": 0.5
+    },
+    {
+      "name": "centaur",
+      "colour": [
+        160,
+        120,
+        80
+      ],
+      "homeland": "lowlands",
+      "syllables": [
+        "chei",
+        "ron",
+        "nes",
+        "sus",
+        "phol",
+        "ast",
+        "ylo",
+        "hip",
+        "pa",
+        "dro",
+        "keth",
+        "eur"
+      ],
+      "length": [
+        2,
+        3
+      ],
+      "endings": {
+        "settlement": [
+          "camp",
+          "stand",
+          "fold"
+        ],
+        "river": [
+          "ford",
+          "run"
+        ],
+        "land": [
+          "reach",
+          "plain",
+          "gallop"
+        ],
+        "person": [
+          "os",
+          "us",
+          "a"
+        ],
+        "people": [
+          "herd",
+          "hoof"
+        ]
+      },
+      "ending_chance": 0.4
+    },
+    {
+      "name": "giant",
+      "colour": [
+        130,
+        130,
+        160
+      ],
+      "homeland": "highlands",
+      "syllables": [
+        "ymr",
+        "thrym",
+        "sut",
+        "hrung",
+        "jot",
+        "skrym",
+        "gerd",
+        "bol",
+        "orm",
+        "hym",
+        "aeg",
+        "fol"
+      ],
+      "length": [
+        1,
+        2
+      ],
+      "endings": {
+        "settlement": [
+          "stead",
+          "garth",
+          "seat"
+        ],
+        "river": [
+          "fall",
+          "roar"
+        ],
+        "peak": [
+          "throne",
+          "fist",
+          "brow"
+        ],
+        "person": [
+          "ir",
+          "a",
+          "un"
+        ],
+        "people": [
+          "kin",
+          "jotuns"
+        ],
+        "range": [
+          "wall",
+          "teeth"
+        ]
+      },
+      "ending_chance": 0.4
+    },
+    {
+      "name": "troll",
+      "colour": [
+        100,
+        110,
+        90
+      ],
+      "homeland": "lowlands",
+      "syllables": [
+        "grum",
+        "bog",
+        "ulg",
+        "hrok",
+        "mog",
+        "trul",
+        "gak",
+        "ung",
+        "slab",
+        "dro",
+        "nog",
+        "brak"
+      ],
+      "length": [
+        2,
+        2
+      ],
+      "endings": {
+        "settlement": [
+          "bridge",
+          "mound",
+          "barrow"
+        ],
+        "river": [
+          "sludge",
+          "ooze"
+        ],
+        "lake": [
+          "mire",
+          "pit"
+        ],
+        "person": [
+          "a",
+          "ug",
+          "o"
+        ],
+        "people": [
+          "lot",
+          "kin"
+        ]
+      },
+      "ending_chance": 0.4
+    },
+    {
+      "name": "naga",
+      "colour": [
+        60,
+        150,
+        130
+      ],
+      "homeland": "rivers",
+      "syllables": [
+        "nag",
+        "ssa",
+        "vas",
+        "uki",
+        "sha",
+        "ree",
+        "kad",
+        "ru",
+        "mani",
+        "ana",
+        "ves",
+        "ith"
+      ],
+      "length": [
+        2,
+        3
+      ],
+      "endings": {
+        "settlement": [
+          "coil",
+          "sanctum",
+          "pool"
+        ],
+        "river": [
+          "coil",
+          "glide"
+        ],
+        "lake": [
+          "tank",
+          "pool"
+        ],
+        "person": [
+          "a",
+          "i",
+          "esh"
+        ],
+        "people": [
+          "coil",
+          "brood"
+        ]
+      },
+      "ending_chance": 0.4
+    },
+    {
+      "name": "lizardfolk",
+      "colour": [
+        130,
+        160,
+        70
+      ],
+      "homeland": "rivers",
+      "syllables": [
+        "ssk",
+        "tal",
+        "ix",
+        "hiss",
+        "ka",
+        "zul",
+        "rek",
+        "sas",
+        "thi",
+        "ko",
+        "lak",
+        "esh"
+      ],
+      "length": [
+        2,
+        3
+      ],
+      "endings": {
+        "settlement": [
+          "hatch",
+          "mound",
+          "basking"
+        ],
+        "river": [
+          "slide",
+          "wallow"
+        ],
+        "lake": [
+          "wallow",
+          "mire"
+        ],
+        "person": [
+          "ak",
+          "ik",
+          "a"
+        ],
+        "people": [
+          "clutch",
+          "scales"
+        ]
+      },
+      "ending_chance": 0.3
+    },
+    {
+      "name": "yeti",
+      "colour": [
+        220,
+        225,
+        230
+      ],
+      "homeland": "highlands",
+      "syllables": [
+        "mig",
+        "oo",
+        "rru",
+        "kha",
+        "yeh",
+        "teh",
+        "bru",
+        "shu",
+        "ngo",
+        "ama",
+        "lhu",
+        "dzo"
+      ],
+      "length": [
+        2,
+        2
+      ],
+      "endings": {
+        "settlement": [
+          "cave",
+          "drift",
+          "hollow"
+        ],
+        "peak": [
+          "white",
+          "howl",
+          "drift"
+        ],
+        "person": [
+          "u",
+          "a",
+          "oo"
+        ],
+        "people": [
+          "tribe",
+          "kin"
+        ]
+      },
+      "ending_chance": 0.4
+    }
+  ]
+}

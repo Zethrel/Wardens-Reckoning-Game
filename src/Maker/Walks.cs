@@ -111,3 +111,55 @@ public static partial class Grid
         return owner;
     }
 }
+
+public static partial class Grid
+{
+    /// <summary>
+    /// Dijkstra's algorithm from every cell in `starts` at once: what reaching each cell costs from the nearest start
+    /// (NaN where none reaches) and which start that is (its place in `starts`, -1 where none). A step onto a cell costs
+    /// that cell's `cost`, 1.414 times as much on a diagonal; ties go to the way that joined the queue first (the
+    /// generator's grids.cheapest_from).
+    /// </summary>
+    public static (double[,] Spent, int[,] Origin) CheapestFrom(double[,] cost, IReadOnlyList<(int X, int Y)> starts)
+    {
+        int rows = cost.GetLength(0), columns = cost.GetLength(1);
+        var spent = new double[rows, columns];
+        var origin = new int[rows, columns];
+        var queued = new double[rows, columns];
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < columns; c++)
+            {
+                spent[r, c] = double.NaN;
+                origin[r, c] = -1;
+                queued[r, c] = double.PositiveInfinity;
+            }
+        var waiting = new PriorityQueue<(int R, int C, int N), (double Spent, long Order)>();
+        long order = 0;
+        for (int n = 0; n < starts.Count; n++)
+        {
+            waiting.Enqueue((starts[n].Y, starts[n].X, n), (0.0, order++));
+            queued[starts[n].Y, starts[n].X] = 0;
+        }
+        while (waiting.TryDequeue(out var at, out var priority))
+        {
+            if (!double.IsNaN(spent[at.R, at.C]))
+                continue;
+            spent[at.R, at.C] = priority.Spent;
+            origin[at.R, at.C] = at.N;
+            foreach (var (dx, dy) in Neighbours)
+            {
+                int ar = at.R + dy, ac = at.C + dx;
+                if (ar < 0 || ac < 0 || ar >= rows || ac >= columns || !double.IsNaN(spent[ar, ac]))
+                    continue;
+                double reach = priority.Spent + cost[ar, ac] * (dx != 0 && dy != 0 ? 1.414 : 1.0);
+                if (reach < queued[ar, ac])
+                {
+                    queued[ar, ac] = reach;
+                    waiting.Enqueue((ar, ac, at.N), (reach, order));
+                }
+                order++;
+            }
+        }
+        return (spent, origin);
+    }
+}

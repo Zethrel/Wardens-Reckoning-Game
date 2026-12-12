@@ -24,6 +24,14 @@ public sealed class LandCheck
     public static readonly GeologyRules GeologyRules_ = GeologyRules.Read(Content("geology.json"));
     public static readonly RaceRules RaceRules_ = RaceRules.Read(Content("races.json"));
     public static readonly SettlementRules SettlementRules_ = SettlementRules.Read(Content("settlements.json"));
+    public static readonly CultureRules CultureRules_ = CultureRules.Read(Content("cultures.json"));
+    public static readonly RegionRules RegionRules_ = RegionRules.Read(Content("regions.json"));
+
+    /// <summary>The peoples the last Run made, and the land they live on (for tests of the names).</summary>
+    public PeopleMap? Folk;
+    public double[,]? LastHeights;
+    public WaterMap? LastWater;
+    public int[,]? LastBiomes;
 
     public LandCheck(string folder)
     {
@@ -187,7 +195,27 @@ public sealed class LandCheck
         Same("settlements", Meta["settlements"]!.AsArray().Select(t => string.Join(" ", t!.AsArray().Select(v => Json(v!.GetValue<double>())))),
              settled.Settlements.Select(t => $"{t.X} {t.Y} {Json(t.Score)} {t.Land} {Json(t.Food)} {t.Capacity} {t.Population}"));
         Same("owners", Load("owner"), ToDouble(settled.Owner, v => v), 0);
+
+        // Step 63b: the peoples, from the generator's first factions (drawn with its own dice), and the regions.
+        var starters = Meta["starters"]!.AsArray()
+            .Select(s => new Starter((string)s![0]!, (int)s[1]!, (int)s[2]!, (int)s[3]!)).ToList();
+        var folk = Peoples.Build(h, again, settled, SeaLevel, CultureRules_.Cultures, Lakes.RiverFlow, Lakes.MinLakeSize, Seed, starters);
+        (Folk, LastHeights, LastWater, LastBiomes) = (folk, h, again, biomes);
+        Same("homes", Meta["homes"]!.AsArray().Select(v => (int)v!), folk.Homes);
+        Same("people of", Meta["people_of"]!.AsArray().Select(v => (int)v!), folk.PeopleOf);
+        Same("culture of", Load("culture_of"), ToDouble(folk.CultureOf, v => v), 0);
+        Same("settlement factions", Meta["settlement_factions"]!.AsArray().Select(v => v == null ? -1 : (int)v),
+             settled.Settlements.Select(t => t.Culture ?? -1));
+        // A river's size is its flow, which NumPy's own e^x (runoff) can leave a last digit apart: compared to 12 digits.
+        Same("places", Meta["places"]!.AsArray().Select(p => $"{(string)p![0]!} {(int)p[1]!},{(int)p[2]!} {(int)p[3]!} {Near(p[4]!.GetValue<double>())}"),
+             folk.Places.Select(p => $"{p.Kind} {p.X},{p.Y} {p.Culture} {Near(p.Size)}"));
+        var found = Regions.Find(h, again, biomes, BiomeRules_, folk.PeopleGrid(), SeaLevel, Climate_.PeakHeightMetres, RegionRules_);
+        Same("regions", Meta["regions"]!.AsArray().Select(r => $"{(string)r![0]!} {(int)r[1]!} {(int)r[2]!},{(int)r[3]!} {(r[4] == null ? -1 : (int)r[4]!)} {(bool)r[5]!}"),
+             found.Select(r => $"{r.Kind} {r.Cells} {r.X},{r.Y} {r.People} {r.Nearest}"));
     }
+
+    /// <summary>A number to 12 significant digits.</summary>
+    static string Near(double v) => v.ToString("G12", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>A number written in full, to compare with the generator's.</summary>
     static string Json(double v) => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture);

@@ -63,3 +63,56 @@ public sealed record HistoryRules(int HistoryGrid)
 {
     public static HistoryRules Read(string json) => new(new JsonValues(json, "history.json").I("history_grid"));
 }
+
+/// <summary>One people's culture: its name (a race), its colour, the homeland it prefers (coast, rivers, highlands or
+/// lowlands), its names' syllables, how many a name has, and the endings for each kind of name.</summary>
+public sealed record Culture(string Name, (int R, int G, int B) Colour, string Homeland, IReadOnlyList<string> Syllables,
+                             (int Fewest, int Most) Length, IReadOnlyDictionary<string, IReadOnlyList<string>> Endings,
+                             double EndingChance);
+
+/// <summary>The cultures (step 63; content/world/cultures.json, from culture_settings.py), in their order.</summary>
+public sealed record CultureRules(IReadOnlyList<Culture> Cultures)
+{
+    public static readonly string[] Homelands = { "coast", "rivers", "highlands", "lowlands" };
+
+    public static CultureRules Read(string json)
+    {
+        var v = new JsonValues(json, "cultures.json");
+        return new CultureRules(v.A("cultures").Select(node =>
+        {
+            var c = node!.AsObject();
+            string name = (string?)c["name"] ?? throw new InvalidDataException("cultures.json: a culture without a name");
+            string Need(string key) => (string?)c[key] ?? throw new InvalidDataException("cultures.json: " + name + " " + key + " missing");
+            JsonArray List(string key) => c[key] as JsonArray ?? throw new InvalidDataException("cultures.json: " + name + " " + key + " missing");
+            string homeland = Need("homeland");
+            if (!Homelands.Contains(homeland))
+                throw new InvalidDataException("cultures.json: " + name + " has an unknown homeland " + homeland);
+            var syllables = List("syllables").Select(s => (string)s!).ToList();
+            if (syllables.Count == 0)
+                throw new InvalidDataException("cultures.json: " + name + " has no syllables");
+            var colour = List("colour");
+            var length = List("length");
+            var endings = (c["endings"] as JsonObject ?? new JsonObject())
+                .ToDictionary(p => p.Key, p => (IReadOnlyList<string>)p.Value!.AsArray().Select(s => (string)s!).ToList());
+            return new Culture(name, (colour[0]!.GetValue<int>(), colour[1]!.GetValue<int>(), colour[2]!.GetValue<int>()), homeland,
+                               syllables, (length[0]!.GetValue<int>(), length[1]!.GetValue<int>()), endings,
+                               c["ending_chance"]?.GetValue<double>() ?? 0);
+        }).ToList());
+    }
+}
+
+/// <summary>Which parts of the land and sea get names (step 63; content/world/regions.json, from region_settings.py):
+/// see that file's "about". BiomeNames maps a biome to its kind of name (null: none).</summary>
+public sealed record RegionRules(double SmallestIsland, double LandSize, double SeaReach, double SmallestSea,
+                                 double RangeMetres, double SmallestRange, IReadOnlyDictionary<string, string?> BiomeNames,
+                                 double SmallestBiomeRegion)
+{
+    public static RegionRules Read(string json)
+    {
+        var v = new JsonValues(json, "regions.json");
+        return new RegionRules(v.D("smallest_island"), v.D("land_size"), v.D("sea_reach"), v.D("smallest_sea"),
+                               v.D("range_metres"), v.D("smallest_range"),
+                               v.O("biome_names").ToDictionary(p => p.Key, p => (string?)p.Value),
+                               v.D("smallest_biome_region"));
+    }
+}

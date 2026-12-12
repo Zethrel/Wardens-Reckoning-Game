@@ -6,9 +6,11 @@ using WardensReckoning.Maker;
 namespace WardensReckoning.Tests;
 
 /// <summary>
-/// Step 63, the peoples (part a): the races' homelands and the settlements are checked on the land worlds
+/// Step 63, the peoples. Part a: the races' homelands and the settlements are checked on the land worlds
 /// (MakerLandTests); here the history's world, worked out region by region from a map twice as fine, and the
-/// settlements on it (tests/fixtures/make_port_history.py: seed 19, 256 × 256, 128 regions).
+/// settlements on it (tests/fixtures/make_port_history.py: seed 19, 256 × 256, 128 regions). Part b: who holds which
+/// land, the named places and the regions are checked on the land worlds too; the names themselves come from the
+/// game's own dice, so here they are checked by their rules.
 /// </summary>
 public class MakerPeopleTests
 {
@@ -174,5 +176,78 @@ public class MakerPeopleTests
         Assert.Equal(200, LandCheck.Lakes.RiverFlow);
         Assert.Throws<InvalidDataException>(() => RaceRules.Read(
             "{\"sea_reach\": 0.03, \"races\": [{\"name\": \"x\", \"group\": \"people\", \"of\": \"nobody\"}]}"));
+    }
+
+    static Culture Tiny(double endingChance = 0) =>
+        new("test", (0, 0, 0), "rivers", new[] { "ka", "to" }, (2, 2),
+            new Dictionary<string, IReadOnlyList<string>> { ["river"] = new[] { "brook" } }, endingChance);
+
+    [Fact]
+    public void A_name_is_syllables_never_the_same_twice_in_a_row_and_never_given_twice()
+    {
+        var namer = new Namer(new[] { Tiny() }, 7);
+        var first = namer.Name(0, "settlement");
+        var second = namer.Name(0, "settlement");
+        // Two syllables, never the same twice in a row: only "Kato" and "Toka" can be made.
+        Assert.Equal(new[] { "Kato", "Toka" }, new[] { first, second }.OrderBy(n => n, StringComparer.Ordinal));
+        // Out of new names: the next is numbered rather than repeated.
+        Assert.Matches("^(Kato|Toka) 2$", namer.Name(0, "settlement"));
+    }
+
+    [Fact]
+    public void Endings_come_with_the_kind_of_place_and_tripled_letters_are_cut_to_two()
+    {
+        var namer = new Namer(new[] { Tiny(endingChance: 1) }, 7);
+        Assert.EndsWith("brook", namer.Name(0, "river"));
+        Assert.DoesNotContain("brook", namer.Name(0, "lake"));            // no endings for lakes in this culture
+        Assert.Equal("Kaa", Namer.Tidy("kaaaa"));
+        Assert.Equal("Torrlo", Namer.Tidy("torrrlo"));
+        Assert.Equal("", Namer.Tidy(""));
+    }
+
+    [Fact]
+    public void The_same_seed_gives_the_same_names()
+    {
+        var cultures = LandCheck.CultureRules_.Cultures;
+        var a = new Namer(cultures, 42);
+        var b = new Namer(cultures, 42);
+        var c = new Namer(cultures, 43);
+        var fromA = Enumerable.Range(0, 20).Select(i => a.Name(i % cultures.Count, "settlement")).ToList();
+        Assert.Equal(fromA, Enumerable.Range(0, 20).Select(i => b.Name(i % cultures.Count, "settlement")));
+        Assert.NotEqual(fromA, Enumerable.Range(0, 20).Select(i => c.Name(i % cultures.Count, "settlement")));
+    }
+
+    [Fact]
+    public void Every_settlement_held_by_a_people_and_every_region_with_a_people_gets_a_name_of_its_own()
+    {
+        var check = new LandCheck(Path.Combine(AppContext.BaseDirectory, "fixtures", "port", "land"));
+        check.Run();
+        Assert.Empty(check.Problems);
+        var folk = check.Folk!;
+        Assert.NotEmpty(folk.Places);
+        Assert.All(folk.Places, p => Assert.False(string.IsNullOrEmpty(p.Name)));
+        var names = folk.Places.Select(p => p.Name).ToList();
+        var regions = Regions.Name(Regions.Find(check.LastHeights!, check.LastWater!, check.LastBiomes!, LandCheck.BiomeRules_,
+                                                folk.PeopleGrid(), 0.45, LandCheck.Climate_.PeakHeightMetres, LandCheck.RegionRules_),
+                                   folk.Namer);
+        Assert.All(regions, r => Assert.Equal(r.People >= 0, r.Name != null));
+        names.AddRange(regions.Where(r => r.Name != null).Select(r => r.Name!));
+        Assert.Equal(names.Count, names.Distinct().Count());
+        Assert.Equal(names.Count, Regions.NamedPlaces(regions).Count + folk.Places.Count);
+    }
+
+    [Fact]
+    public void The_cultures_and_regions_files_hold_the_generators_first_values()
+    {
+        var cultures = LandCheck.CultureRules_.Cultures;
+        Assert.Equal(18, cultures.Count);
+        Assert.Equal("human", cultures[0].Name);
+        Assert.Equal("rivers", cultures[0].Homeland);
+        Assert.Equal((2, 3), cultures[0].Length);
+        Assert.Contains("ford", cultures[0].Endings["settlement"]);
+        Assert.Equal(4000, LandCheck.RegionRules_.LandSize);
+        Assert.Equal("forest", LandCheck.RegionRules_.BiomeNames["taiga"]);
+        Assert.Throws<InvalidDataException>(() => CultureRules.Read(
+            "{\"cultures\": [{\"name\": \"x\", \"homeland\": \"moon\", \"syllables\": [\"a\"], \"colour\": [0,0,0], \"length\": [1,1]}]}"));
     }
 }
