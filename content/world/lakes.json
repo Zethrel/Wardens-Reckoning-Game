@@ -1,0 +1,8 @@
+{
+  "about": "Lakes and runoff (game step 61): the generator's north/lake_settings.py. Evaporation in millimetres a year: evaporation_at_zero + evaporation_per_degree x the temperature, never less than evaporation_least. Only the rain that runs off reaches the rivers: rain x e^(-evaporation / rain). salt_flat_share and mineral_reach (world units) are for the lakes' kinds (step 62).",
+  "evaporation_at_zero": 400,
+  "evaporation_per_degree": 55,
+  "evaporation_least": 100,
+  "salt_flat_share": 0.5,
+  "mineral_reach": 0.012
+}

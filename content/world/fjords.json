@@ -1,0 +1,13 @@
+{
+  "about": "Fjords (game step 61): the generator's north/coast_settings.py. Cut into coasts at most 'fjord_cold' degrees warm at sea level, whose valley climbs to 'fjord_mountain' metres within 'fjord_length' world units, with a catchment of at least 'fjord_catchment' square world units; 'fjord_width' wide, 'fjord_depth' deep at the mouth (height below the sea), 'fjord_spacing' apart; each 'fjord_shortest' to 1 times the length, wandering up to 'fjord_wander'; a branch up a side valley bringing at least 'fjord_branch' of the main valley's water. Beaches, cliffs, reefs and deltas come with step 62.",
+  "fjord_cold": 11,
+  "fjord_mountain": 1000,
+  "fjord_length": 0.09,
+  "fjord_catchment": 0.0004,
+  "fjord_width": 0.005,
+  "fjord_depth": 0.05,
+  "fjord_spacing": 0.06,
+  "fjord_shortest": 0.5,
+  "fjord_wander": 0.004,
+  "fjord_branch": 0.4
+}

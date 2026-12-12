@@ -1,0 +1,9 @@
+{
+  "about": "Erosion (game step 61): the generator's north/erosion_settings.py. Rivers cut their beds for 'rounds' rounds, by 'cutting' x discharge ^ 'river_power'; slopes creep 'creep' of the way to their neighbours' average each round; land never wears below the sea plus 'lowest'; lakes shallower than 'silted_depth' fill with mud. The dry lands' shapes (mesas, badlands, canyons) come with step 62.",
+  "rounds": 9,
+  "cutting": 0.05,
+  "river_power": 0.5,
+  "creep": 0.04,
+  "lowest": 0.002,
+  "silted_depth": 0.008
+}
