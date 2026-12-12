@@ -1,0 +1,69 @@
+{
+  "about": "The world's plates and continents (game step 60, library Review 65 K9): the first values are the generator's north/plate_settings.py of 20 October 2026. Lengths are in world units (a small world is 1 across); heights are rough elevations (0 the coast, about -1 the deep sea floor, land above 0) until the end, when the highest point becomes 1 and the deepest 0. What each value does is in src/Maker/PlateRules.cs.",
+  "worlds": {
+    "small": {
+      "across": 1.0,
+      "plates": 7
+    },
+    "medium": {
+      "across": 2.0,
+      "plates": 16
+    },
+    "large": {
+      "across": 3.0,
+      "plates": 30
+    }
+  },
+  "default_world": "small",
+  "land_share": 0.32,
+  "continent_size": 0.45,
+  "plate_lean": 0.12,
+  "coast_layers": 7,
+  "coast_roughness": 0.55,
+  "warp": 0.12,
+  "warp_size": 0.35,
+  "edge_ocean": 0.15,
+  "edge_drop": 1.5,
+  "edge_sure": 0.03,
+  "land_rise": 0.5,
+  "inland_rise": 0.35,
+  "inland_reach": 0.08,
+  "shelf": 0.05,
+  "shelf_depth": 0.1,
+  "abyss": 0.3,
+  "mountain_height": 1.0,
+  "mountain_width": 0.045,
+  "arc_height": 1.1,
+  "arc_width": 0.018,
+  "bead_size": 0.05,
+  "rift_depth": 0.18,
+  "rift_width": 0.012,
+  "ridge_height": 0.2,
+  "ridge_width": 0.03,
+  "detail_size": 0.3,
+  "detail": 0.3,
+  "mountain_roughness": 1.5,
+  "hills_inland": 0.03,
+  "land_curve": 1.6,
+  "arc_push": 0.5,
+  "volcano_reach": 0.035,
+  "volcano_spacing": 0.07,
+  "rift_pull": 0.5,
+  "rift_volcano_spacing": 0.15,
+  "hotspots": 1.5,
+  "chain_length": [
+    3,
+    7
+  ],
+  "chain_step": 0.05,
+  "hotspot_top": 0.5,
+  "hotspot_sink": 0.2,
+  "chain_sinking": 0.8,
+  "volcano_height": 0.9,
+  "volcano_radius": 0.014,
+  "caldera_share": 0.2,
+  "caldera_depth": 0.5,
+  "active_share": 0.4,
+  "fault_slide": 0.5,
+  "fault_push": 0.3
+}

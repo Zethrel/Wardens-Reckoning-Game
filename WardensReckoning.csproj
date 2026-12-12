@@ -14,10 +14,12 @@
     <Compile Remove="src/World/**" />
     <Compile Remove="src/Sim/**" />
     <Compile Remove="src/Colony/**" />
+    <Compile Remove="src/Maker/**" />
     <Compile Remove="tests/**" />
     <Compile Remove="tools/**" />
     <ProjectReference Include="src/World/World.csproj" />
     <ProjectReference Include="src/Sim/Sim.csproj" />
+    <ProjectReference Include="src/Maker/Maker.csproj" />
     <ProjectReference Include="src/Colony/Colony.csproj" />
   </ItemGroup>
 </Project>

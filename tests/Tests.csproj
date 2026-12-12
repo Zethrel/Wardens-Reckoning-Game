@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Copyright (c) 2026 Zethrel. All rights reserved. See LICENSE. -->
-  <!-- The tests of src/World, src/Sim and src/Colony: plain .NET, run with `dotnet test`, no Godot needed. -->
+  <!-- The tests of src/World, src/Sim, src/Colony and src/Maker: plain .NET, run with `dotnet test`, no Godot needed. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -19,10 +19,13 @@
     <ProjectReference Include="../src/World/World.csproj" />
     <ProjectReference Include="../src/Sim/Sim.csproj" />
     <ProjectReference Include="../src/Colony/Colony.csproj" />
+    <ProjectReference Include="../src/Maker/Maker.csproj" />
     <!-- The test world goes beside the tests when they are built, so they find it wherever they run. -->
     <None Include="fixtures/**" Exclude="fixtures/*.py" CopyToOutputDirectory="PreserveNewest" />
     <!-- The colony's content files, so the tests check the real ones. -->
     <None Include="../content/*.json" Link="content/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The world maker's content (step 60). -->
+    <None Include="../content/world/*.json" Link="content/world/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The tree pictures' manifest (step 27a), so the tests read the real one. -->
     <None Include="../assets/vegetation/manifest.json" Link="assets/vegetation/manifest.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The tree pictures themselves, so the tests can check them against the manifest's sha256 (step 40). -->
