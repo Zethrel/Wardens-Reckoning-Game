@@ -1,0 +1,22 @@
+{
+  "about": "War and alliance (game step 64): the generator's north/war_settings.py.",
+  "ally_opinion": 0.7,
+  "battle_deaths": [
+    0.02,
+    0.08
+  ],
+  "join_kin": 0.5,
+  "peace_weariness": [
+    0.01,
+    0.3
+  ],
+  "rise_again": 0.7,
+  "size_in_battle": 0.2,
+  "warlike": 0.04,
+  "war_weights": {
+    "hatred": 1.0,
+    "want": 1.0,
+    "ambition": 0.5,
+    "belief": 0.6
+  }
+}

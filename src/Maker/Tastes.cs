@@ -30,6 +30,9 @@ public sealed class Tastes
     readonly Settled settled;
     readonly Dictionary<(int People, string? Path), double[,]> scores = new();
 
+    /// <summary>Every own site score worked out, by people and path (kept for the history's migration).</summary>
+    public IReadOnlyDictionary<(int People, string? Path), double[,]> Scores => scores;
+
     /// <summary>How many extra settlements each people founded at the start.</summary>
     public Dictionary<int, int> Founded { get; } = new();
 

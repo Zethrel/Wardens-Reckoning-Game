@@ -1,4 +1,14 @@
 {
-  "about": "The history (game step 63; more with step 64): the generator's north/history_settings.py. The history runs on a grid of 'history_grid' regions per world unit, however finely the map is drawn: a map with more cells than that has its heights averaged block by block, and the water, climate and biomes worked out again on the blocks.",
-  "history_grid": 128
+  "about": "The history (game step 63 and 64): the generator's north/history_settings.py, as the history reads it (the keys are its settings' names in lower case). The history runs on a grid of 'history_grid' regions per world unit, however finely the map is drawn: a map with more cells than that has its heights averaged block by block, and the water, climate and biomes worked out again on the blocks.",
+  "history_grid": 128,
+  "growth_rate": 0.01,
+  "harvest_variation": 0.4,
+  "memory_half_life": 50,
+  "ruin_population": 50,
+  "ruin_years": 10,
+  "starvation": 0.1,
+  "suspects_most": 3,
+  "suspect_reach": 3,
+  "trade_memory_half_life": 10,
+  "trade_warmth": 0.05
 }

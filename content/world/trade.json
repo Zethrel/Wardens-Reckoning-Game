@@ -1,0 +1,624 @@
+{
+  "about": "Goods and trade: what each biome yields, what people need, crafting (game step 64): the generator's north/trade_settings.py.",
+  "goods": {
+    "timber": {
+      "made_by": {
+        "handcraft": 1.5,
+        "tidecraft": 1.0,
+        "wilding": 1.0,
+        "reclamation": 0.8
+      },
+      "need": 0.6
+    },
+    "leather": {
+      "made_by": {
+        "handcraft": 1.5,
+        "wilding": 1.5,
+        "waykeeping": 1.0,
+        "reclamation": 0.8,
+        "physic": 0.8
+      },
+      "need": 0.4
+    },
+    "grain": {
+      "biomes": {
+        "prairie": 1.0,
+        "meadow": 0.9,
+        "veldt": 0.6,
+        "savanna": 0.5
+      },
+      "need": 1.0,
+      "food": true
+    },
+    "herbs": {
+      "biomes": {
+        "swamp": 1.0,
+        "marsh": 0.8,
+        "fen": 0.6,
+        "mediterranean": 0.5
+      },
+      "need": 0.5,
+      "food": true
+    },
+    "spices": {
+      "biomes": {
+        "savanna": 1.0,
+        "monsoon_forest": 0.6,
+        "desert_scrub": 0.5
+      },
+      "need": 0.3,
+      "food": true
+    },
+    "runescripts": {
+      "made_by": {
+        "attunement": 1.0,
+        "gravecraft": 0.8,
+        "resonance": 0.8,
+        "whispercraft": 0.6
+      },
+      "need": 0.2
+    },
+    "crystals": {
+      "made_by": {
+        "attunement": 1.0,
+        "transmutation": 0.8,
+        "dreamcraft": 0.8
+      },
+      "need": 0.4
+    },
+    "ironware": {
+      "made_by": {
+        "mechanism": 2.0,
+        "forgecraft": 1.5
+      },
+      "uses": {
+        "metal": 0.5
+      },
+      "need": 1.0
+    },
+    "clockparts": {
+      "made_by": {
+        "mechanism": 1.5,
+        "waykeeping": 0.8,
+        "ledgercraft": 0.8
+      },
+      "uses": {
+        "metal": 0.3
+      },
+      "need": 0.8
+    },
+    "deepsteel": {
+      "made_by": {
+        "deephands": 1.0,
+        "forgecraft": 0.5
+      },
+      "uses": {
+        "metal": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "carved_gems": {
+      "made_by": {
+        "deephands": 1.0
+      },
+      "made_on": [
+        "mountains",
+        "volcanoes"
+      ],
+      "need": 0.2,
+      "wanted": true
+    },
+    "preserved_fish": {
+      "made_by": {
+        "saltmarch_league": 1.0,
+        "tidecraft": 0.5
+      },
+      "made_on": [
+        "coast"
+      ],
+      "need": 0.2,
+      "wanted": true
+    },
+    "navigation_charts": {
+      "made_by": {
+        "saltmarch_league": 1.0,
+        "waykeeping": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "obsidian_blades": {
+      "made_by": {
+        "ashwake": 1.0,
+        "forgecraft": 0.5
+      },
+      "made_on": [
+        "volcanoes"
+      ],
+      "need": 0.2,
+      "wanted": true
+    },
+    "geothermal_glass": {
+      "made_by": {
+        "ashwake": 1.0,
+        "forgecraft": 0.5
+      },
+      "made_on": [
+        "volcanoes"
+      ],
+      "need": 0.2,
+      "wanted": true
+    },
+    "sealed_secrets": {
+      "made_by": {
+        "whisperward": 1.0,
+        "whispercraft": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "cipher_keys": {
+      "made_by": {
+        "whisperward": 1.0,
+        "whispercraft": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "healing_spores": {
+      "made_by": {
+        "mycelian_circle": 1.0,
+        "physic": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "symbiotic_armor": {
+      "made_by": {
+        "mycelian_circle": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "star_charts": {
+      "made_by": {
+        "skywatch": 1.0,
+        "waykeeping": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "feathersteel": {
+      "made_by": {
+        "skywatch": 1.0
+      },
+      "uses": {
+        "metal": 0.3
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "war_beasts": {
+      "made_by": {
+        "grimtide": 1.0,
+        "wilding": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "battle_contracts": {
+      "made_by": {
+        "grimtide": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "purified_reagents": {
+      "made_by": {
+        "glassmakers_enclave": 1.0,
+        "transmutation": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "mirrorglass": {
+      "made_by": {
+        "glassmakers_enclave": 1.0,
+        "transmutation": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "rare_herbs": {
+      "made_by": {
+        "rootway_wardens": 1.0,
+        "wilding": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "wayfinders_compasses": {
+      "made_by": {
+        "rootway_wardens": 1.0,
+        "waykeeping": 0.5
+      },
+      "uses": {
+        "metal": 0.1
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "minted_currency": {
+      "made_by": {
+        "coinhouse": 1.0,
+        "ledgercraft": 0.5
+      },
+      "uses": {
+        "metal": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "insurance_ledgers": {
+      "made_by": {
+        "coinhouse": 1.0,
+        "ledgercraft": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "soul_bound_relics": {
+      "made_by": {
+        "hollow_choir": 1.0,
+        "gravecraft": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "ancestor_consultation": {
+      "made_by": {
+        "hollow_choir": 1.0,
+        "gravecraft": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "repair_services": {
+      "made_by": {
+        "stitched": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "artifact_cores": {
+      "made_by": {
+        "stitched": 1.0
+      },
+      "uses": {
+        "metal": 0.4
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "fresh_water": {
+      "made_by": {
+        "sluice_assembly": 1.0,
+        "tidecraft": 0.5
+      },
+      "made_on": [
+        "lowland"
+      ],
+      "need": 0.2,
+      "wanted": true
+    },
+    "irrigation_rights": {
+      "made_by": {
+        "sluice_assembly": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "aged_spirits": {
+      "made_by": {
+        "emberdraught": 1.0,
+        "transmutation": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "live_yeast_cultures": {
+      "made_by": {
+        "emberdraught": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "bolt_cloth": {
+      "made_by": {
+        "loomfast": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "mordant_dyes": {
+      "made_by": {
+        "loomfast": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "rag_paper": {
+      "made_by": {
+        "quillmark": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "printed_broadsheets": {
+      "made_by": {
+        "quillmark": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "curative_tinctures": {
+      "made_by": {
+        "salvehand": 1.0,
+        "physic": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "prosthetic_limbs": {
+      "made_by": {
+        "salvehand": 1.0,
+        "physic": 0.5
+      },
+      "uses": {
+        "metal": 0.2
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "warhorses": {
+      "made_by": {
+        "widegrass_riders": 1.0,
+        "wilding": 0.5
+      },
+      "made_on": [
+        "lowland"
+      ],
+      "need": 0.2,
+      "wanted": true
+    },
+    "wool_felt": {
+      "made_by": {
+        "widegrass_riders": 1.0,
+        "wilding": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "glazed_tile": {
+      "made_by": {
+        "kilnrow": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "enamel_flux": {
+      "made_by": {
+        "kilnrow": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "rock_salt": {
+      "made_by": {
+        "brinewalkers": 1.0,
+        "tidecraft": 0.5
+      },
+      "made_on": [
+        "salt_flats",
+        "dry",
+        "coast"
+      ],
+      "need": 0.2,
+      "wanted": true
+    },
+    "concentrated_brine": {
+      "made_by": {
+        "brinewalkers": 1.0
+      },
+      "made_on": [
+        "salt_flats",
+        "dry",
+        "coast"
+      ],
+      "need": 0.2,
+      "wanted": true
+    },
+    "block_ice": {
+      "made_by": {
+        "frostmoor": 1.0,
+        "tidecraft": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "preservation_vault_time": {
+      "made_by": {
+        "frostmoor": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "temple_incense": {
+      "made_by": {
+        "censer_road": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "essential_oils": {
+      "made_by": {
+        "censer_road": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "instruments": {
+      "made_by": {
+        "resonant": 1.0,
+        "resonance": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "composed_works": {
+      "made_by": {
+        "resonant": 1.0,
+        "resonance": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "nitre_fertilizer": {
+      "made_by": {
+        "undermuck": 1.0,
+        "reclamation": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "biogas": {
+      "made_by": {
+        "undermuck": 1.0,
+        "reclamation": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "arbitration_rulings": {
+      "made_by": {
+        "sealwrights": 1.0,
+        "ledgercraft": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "notarial_seals": {
+      "made_by": {
+        "sealwrights": 1.0,
+        "ledgercraft": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "sealed_parcels": {
+      "made_by": {
+        "longstep_couriers": 1.0,
+        "waykeeping": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "route_monopolies": {
+      "made_by": {
+        "longstep_couriers": 1.0
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "dreamthread": {
+      "made_by": {
+        "sleepless": 1.0,
+        "dreamcraft": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "sleep_tonics": {
+      "made_by": {
+        "sleepless": 1.0,
+        "dreamcraft": 0.5
+      },
+      "need": 0.2,
+      "wanted": true
+    },
+    "resonance_engines": {
+      "learned": 1.0,
+      "made_by": {
+        "artifice": 1.0
+      },
+      "uses": {
+        "metal": 0.2
+      },
+      "need": 0.0,
+      "wanted": true
+    },
+    "runecarved_gear": {
+      "made_by": {
+        "runecarving": 0.8
+      },
+      "need": 0.0,
+      "wanted": true
+    },
+    "grey_credit": {
+      "made_by": {
+        "shadowbroking": 0.8
+      },
+      "need": 0.0,
+      "wanted": true
+    },
+    "revival_draughts": {
+      "made_by": {
+        "threshold_physic": 0.6
+      },
+      "need": 0.0,
+      "wanted": true
+    },
+    "sea_charters": {
+      "made_by": {
+        "pilotage": 0.8
+      },
+      "made_on": [
+        "coast"
+      ],
+      "need": 0.0,
+      "wanted": true
+    },
+    "armoured_war_beasts": {
+      "made_by": {
+        "beastcraft": 0.6
+      },
+      "uses": {
+        "metal": 0.3
+      },
+      "need": 0.0,
+      "wanted": true
+    }
+  },
+  "min_opinion_to_trade": -0.6,
+  "people_goods": {},
+  "route_colours": {
+    "road": [
+      40,
+      25,
+      10
+    ],
+    "river": [
+      255,
+      255,
+      255
+    ],
+    "sea": [
+      255,
+      220,
+      0
+    ]
+  },
+  "trade_hands": 4,
+  "trade_reach": 60
+}

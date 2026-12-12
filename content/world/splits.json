@@ -1,0 +1,36 @@
+{
+  "about": "Splits: factions breaking apart, empires, offshoot paths (game step 64): the generator's north/split_settings.py.",
+  "belief_chance": 0.0,
+  "capital_choice": "weighted",
+  "capital_move_chance": 0.001,
+  "distance": 0.05,
+  "division": 0.03,
+  "empire_hold": 0.3,
+  "empire_join": 0.05,
+  "empire_join_opinion": 0.0,
+  "empire_share": 0.35,
+  "empire_small": 3,
+  "far": 125,
+  "government_chance": 0.0,
+  "leader_split": 0.6,
+  "max_factions": 20,
+  "merge_opinion": 0.55,
+  "offshoot_chance": 0.0,
+  "path_spread": 0.0,
+  "split_names": {},
+  "stances": {
+    "hostile": {
+      "chance": 0.0,
+      "memory": -0.5
+    },
+    "wary": {
+      "chance": 0.0,
+      "memory": -0.2
+    },
+    "friendly": {
+      "chance": 0.0,
+      "memory": 0.3
+    }
+  },
+  "trait_spread": 0.0
+}

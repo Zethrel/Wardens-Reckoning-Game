@@ -1,5 +1,5 @@
 {
-  "about": "Settlements (game step 63): the generator's north/settlement_settings.py. Every cell of land is scored from 0 to 1 by five parts (fresh water near, the food its biome grows, a comfortable temperature, flat land, the coast near), weighted by 'site_weights'. The best sites, at least 'min_site_score' and 'min_distance' cells of a 256 map apart, are taken, at most 'max_settlements' in a small world (more by area). Each takes the land it reaches most cheaply: a step costs 1, plus 'border_height_cost' times the height above the sea (0 at the shore, 1 at the highest peak), plus 'border_river_cost' across a river, so borders follow ridges and rivers. Its land's food ('biome_food', 'default_food' for a biome not listed) times 'people_per_food' is how many it can feed; a new settlement holds 40 to 90 % of that. 'comfortable_temperature' is the warmth people like (degrees). A people may have tastes of its own: 'people_sites' gives its own site weights (with three more parts it may look for: 'high_ground', 'near_metal' and 'away_from_others') and how many 'extra' settlements it founds at the start; 'people_food' how much food each biome grows for it.",
+  "about": "Settlements (game step 63): the generator's north/settlement_settings.py. Every cell of land is scored from 0 to 1 by five parts (fresh water near, the food its biome grows, a comfortable temperature, flat land, the coast near), weighted by 'site_weights'. The best sites, at least 'min_site_score' and 'min_distance' cells of a 256 map apart, are taken, at most 'max_settlements' in a small world (more by area). Each takes the land it reaches most cheaply: a step costs 1, plus 'border_height_cost' times the height above the sea (0 at the shore, 1 at the highest peak), plus 'border_river_cost' across a river, so borders follow ridges and rivers. Its land's food ('biome_food', 'default_food' for a biome not listed) times 'people_per_food' is how many it can feed; a new settlement holds 40 to 90 % of that. 'comfortable_temperature' is the warmth people like (degrees). A people may have tastes of its own: 'people_sites' gives its own site weights (with three more parts it may look for: 'high_ground', 'near_metal' and 'away_from_others') and how many 'extra' settlements it founds at the start; 'people_food' how much food each biome grows for it. The rest are for the map's pictures and the history: 'settlement_sizes' (the people a size takes, its name, and how its picture is drawn), 'ruin_dim', and where the settlement pictures are ('icons', 'icon_*', 'pictures_from').",
   "site_weights": {
     "fresh_water": 2,
     "food": 3,
@@ -142,5 +142,105 @@
       "rainforest": 0.25,
       "monsoon_forest": 0.4
     }
-  }
+  },
+  "icons": {
+    "hamlet": [
+      "#"
+    ],
+    "settlement": [
+      "##",
+      "##"
+    ],
+    "village": [
+      "###",
+      "###",
+      "###"
+    ],
+    "town": [
+      "####",
+      "####",
+      "####",
+      "####"
+    ],
+    "city": [
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########"
+    ]
+  },
+  "icon_faction_folder": "icons/factions",
+  "icon_folder": "icons",
+  "icon_map_size": 1024,
+  "icon_outline": [
+    30,
+    30,
+    30
+  ],
+  "icon_peoples": {
+    "human": "farmers",
+    "elf": "wizards",
+    "gnome": "technologists"
+  },
+  "icon_race_folder": "icons/races",
+  "pictures_from": 512,
+  "ruin_dim": 0.6,
+  "settlement_sizes": [
+    [
+      0,
+      "hamlet",
+      1,
+      [
+        255,
+        0,
+        0
+      ]
+    ],
+    [
+      1000,
+      "settlement",
+      2,
+      [
+        255,
+        128,
+        0
+      ]
+    ],
+    [
+      2000,
+      "village",
+      3,
+      [
+        130,
+        64,
+        24
+      ]
+    ],
+    [
+      3000,
+      "town",
+      4,
+      [
+        66,
+        76,
+        158
+      ]
+    ],
+    [
+      5000,
+      "city",
+      10,
+      [
+        158,
+        51,
+        93
+      ]
+    ]
+  ]
 }

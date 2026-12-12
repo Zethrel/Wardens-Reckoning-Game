@@ -1,0 +1,52 @@
+{
+  "about": "Attunement's mark on the land (game step 64): the generator's north/attunement_settings.py, as the history reads it (the keys are its settings' names in lower case).",
+  "animal_share": 0.02,
+  "blame": 0.075,
+  "crater_depth": 0.15,
+  "crater_radius": 6,
+  "faint": 0.6,
+  "harvest_loss": 0.3,
+  "harvest_ritual": [
+    0.9,
+    1.6
+  ],
+  "harvest_ritual_chance": 0.4,
+  "harvest_ritual_mark": 0.06,
+  "harvest_ritual_metal": 0.05,
+  "harvest_ritual_poor": 0.9,
+  "harvest_ritual_skill": 0.2,
+  "harvest_ritual_unease": 0.04,
+  "mark_colour": [
+    150,
+    60,
+    200
+  ],
+  "mark_half_life": 75,
+  "mark_per_metal": 0.03,
+  "path_blame": {
+    "handcraft": 0.02,
+    "attunement": -0.03,
+    "mechanism": 0.03,
+    "forgecraft": 0.01,
+    "tidecraft": 0.03,
+    "ledgercraft": 0.0,
+    "whispercraft": 0.0,
+    "wilding": 0.05,
+    "physic": 0.02,
+    "gravecraft": -0.01,
+    "resonance": 0.0,
+    "transmutation": -0.01,
+    "waykeeping": 0.01,
+    "reclamation": 0.03,
+    "dreamcraft": -0.02
+  },
+  "permanent": 1.9,
+  "prey": 0.04,
+  "ritual_chance": 0.1,
+  "ritual_deaths": 0.3,
+  "ritual_desperation": 0.05,
+  "ritual_metal": 0.5,
+  "river_share": 0.05,
+  "severe": 3.0,
+  "strong": 1.0
+}

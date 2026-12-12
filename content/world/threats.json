@@ -1,0 +1,208 @@
+{
+  "about": "The named threats: their kinds, raids and lairs (game step 64): the generator's north/threat_settings.py.",
+  "rise_chance": 0.01,
+  "threats_at_start": 3,
+  "threat_kinds": {
+    "dragon": {
+      "weight": 1,
+      "biomes": [
+        "glacier",
+        "alpine_meadow",
+        "desert",
+        "cold_desert"
+      ],
+      "strength": [
+        4000,
+        9000
+      ],
+      "reach": 50,
+      "raid": 0.12,
+      "deaths": [
+        0.1,
+        0.25
+      ],
+      "harvest": 0.5,
+      "slain": 0.15,
+      "sleep": 0.03,
+      "sleep_years": [
+        40,
+        120
+      ],
+      "move": 0.01
+    },
+    "lich": {
+      "undead": true,
+      "weight": 1,
+      "biomes": [
+        "tundra",
+        "permafrost",
+        "bog"
+      ],
+      "strength": [
+        2500,
+        5000
+      ],
+      "reach": 35,
+      "raid": 0.1,
+      "deaths": [
+        0.05,
+        0.2
+      ],
+      "harvest": 0.7,
+      "slain": 0.1,
+      "sleep": 0.02,
+      "sleep_years": [
+        50,
+        150
+      ]
+    },
+    "vampire": {
+      "undead": true,
+      "weight": 2,
+      "biomes": [
+        "temperate_forest",
+        "taiga",
+        "fen"
+      ],
+      "strength": [
+        800,
+        2000
+      ],
+      "reach": 25,
+      "raid": 0.15,
+      "deaths": [
+        0.03,
+        0.08
+      ],
+      "harvest": 0.95,
+      "slain": 0.25,
+      "move": 0.05
+    },
+    "werewolf": {
+      "weight": 3,
+      "biomes": [
+        "temperate_forest",
+        "taiga",
+        "meadow"
+      ],
+      "strength": [
+        400,
+        1200
+      ],
+      "reach": 20,
+      "raid": 0.2,
+      "deaths": [
+        0.02,
+        0.06
+      ],
+      "slain": 0.35,
+      "move": 0.08
+    },
+    "wraith": {
+      "undead": true,
+      "weight": 2,
+      "biomes": [
+        "bog",
+        "fen",
+        "tundra"
+      ],
+      "strength": [
+        600,
+        1500
+      ],
+      "reach": 20,
+      "raid": 0.12,
+      "deaths": [
+        0.02,
+        0.05
+      ],
+      "harvest": 0.9,
+      "slain": 0.2,
+      "fade": 0.02
+    },
+    "wight": {
+      "undead": true,
+      "weight": 2,
+      "biomes": [
+        "tundra",
+        "permafrost",
+        "alpine_meadow"
+      ],
+      "strength": [
+        700,
+        1600
+      ],
+      "reach": 20,
+      "raid": 0.12,
+      "deaths": [
+        0.03,
+        0.06
+      ],
+      "slain": 0.3
+    },
+    "banshee": {
+      "undead": true,
+      "weight": 2,
+      "biomes": [
+        "marsh",
+        "bog",
+        "meadow"
+      ],
+      "strength": [
+        300,
+        800
+      ],
+      "reach": 15,
+      "raid": 0.1,
+      "deaths": [
+        0.01,
+        0.04
+      ],
+      "harvest": 0.9,
+      "slain": 0.3,
+      "fade": 0.03
+    },
+    "ghoul": {
+      "undead": true,
+      "weight": 3,
+      "biomes": [
+        "desert",
+        "desert_scrub",
+        "swamp"
+      ],
+      "strength": [
+        400,
+        1000
+      ],
+      "reach": 20,
+      "raid": 0.15,
+      "deaths": [
+        0.02,
+        0.05
+      ],
+      "slain": 0.4
+    },
+    "zombie": {
+      "undead": true,
+      "weight": 3,
+      "biomes": [
+        "swamp",
+        "marsh",
+        "rainforest"
+      ],
+      "strength": [
+        500,
+        1500
+      ],
+      "reach": 15,
+      "raid": 0.2,
+      "deaths": [
+        0.02,
+        0.06
+      ],
+      "harvest": 0.8,
+      "slain": 0.5,
+      "fade": 0.04
+    }
+  }
+}

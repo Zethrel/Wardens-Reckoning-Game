@@ -1,0 +1,43 @@
+{
+  "about": "Rulers and governments (game step 64): the generator's north/leader_settings.py.",
+  "default_government": "balanced heritage",
+  "governments": {
+    "balanced heritage": {
+      "succession": "heir",
+      "tolerance": 1.0,
+      "ruler_power": 0.5,
+      "after_revolution": [
+        "balanced heritage"
+      ]
+    },
+    "feudal bloodline": {
+      "succession": "strongest",
+      "tolerance": 1.0,
+      "ruler_power": 0.8,
+      "after_revolution": [
+        "feudal bloodline"
+      ]
+    },
+    "autocratic might": {
+      "succession": "heir",
+      "tolerance": 1.0,
+      "ruler_power": 0.3,
+      "after_revolution": [
+        "autocratic might"
+      ]
+    }
+  },
+  "grievance_half_life": 20,
+  "grievance_weights": {
+    "hunger": 3.0,
+    "shortages": 2.0,
+    "losses": 1.5,
+    "ruler_against_values": 2.5
+  },
+  "lifespan_scaling": 1.0,
+  "starting_governments": {
+    "hearthfall_commons": "balanced heritage",
+    "glowgrave_conclave": "autocratic might",
+    "vernier_guild": "feudal bloodline"
+  }
+}

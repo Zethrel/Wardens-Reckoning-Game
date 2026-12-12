@@ -1,0 +1,71 @@
+{
+  "about": "Happenings and eras: plagues, booms, droughts and the like (game step 64): the generator's north/happening_settings.py.",
+  "era_enders": [
+    "faction_fell",
+    "metal_found",
+    "metal_found_mine_grows",
+    "threat_rises"
+  ],
+  "era_end_chance": 0.0,
+  "era_years": [
+    40,
+    120
+  ],
+  "happenings": {
+    "the_plague_of_stalled_breath": {
+      "chance": 0.0008,
+      "reach": "region",
+      "radius": 4,
+      "spread": 0,
+      "years": 3,
+      "effects": {
+        "population": -0.25
+      }
+    },
+    "Routes_turn_to_mud": {
+      "chance": 0.0012,
+      "reach": "routes",
+      "spread": 0.15,
+      "years": 2,
+      "effects": {
+        "trade": 0.4
+      }
+    },
+    "the_long_winter": {
+      "chance": 0.002,
+      "reach": "world",
+      "years": 6,
+      "effects": {
+        "population": -0.3,
+        "harvest": 0.5
+      }
+    },
+    "the_great_dying": {
+      "chance": 0.0003,
+      "reach": "world",
+      "years": 15,
+      "effects": {
+        "population": -0.995,
+        "growth": 0.0
+      }
+    }
+  },
+  "tempers": {
+    "steady": {
+      "weight": 2.0,
+      "chance": 1.0
+    },
+    "peaceful": {
+      "weight": 1.0,
+      "chance": 0.5,
+      "war": 0.15,
+      "splits": 0.3
+    },
+    "troubled": {
+      "weight": 1.0,
+      "chance": 2.0,
+      "war": 1.5,
+      "splits": 1.5
+    }
+  }
+}

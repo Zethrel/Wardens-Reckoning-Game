@@ -1,0 +1,10 @@
+{
+  "about": "Migration and drift: colonies, resettled ruins, values drifting with the land (game step 64): the generator's north/migration_settings.py.",
+  "crowded": 0.7,
+  "drift_half_life": 30,
+  "hungry_years": 3,
+  "migrants": 0.2,
+  "migration": 0.1,
+  "most_settlements": 135,
+  "reach": 40
+}

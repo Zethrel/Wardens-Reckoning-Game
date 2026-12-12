@@ -1,0 +1,108 @@
+{
+  "about": "Paths as skills: learning paths and hybrids (game step 64): the generator's north/learning_settings.py.",
+  "forget_chance": 0.02,
+  "hybrids": {
+    "runecarving": [
+      "handcraft",
+      "attunement"
+    ],
+    "artifice": [
+      "attunement",
+      "mechanism"
+    ],
+    "shadowbroking": [
+      "ledgercraft",
+      "whispercraft"
+    ],
+    "threshold_physic": [
+      "physic",
+      "gravecraft"
+    ],
+    "pilotage": [
+      "tidecraft",
+      "waykeeping"
+    ],
+    "beastcraft": [
+      "wilding",
+      "mechanism"
+    ]
+  },
+  "learned_skill": 0.5,
+  "learn_by_alliance": 0.002,
+  "learn_by_border": 0.0005,
+  "learn_by_conquest": 0.03,
+  "learn_by_effort": 0.0002,
+  "learn_by_trade": 0.0008,
+  "paths_as_skills": true,
+  "start_paths": {
+    "deephands": [
+      "handcraft",
+      "mechanism"
+    ],
+    "sluice_assembly": [
+      "mechanism",
+      "handcraft"
+    ],
+    "salvehand": [
+      "handcraft",
+      "mechanism"
+    ],
+    "quillmark": [
+      "handcraft"
+    ],
+    "loomfast": [
+      "mechanism"
+    ],
+    "saltmarch_league": [
+      "handcraft"
+    ],
+    "ashwake": [
+      "handcraft"
+    ],
+    "whisperward": [
+      "handcraft"
+    ],
+    "grimtide": [
+      "handcraft"
+    ],
+    "glassmakers_enclave": [
+      "attunement"
+    ],
+    "rootway_wardens": [
+      "handcraft"
+    ],
+    "coinhouse": [
+      "mechanism"
+    ],
+    "hollow_choir": [
+      "attunement"
+    ],
+    "widegrass_riders": [
+      "handcraft"
+    ],
+    "brinewalkers": [
+      "handcraft"
+    ],
+    "frostmoor": [
+      "handcraft"
+    ],
+    "censer_road": [
+      "handcraft"
+    ],
+    "resonant": [
+      "attunement"
+    ],
+    "undermuck": [
+      "mechanism"
+    ],
+    "sealwrights": [
+      "handcraft"
+    ],
+    "longstep_couriers": [
+      "handcraft"
+    ],
+    "sleepless": [
+      "attunement"
+    ]
+  }
+}

@@ -1,0 +1,211 @@
+{
+  "about": "Chokepoints: needed goods, embargoes, smuggling, debasement and sabotage (game step 64): the generator's north/chokepoint_settings.py.",
+  "betrayal": 0.5,
+  "constructs": {
+    "repair_services": 1.0,
+    "artifact_cores": 2.0
+  },
+  "construct_maker": "stitched",
+  "contract_chance": 0.1,
+  "contract_opinion": 0.2,
+  "debased_good": "minted_currency",
+  "debaser": "coinhouse",
+  "debase_chance": 0.2,
+  "debase_recovery": 0.05,
+  "debase_resentment": 0.1,
+  "debase_step": 0.2,
+  "displaced_paths": [
+    "handcraft",
+    "mechanism"
+  ],
+  "displace_full": 0.5,
+  "displace_growth": 0.3,
+  "displace_kinship": 0.03,
+  "displace_resentment": 0.05,
+  "double_sale": 0.3,
+  "embargo_opinion": -0.2,
+  "leak_chance": 0.01,
+  "leak_from": "artifact_cores",
+  "leak_good": "resonance_engines",
+  "leak_path": "mechanism",
+  "legitimacy": 0.3,
+  "legitimacy_good": "ancestor_consultation",
+  "needs": [
+    {
+      "who": "all",
+      "good": "minted_currency",
+      "amount": 0.2,
+      "trade": 0.5
+    },
+    {
+      "who": "all",
+      "good": "notarial_seals",
+      "amount": 0.1,
+      "trade": 0.3
+    },
+    {
+      "who": "attunement",
+      "good": "crystals",
+      "amount": 0.3,
+      "rituals": 0.8
+    },
+    {
+      "who": "hollow_choir",
+      "good": "crystals",
+      "amount": 0.3,
+      "craft": {
+        "soul_bound_relics": 0.8,
+        "ancestor_consultation": 0.5
+      }
+    },
+    {
+      "who": "glassmakers_enclave",
+      "good": "crystals",
+      "amount": 0.3,
+      "craft": {
+        "purified_reagents": 0.8
+      }
+    },
+    {
+      "who": "stitched",
+      "good": "crystals",
+      "amount": 0.2,
+      "craft": {
+        "artifact_cores": 0.8
+      }
+    },
+    {
+      "who": "skywatch",
+      "good": "clockparts",
+      "amount": 0.4,
+      "craft": {
+        "feathersteel": 0.6,
+        "star_charts": 0.4
+      }
+    },
+    {
+      "who": "stitched",
+      "good": "clockparts",
+      "amount": 0.4,
+      "craft": {
+        "repair_services": 0.8,
+        "artifact_cores": 0.5
+      }
+    },
+    {
+      "who": "hearthfall_commons",
+      "good": "irrigation_rights",
+      "amount": 0.3,
+      "harvest": 0.3
+    },
+    {
+      "who": "widegrass_riders",
+      "good": "fresh_water",
+      "amount": 0.3,
+      "craft": {
+        "warhorses": 0.6
+      }
+    },
+    {
+      "who": "kilnrow",
+      "good": "fresh_water",
+      "amount": 0.3,
+      "craft": {
+        "glazed_tile": 0.6
+      }
+    },
+    {
+      "who": "attunement",
+      "good": "mirrorglass",
+      "amount": 0.1,
+      "rituals": 0.2
+    },
+    {
+      "who": "mechanism",
+      "good": "mirrorglass",
+      "amount": 0.1,
+      "craft": {
+        "clockparts": 0.2
+      }
+    },
+    {
+      "who": "grimtide",
+      "good": "feathersteel",
+      "amount": 0.2,
+      "craft": {
+        "battle_contracts": 0.3
+      }
+    },
+    {
+      "who": "coinhouse",
+      "good": "runescripts",
+      "amount": 0.2,
+      "craft": {
+        "insurance_ledgers": 0.5
+      }
+    },
+    {
+      "who": "hearthfall_commons",
+      "good": "nitre_fertilizer",
+      "amount": 0.2,
+      "harvest": 0.15
+    },
+    {
+      "who": "ashwake",
+      "good": "nitre_fertilizer",
+      "amount": 0.2,
+      "craft": {
+        "obsidian_blades": 0.3
+      }
+    },
+    {
+      "who": "mechanism",
+      "good": "artifact_cores",
+      "amount": 0.05
+    },
+    {
+      "who": "grimtide",
+      "good": "rock_salt",
+      "amount": 0.3,
+      "craft": {
+        "war_beasts": 0.4
+      }
+    },
+    {
+      "who": "saltmarch_league",
+      "good": "rock_salt",
+      "amount": 0.3,
+      "craft": {
+        "preserved_fish": 0.6
+      }
+    }
+  ],
+  "resentment": 0.05,
+  "sabotage_chance": 0.05,
+  "sabotage_resentment": 0.3,
+  "sabotage_years": [
+    3,
+    10
+  ],
+  "secrets": [
+    "sealed_secrets"
+  ],
+  "secret_chance": 0.1,
+  "secret_souring": 0.2,
+  "smugglers": [
+    "whisperward",
+    "longstep_couriers"
+  ],
+  "soft_power": 0.02,
+  "stand_ins": {
+    "rock_salt": [
+      "block_ice"
+    ],
+    "crystals": [
+      "resonance_engines"
+    ],
+    "ancestor_consultation": [
+      "dreamthread"
+    ]
+  }
+}

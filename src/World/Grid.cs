@@ -129,4 +129,84 @@ public sealed class Grid
 
     static int BigEndian(byte[] data, int at) =>
         (data[at] << 24) | (data[at + 1] << 16) | (data[at + 2] << 8) | data[at + 3];
+
+    /// <summary>
+    /// Writes `values` (row after row, `width` across) as a grey PNG of `bits` (8 or 16) a pixel, as the generator's
+    /// export does: each row unfiltered, the whole compressed with zlib. Values are cut to what the bits can hold.
+    /// </summary>
+    public static void Write(string path, int[] values, int width, int height, int bits)
+    {
+        if (bits != 8 && bits != 16)
+            throw new ArgumentException("a grid is 8 or 16 bits a pixel");
+        int step = bits / 8, rowBytes = width * step;
+        var raw = new byte[height * (1 + rowBytes)];
+        for (int y = 0; y < height; y++)
+        {
+            int at = y * (1 + rowBytes);
+            raw[at] = 0;                                   // no filter
+            for (int x = 0; x < width; x++)
+            {
+                int v = Math.Clamp(values[y * width + x], 0, (1 << bits) - 1);
+                if (step == 1)
+                    raw[at + 1 + x] = (byte)v;
+                else
+                {
+                    raw[at + 1 + 2 * x] = (byte)(v >> 8);
+                    raw[at + 2 + 2 * x] = (byte)v;
+                }
+            }
+        }
+        var packed = new MemoryStream();
+        using (var zip = new ZLibStream(packed, CompressionLevel.Optimal, leaveOpen: true))
+            zip.Write(raw, 0, raw.Length);
+        var header = new byte[13];
+        WriteBigEndian(header, 0, width);
+        WriteBigEndian(header, 4, height);
+        header[8] = (byte)bits;                            // bit depth
+        header[9] = 0;                                     // grey
+        using var file = File.Create(path);
+        file.Write(Signature);
+        WriteChunk(file, "IHDR", header);
+        WriteChunk(file, "IDAT", packed.ToArray());
+        WriteChunk(file, "IEND", Array.Empty<byte>());
+    }
+
+    static void WriteChunk(Stream file, string kind, byte[] data)
+    {
+        var length = new byte[4];
+        WriteBigEndian(length, 0, data.Length);
+        file.Write(length);
+        var body = new byte[4 + data.Length];
+        System.Text.Encoding.ASCII.GetBytes(kind, 0, 4, body, 0);
+        data.CopyTo(body, 4);
+        file.Write(body);
+        var crc = new byte[4];
+        WriteBigEndian(crc, 0, unchecked((int)Crc(body)));
+        file.Write(crc);
+    }
+
+    // The PNG checksum (CRC-32) of a chunk's kind and data.
+    static readonly uint[] CrcTable = Enumerable.Range(0, 256).Select(n =>
+    {
+        uint c = (uint)n;
+        for (int k = 0; k < 8; k++)
+            c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+        return c;
+    }).ToArray();
+
+    static uint Crc(byte[] bytes)
+    {
+        uint c = 0xFFFFFFFFu;
+        foreach (byte b in bytes)
+            c = CrcTable[(c ^ b) & 0xFF] ^ (c >> 8);
+        return c ^ 0xFFFFFFFFu;
+    }
+
+    static void WriteBigEndian(byte[] data, int at, int value)
+    {
+        data[at] = (byte)(value >> 24);
+        data[at + 1] = (byte)(value >> 16);
+        data[at + 2] = (byte)(value >> 8);
+        data[at + 3] = (byte)value;
+    }
 }

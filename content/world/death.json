@@ -1,0 +1,108 @@
+{
+  "about": "The god of death, her signs and the beliefs about her (game step 64): the generator's north/death_settings.py.",
+  "beliefs": {
+    "hearthfall_commons": "deny",
+    "glowgrave_conclave": "unknowing",
+    "vernier_guild": "worship"
+  },
+  "default_belief": "unknowing",
+  "dig_anger": 0.06,
+  "metal_delay": [
+    20,
+    80
+  ],
+  "metal_per_death": [
+    0.03,
+    0.06
+  ],
+  "signs": {
+    "miasma_cloud": {
+      "chance": 0.2,
+      "dead": 100,
+      "reach": 10,
+      "belief": [
+        "fear",
+        0.5
+      ],
+      "harvest": 0.8,
+      "years": 1
+    },
+    "bleak_skies": {
+      "chance": 0.1,
+      "dead": 200,
+      "reach": 15,
+      "belief": [
+        "unknowing",
+        0.5
+      ],
+      "harvest": 0.8,
+      "years": 1
+    },
+    "whisper_winds": {
+      "chance": 0.05,
+      "dead": 300,
+      "reach": 20,
+      "belief": [
+        "worship",
+        0.3
+      ],
+      "harvest": 0.9,
+      "years": 1
+    },
+    "silence_pocket": {
+      "chance": 0.15,
+      "dead": 400,
+      "reach": 10,
+      "belief": [
+        "unknowing",
+        0.4
+      ],
+      "harvest": 0.9,
+      "years": 2
+    },
+    "memory_bleed": {
+      "chance": 0.08,
+      "dead": 500,
+      "reach": 25,
+      "belief": [
+        "fear",
+        0.6
+      ],
+      "harvest": 0.5,
+      "years": 3
+    },
+    "corpse_lights": {
+      "chance": 0.07,
+      "dead": 600,
+      "reach": 20,
+      "belief": [
+        "deny",
+        0.5
+      ],
+      "harvest": 0.6,
+      "years": 2
+    },
+    "false_echoes": {
+      "chance": 0.04,
+      "dead": 650,
+      "reach": 30,
+      "belief": [
+        "deny",
+        0.8
+      ],
+      "harvest": 0.4,
+      "years": 3
+    },
+    "perpetual_twilight": {
+      "chance": 0.03,
+      "dead": 700,
+      "reach": 30,
+      "belief": [
+        "worship",
+        0.7
+      ],
+      "harvest": 0.3,
+      "years": 4
+    }
+  }
+}

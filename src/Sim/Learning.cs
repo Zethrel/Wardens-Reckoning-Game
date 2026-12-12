@@ -67,6 +67,16 @@ public static class Learning
             }
     }
 
+    /// <summary>Year 0: every faction's first learned paths (learning.Learning.start; who holds what is remembered as
+    /// each year begins).</summary>
+    public static void Begin(Game game)
+    {
+        if (!game.Settings.PathsAsSkills)
+            return;
+        foreach (var faction in game.Factions)
+            Welcome(game, faction);
+    }
+
     /// <summary>One year of learning: steps 1 to 6 for every faction (learning.Learning.year). `start` is what
     /// Remember gave as the year began, `deals` the year's trade (good, seller town, buyer town, amount).</summary>
     public static void Year(Game game, Start start, IReadOnlyList<(string Good, int Seller, int Buyer, double Amount)> deals,
