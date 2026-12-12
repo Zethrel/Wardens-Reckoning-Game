@@ -3,7 +3,7 @@ namespace WardensReckoning.Maker;
 
 /// <summary>
 /// Climate: how warm and how wet every part of the world is (game step 61, a port of the generator's north/climate.py,
-/// its temperature and rain; the biomes come with step 62).
+/// its temperature and rain; the biomes are game step 62).
 ///
 /// **Temperature** depends on latitude (the north edge colder than the south, in proportion between) and height (air
 /// cools by about 6.5 degrees for every 1000 metres it rises).
@@ -13,6 +13,8 @@ namespace WardensReckoning.Maker;
 /// the land rises the air is pushed up and drops much more (wet windward slopes); behind a mountain the air has rained
 /// out (a dry rain shadow), and plants and soil give a little moisture back. The result is smoothed and given gentle
 /// variation by noise.
+///
+/// **Biomes** come from a table (content/world/biomes.json): each land cell gets the first biome whose ranges hold it.
 /// </summary>
 public static class Climate
 {
@@ -145,5 +147,62 @@ public static class Climate
             }
         }
         return result;
+    }
+
+    /// <summary>
+    /// The biome of every land cell, as its place in rules.Biomes; -1 for the sea (and for land no biome fits). Each
+    /// land cell gets the first biome in the table that fits it. Most ask only for a temperature and a rainfall; some ask
+    /// for a height range in metres (glaciers, alpine meadows) or for wet ground (bogs, fens, marshes, swamps: WetGround).
+    /// </summary>
+    public static int[,] BiomeMap(double[,] temperature, double[,] rainfall, WaterMap water, double[,] heights,
+                                  double seaLevel, double peakMetres, double cell, BiomeRules rules)
+    {
+        int rows = temperature.GetLength(0), columns = temperature.GetLength(1);
+        var metres = Metres(heights, seaLevel, peakMetres);
+        var wet = WetGround(heights, water, rainfall, metres, cell, rules);
+        var choice = new int[rows, columns];
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < columns; c++)
+            {
+                choice[r, c] = -1;
+                if (water.Ocean[r, c])
+                    continue;
+                for (int index = 0; index < rules.Biomes.Count; index++)
+                {
+                    var biome = rules.Biomes[index];
+                    double t = temperature[r, c], rain = rainfall[r, c];
+                    if (!(biome.Temperature.Low <= t && t < biome.Temperature.High && biome.Rainfall.Low <= rain && rain < biome.Rainfall.High))
+                        continue;
+                    if (biome.Height is var (low, high) && !(low <= metres[r, c] && metres[r, c] < high))
+                        continue;
+                    if (biome.Wet && !wet[r, c])
+                        continue;
+                    choice[r, c] = index;        // the first biome that fits keeps the cell
+                    break;
+                }
+            }
+        return choice;
+    }
+
+    /// <summary>Where the ground is waterlogged: flat, low land (at most WetHighest metres, no steeper than WetSlope)
+    /// within WetReach of a lake or of a river with at least WetFlow, or with at least WetRain mm of rain a year (a bog
+    /// can live on rain alone).</summary>
+    public static bool[,] WetGround(double[,] heights, WaterMap water, double[,] rainfall, double[,] metres, double cell,
+                                    BiomeRules rules)
+    {
+        int rows = heights.GetLength(0), columns = heights.GetLength(1);
+        var fresh = water.LakeCells();
+        if (water.Flow != null)
+            for (int r = 0; r < rows; r++)
+                for (int c = 0; c < columns; c++)
+                    fresh[r, c] |= !water.Ocean[r, c] && water.Flow[r, c] >= rules.WetFlow;
+        var nearWater = Grid.Grow(fresh, Math.Max(1, (int)Math.Round(rules.WetReach / cell)));
+        var steep = Grid.Steepness(heights, cell);
+        var wet = new bool[rows, columns];
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < columns; c++)
+                wet[r, c] = !water.Ocean[r, c] && !fresh[r, c] && steep[r, c] <= rules.WetSlope && metres[r, c] <= rules.WetHighest
+                            && (nearWater[r, c] || rainfall[r, c] >= rules.WetRain);
+        return wet;
     }
 }

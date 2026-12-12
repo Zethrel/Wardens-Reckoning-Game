@@ -251,7 +251,7 @@ public static class Plates
 
     /// <summary>Smooth noise from -1 to 1 over the grid of columns `xs` and rows `ys` (world units), its largest shapes
     /// `size` world units across (the generator's own noise, Sim.Noise).</summary>
-    static double[,] Noise(double[] xs, double[] ys, double size, long seed, int layers = 6, double roughness = 0.5)
+    internal static double[,] Noise(double[] xs, double[] ys, double size, long seed, int layers = 6, double roughness = 0.5)
     {
         var grid = Sim.Noise.FractalAxes(xs.Select(v => v / size).ToArray(), ys.Select(v => v / size).ToArray(), seed, layers, roughness);
         Each(grid, (r, c) => grid[r, c] = (grid[r, c] - 0.5) * 2);
@@ -384,7 +384,7 @@ public static class Plates
 
     /// <summary>The positions (y × columns + x on the coarse grid), in the order given, skipping any closer than
     /// `spacing` (world units) to one already kept; kept ones are filed in buckets, so only nearby ones are checked.</summary>
-    static IEnumerable<int> Spaced(IEnumerable<int> positions, int columns, double cell, double spacing)
+    internal static IEnumerable<int> Spaced(IEnumerable<int> positions, int columns, double cell, double spacing)
     {
         int reach = Math.Max(1, (int)Math.Ceiling(spacing / cell));
         var kept = new Dictionary<(int, int), List<(int X, int Y)>>();

@@ -1,0 +1,219 @@
+{
+  "about": "Mines and caves (game step 62): the generator's north/geology_settings.py. Each resource is found in the places listed in 'where' (mountains: land above 'mountain_metres'; hills: above 'hill_metres'; lowland: below that; faults and volcanoes: within 'near' world units of one, seamounts not counted; salt_flats; dry: less than 'dry_rain' mm of rain; wet_low: a bog, fen, marsh or swamp; coast: land by the sea); 'count' is how many a small world has (more by area in a bigger world), 'spacing' how far apart (world units). Caves: limestone in hills with more than 'karst_rain' mm of rain where the rock is limestone (patches 'karst_size' across), lava tubes near volcanoes, sea caves in sea cliffs.",
+  "resources": [
+    {
+      "name": "iron",
+      "where": [
+        "hills",
+        "faults"
+      ],
+      "count": 10,
+      "spacing": 0.08,
+      "colour": [
+        150,
+        90,
+        70
+      ]
+    },
+    {
+      "name": "copper",
+      "where": [
+        "hills",
+        "volcanoes"
+      ],
+      "count": 7,
+      "spacing": 0.08,
+      "colour": [
+        200,
+        120,
+        60
+      ]
+    },
+    {
+      "name": "tin",
+      "where": [
+        "mountains"
+      ],
+      "count": 4,
+      "spacing": 0.12,
+      "colour": [
+        170,
+        170,
+        180
+      ]
+    },
+    {
+      "name": "silver",
+      "where": [
+        "mountains",
+        "faults"
+      ],
+      "count": 4,
+      "spacing": 0.12,
+      "colour": [
+        215,
+        215,
+        225
+      ]
+    },
+    {
+      "name": "gold",
+      "where": [
+        "mountains",
+        "faults"
+      ],
+      "count": 2,
+      "spacing": 0.2,
+      "colour": [
+        240,
+        200,
+        40
+      ]
+    },
+    {
+      "name": "gems",
+      "where": [
+        "volcanoes",
+        "mountains"
+      ],
+      "count": 3,
+      "spacing": 0.15,
+      "colour": [
+        200,
+        40,
+        160
+      ]
+    },
+    {
+      "name": "coal",
+      "where": [
+        "lowland",
+        "wet_low"
+      ],
+      "count": 6,
+      "spacing": 0.1,
+      "colour": [
+        40,
+        40,
+        40
+      ]
+    },
+    {
+      "name": "salt",
+      "where": [
+        "salt_flats",
+        "dry"
+      ],
+      "count": 4,
+      "spacing": 0.1,
+      "colour": [
+        245,
+        245,
+        245
+      ]
+    },
+    {
+      "name": "sulphur",
+      "where": [
+        "volcanoes"
+      ],
+      "count": 3,
+      "spacing": 0.1,
+      "colour": [
+        230,
+        230,
+        60
+      ]
+    },
+    {
+      "name": "obsidian",
+      "where": [
+        "volcanoes"
+      ],
+      "count": 3,
+      "spacing": 0.1,
+      "colour": [
+        25,
+        20,
+        35
+      ]
+    },
+    {
+      "name": "marble",
+      "where": [
+        "mountains",
+        "hills"
+      ],
+      "count": 4,
+      "spacing": 0.1,
+      "colour": [
+        235,
+        230,
+        220
+      ]
+    },
+    {
+      "name": "stone",
+      "where": [
+        "hills",
+        "coast"
+      ],
+      "count": 8,
+      "spacing": 0.07,
+      "colour": [
+        130,
+        130,
+        120
+      ]
+    },
+    {
+      "name": "peat",
+      "where": [
+        "wet_low"
+      ],
+      "count": 4,
+      "spacing": 0.08,
+      "colour": [
+        90,
+        70,
+        50
+      ]
+    },
+    {
+      "name": "clay",
+      "where": [
+        "lowland"
+      ],
+      "count": 5,
+      "spacing": 0.08,
+      "colour": [
+        180,
+        110,
+        80
+      ]
+    }
+  ],
+  "mountain_metres": 1200,
+  "hill_metres": 500,
+  "dry_rain": 400,
+  "near": 0.02,
+  "caves": [
+    {
+      "name": "limestone",
+      "count": 8,
+      "spacing": 0.06
+    },
+    {
+      "name": "lava_tube",
+      "count": 3,
+      "spacing": 0.06
+    },
+    {
+      "name": "sea_cave",
+      "count": 4,
+      "spacing": 0.08
+    }
+  ],
+  "karst_rain": 900,
+  "karst_size": 0.1
+}

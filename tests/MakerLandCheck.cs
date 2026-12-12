@@ -1,0 +1,176 @@
+// Copyright (c) 2026 Zethrel. All rights reserved. See LICENSE.
+using System.IO.Compression;
+using System.Text.Json.Nodes;
+using WardensReckoning.Maker;
+
+namespace WardensReckoning.Tests;
+
+/// <summary>Step 62's land, checked stage by stage against what the generator saved in one folder (made by
+/// tests/fixtures/make_port_land.py): each stage gets the generator's inputs, and must give its outputs.</summary>
+public sealed class LandCheck
+{
+    readonly string folder;
+    public readonly JsonNode Meta;
+    public readonly long Seed;
+    public readonly double Cell;
+    const double SeaLevel = 0.45;
+    static string Content(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "content", "world", file));
+    public static readonly ClimateRules Climate_ = ClimateRules.Read(Content("climate.json"));
+    public static readonly LakeRules Lakes = LakeRules.Read(Content("lakes.json"));
+    public static readonly ErosionRules ErosionRules_ = ErosionRules.Read(Content("erosion.json"));
+    public static readonly LandformRules LandformRules_ = LandformRules.Read(Content("landforms.json"));
+    public static readonly CoastRules CoastRules_ = CoastRules.Read(Content("coasts.json"));
+    public static readonly BiomeRules BiomeRules_ = BiomeRules.Read(Content("biomes.json"));
+    public static readonly GeologyRules GeologyRules_ = GeologyRules.Read(Content("geology.json"));
+
+    public LandCheck(string folder)
+    {
+        this.folder = folder;
+        Meta = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "meta.json")))!;
+        Seed = (long)Meta["seed"]!;
+        Cell = (double)Meta["cell"]!;
+    }
+
+    public double[,] Load(string name)
+    {
+        using var file = File.OpenRead(Path.Combine(folder, name + ".f64.gz"));
+        using var unzipped = new GZipStream(file, CompressionMode.Decompress);
+        using var bytes = new MemoryStream();
+        unzipped.CopyTo(bytes);
+        var b = bytes.ToArray();
+        int n = (int)Math.Sqrt(b.Length / 8);
+        var grid = new double[n, n];
+        for (int i = 0; i < n * n; i++)
+            grid[i / n, i % n] = BitConverter.ToDouble(b, i * 8);
+        return grid;
+    }
+
+    public List<string> Problems = new();
+
+    void Same(string what, double[,] expected, double[,] actual, double tolerance)
+    {
+        double worst = 0;
+        int differ = 0;
+        for (int r = 0; r < expected.GetLength(0); r++)
+            for (int c = 0; c < expected.GetLength(1); c++)
+            {
+                double d = Math.Abs(expected[r, c] - actual[r, c]) / Math.Max(1, Math.Abs(expected[r, c]));
+                worst = Math.Max(worst, d);
+                if (d > tolerance)
+                {
+                    if (differ < 3)
+                        Problems.Add($"{what} ({c}, {r}): {actual[r, c]} not {expected[r, c]}");
+                    differ++;
+                }
+            }
+        Log.Add($"{what}: worst {worst:E3}, {differ} differ");
+    }
+
+    void Same<T>(string what, IEnumerable<T> expected, IEnumerable<T> actual)
+    {
+        var e = expected.ToList();
+        var a = actual.ToList();
+        bool ok = e.SequenceEqual(a);
+        Log.Add($"{what}: {(ok ? "same" : "DIFFER")} ({a.Count} vs {e.Count})");
+        if (!ok)
+            Problems.Add($"{what}: [{string.Join(", ", a.Take(6))}] not [{string.Join(", ", e.Take(6))}]");
+    }
+
+    public List<string> Log = new();
+
+    static double[,] ToDouble<T>(T[,] g, Func<T, double> f)
+    {
+        var d = new double[g.GetLength(0), g.GetLength(1)];
+        for (int r = 0; r < g.GetLength(0); r++)
+            for (int c = 0; c < g.GetLength(1); c++)
+                d[r, c] = f(g[r, c]);
+        return d;
+    }
+
+    static List<string> Cells(JsonNode? list) => list!.AsArray().Select(c => $"({(int)c![0]!}, {(int)c[1]!})").ToList();
+    static List<string> Cells(bool[,]? grid)
+    {
+        var found = new List<(int, int)>();
+        if (grid != null)
+            for (int r = 0; r < grid.GetLength(0); r++)
+                for (int c = 0; c < grid.GetLength(1); c++)
+                    if (grid[r, c]) found.Add((c, r));
+        return found.OrderBy(p => p).Select(p => $"({p.Item1}, {p.Item2})").ToList();
+    }
+    static List<string> Lakes_(JsonNode? lakes) => lakes!.AsArray().Select(l => string.Join(" ", Cells(l))).ToList();
+    static List<string> Lakes_(List<List<(int X, int Y)>> lakes) => lakes.Select(l => string.Join(" ", l.Select(p => $"({p.X}, {p.Y})"))).ToList();
+    static List<string> Features(JsonNode? f) => f!.AsArray().Select(x => $"{(int)x![0]!},{(int)x[1]!}:{(int)x[2]!}").ToList();
+    static List<string> Features(IEnumerable<Feature> f) => f.Select(x => $"{x.X},{x.Y}:{x.Cells}").ToList();
+
+    public List<Volcano> Volcanoes() =>
+        Meta["volcanoes"]!.AsArray().Select(v => new Volcano((int)v![0]!, (int)v[1]!, (string)v[2]!, (string)v[3]!, (bool)v[4]!)).ToList();
+
+    public List<Fjord> Fjords_() =>
+        Meta["fjords"]!.AsArray().Select(f => new Fjord((int)f![0]!, (int)f[1]!,
+            f[2]!.AsArray().Select(c => ((int)c![0]!, (int)c[1]!)).ToList())).ToList();
+
+    /// <summary>Runs every stage; the problems found are in Problems, the measures in Log.</summary>
+    public void Run()
+    {
+        // Dry lands.
+        var h = Load("eroded");
+        var badland = Landforms.ShapeDryLands(h, Load("rainguess"), SeaLevel, Cell, LandformRules_, Seed);
+        Same("dried", Load("dried"), h, 1e-12);
+        Same("badland", Load("badland"), badland, 1e-12);
+
+        // Lake kinds.
+        // The water is shaped before the shallow lakes silt up, and kept (silting leaves its surface and drainage right).
+        h = Load("fjorded");
+        var made = Water.ShapeWater(h, SeaLevel);
+        Erosion.SiltLakes(h, made, ErosionRules_.SiltedDepth);
+        Same("silted", Load("silted"), h, 0);
+        var temperature = Load("temperature");
+        var rainfall = Load("rainfall");
+        var volcanoes = Volcanoes();
+        double reach = Lakes.MineralReach / Cell;
+        Water.AddFlow(made, rainfall, temperature, Lakes);
+        Water.BalanceLakes(made, h, temperature, Lakes, volcanoes, reach);
+        var balanced = Meta["balanced"]!;
+        Same("balanced lakes", Lakes_(balanced["lakes"]), Lakes_(made.Lakes));
+        Same("lake kinds", balanced["kinds"]!.AsArray().Select(k => (string)k!), made.Kinds!);
+        Same("dried beds", Cells(balanced["dried"]), Cells(made.Dried));
+        Same("salt flats", Cells(balanced["salt_flats"]), Cells(made.SaltFlats));
+        Same("balanced flow", Load("balanced_flow"), made.Flow!, 1e-12);
+
+        // Deltas.
+        var (built, again) = Deltas.Add(h, made, temperature, rainfall, Cell, SeaLevel, CoastRules_, Lakes, volcanoes, reach, Seed);
+        Same("deltaed", Load("deltaed"), h, 1e-12);
+        Same("deltas", Meta["deltas"]!.AsArray().Select(d => $"{(int)d![0]!},{(int)d[1]!}:{(int)d[2]!} " +
+                 string.Join("|", d[3]!.AsArray().Select(p => string.Join(" ", Cells(p))))),
+             built.Select(d => $"{d.X},{d.Y}:{d.Cells} " + string.Join("|", d.Channels.Select(p => string.Join(" ", p.Select(c => $"({c.X}, {c.Y})"))))));
+        var deltaWater = Meta["delta_water"]!;
+        Same("delta lakes", Lakes_(deltaWater["lakes"]), Lakes_(again.Lakes));
+        Same("delta lake kinds", deltaWater["kinds"]!.AsArray().Select(k => (string)k!), again.Kinds ?? new List<string>());
+        Same("channels", Cells(deltaWater["channels"]), Cells(again.Channels));
+        Same("delta flow", Load("delta_flow"), again.Flow!, 1e-12);
+
+        // Biomes, landforms, coasts, geology: on the generator's land after the deltas.
+        h = Load("deltaed");
+        var biomes = Climate.BiomeMap(temperature, rainfall, again, h, SeaLevel, Climate_.PeakHeightMetres, Cell, BiomeRules_);
+        Same("biomes", Load("biomes"), ToDouble(biomes, v => v), 0);
+        var forms = Landforms.Find(h, again, rainfall, Load("badland"), Cell, SeaLevel, LandformRules_);
+        Same("landforms", Load("landforms"), ToDouble(forms.Kind, v => v), 0);
+        Same("mesas", Features(Meta["mesas"]), Features(forms.Mesas));
+        Same("canyons", Features(Meta["canyons"]), Features(forms.Canyons));
+        var shores = Coasts.Shape(h, again, temperature, volcanoes, Cell, SeaLevel, CoastRules_, Seed, Fjords_());
+        Same("coasts", Load("coasts"), ToDouble(shores.Kind, v => v), 0);
+        Same("bays", Features(Meta["bays"]), Features(shores.Bays));
+        Same("capes", Features(Meta["capes"]), Features(shores.Capes));
+        Same("harbours", Features(Meta["harbours"]), Features(shores.Harbours));
+        Same("atolls", Features(Meta["atolls"]), Features(shores.Atolls));
+        var faults = Load("faults");
+        var faultGrid = new bool[faults.GetLength(0), faults.GetLength(1)];
+        for (int r = 0; r < faults.GetLength(0); r++)
+            for (int c = 0; c < faults.GetLength(1); c++)
+                faultGrid[r, c] = faults[r, c] != 0;
+        var rocks = Geology.Find(h, again, rainfall, biomes, BiomeRules_, Cell, faultGrid, volcanoes, shores, SeaLevel,
+                                 Climate_.PeakHeightMetres, GeologyRules_, Seed, (double)Meta["area"]!);
+        Same("mines", Meta["mines"]!.AsArray().Select(s => $"{(int)s![0]!},{(int)s[1]!} {(string)s[2]!}"), rocks.Mines.Select(s => $"{s.X},{s.Y} {s.Kind}"));
+        Same("caves", Meta["caves"]!.AsArray().Select(s => $"{(int)s![0]!},{(int)s[1]!} {(string)s[2]!}"), rocks.Caves.Select(s => $"{s.X},{s.Y} {s.Kind}"));
+    }
+}

@@ -1,0 +1,378 @@
+{
+  "about": "The biomes (game step 62): the generator's north/climate_settings.py BIOMES. Each land cell gets the first biome in the list whose ranges hold it: 'temperature' (degrees, from the first value up to but not including the second) and 'rainfall' (mm a year); 'height' (metres above the sea) only where given; 'wet' only on wet ground: land at most 'wet_highest' metres high, no steeper than 'wet_slope' (height per world unit), within 'wet_reach' world units of a lake or of a river with at least 'wet_flow', or with at least 'wet_rain' mm of rain. The colour is how the map draws it.",
+  "biomes": [
+    {
+      "name": "glacier",
+      "temperature": [
+        -100,
+        -2
+      ],
+      "rainfall": [
+        300,
+        100000
+      ],
+      "height": [
+        1500,
+        100000
+      ],
+      "colour": [
+        225,
+        238,
+        250
+      ]
+    },
+    {
+      "name": "ice_field",
+      "temperature": [
+        -100,
+        -10
+      ],
+      "rainfall": [
+        0,
+        100000
+      ],
+      "colour": [
+        240,
+        246,
+        252
+      ]
+    },
+    {
+      "name": "permafrost",
+      "temperature": [
+        -10,
+        -5
+      ],
+      "rainfall": [
+        0,
+        100000
+      ],
+      "colour": [
+        180,
+        184,
+        190
+      ]
+    },
+    {
+      "name": "bog",
+      "temperature": [
+        -5,
+        6
+      ],
+      "rainfall": [
+        600,
+        100000
+      ],
+      "wet": true,
+      "colour": [
+        105,
+        95,
+        75
+      ]
+    },
+    {
+      "name": "tundra",
+      "temperature": [
+        -5,
+        0
+      ],
+      "rainfall": [
+        0,
+        100000
+      ],
+      "colour": [
+        160,
+        166,
+        140
+      ]
+    },
+    {
+      "name": "fen",
+      "temperature": [
+        0,
+        12
+      ],
+      "rainfall": [
+        0,
+        100000
+      ],
+      "wet": true,
+      "colour": [
+        115,
+        140,
+        95
+      ]
+    },
+    {
+      "name": "marsh",
+      "temperature": [
+        12,
+        22
+      ],
+      "rainfall": [
+        0,
+        100000
+      ],
+      "wet": true,
+      "colour": [
+        95,
+        150,
+        115
+      ]
+    },
+    {
+      "name": "swamp",
+      "temperature": [
+        22,
+        100
+      ],
+      "rainfall": [
+        0,
+        100000
+      ],
+      "wet": true,
+      "colour": [
+        55,
+        85,
+        65
+      ]
+    },
+    {
+      "name": "cold_desert",
+      "temperature": [
+        0,
+        18
+      ],
+      "rainfall": [
+        0,
+        250
+      ],
+      "colour": [
+        196,
+        182,
+        156
+      ]
+    },
+    {
+      "name": "desert",
+      "temperature": [
+        18,
+        100
+      ],
+      "rainfall": [
+        0,
+        250
+      ],
+      "colour": [
+        234,
+        204,
+        148
+      ]
+    },
+    {
+      "name": "desert_scrub",
+      "temperature": [
+        0,
+        100
+      ],
+      "rainfall": [
+        250,
+        450
+      ],
+      "colour": [
+        204,
+        178,
+        128
+      ]
+    },
+    {
+      "name": "alpine_meadow",
+      "temperature": [
+        0,
+        8
+      ],
+      "rainfall": [
+        450,
+        100000
+      ],
+      "height": [
+        2000,
+        100000
+      ],
+      "colour": [
+        150,
+        168,
+        118
+      ]
+    },
+    {
+      "name": "taiga",
+      "temperature": [
+        0,
+        5
+      ],
+      "rainfall": [
+        450,
+        100000
+      ],
+      "colour": [
+        45,
+        88,
+        68
+      ]
+    },
+    {
+      "name": "veldt",
+      "temperature": [
+        12,
+        24
+      ],
+      "rainfall": [
+        450,
+        1000
+      ],
+      "height": [
+        900,
+        100000
+      ],
+      "colour": [
+        188,
+        178,
+        98
+      ]
+    },
+    {
+      "name": "prairie",
+      "temperature": [
+        5,
+        18
+      ],
+      "rainfall": [
+        450,
+        800
+      ],
+      "colour": [
+        188,
+        198,
+        108
+      ]
+    },
+    {
+      "name": "temperate_rainforest",
+      "temperature": [
+        5,
+        18
+      ],
+      "rainfall": [
+        2500,
+        100000
+      ],
+      "colour": [
+        22,
+        88,
+        58
+      ]
+    },
+    {
+      "name": "meadow",
+      "temperature": [
+        5,
+        15
+      ],
+      "rainfall": [
+        800,
+        1300
+      ],
+      "colour": [
+        128,
+        188,
+        88
+      ]
+    },
+    {
+      "name": "temperate_forest",
+      "temperature": [
+        5,
+        18
+      ],
+      "rainfall": [
+        800,
+        100000
+      ],
+      "colour": [
+        48,
+        118,
+        48
+      ]
+    },
+    {
+      "name": "mediterranean",
+      "temperature": [
+        18,
+        24
+      ],
+      "rainfall": [
+        450,
+        900
+      ],
+      "colour": [
+        198,
+        188,
+        118
+      ]
+    },
+    {
+      "name": "savanna",
+      "temperature": [
+        18,
+        100
+      ],
+      "rainfall": [
+        450,
+        1500
+      ],
+      "colour": [
+        178,
+        172,
+        88
+      ]
+    },
+    {
+      "name": "rainforest",
+      "temperature": [
+        18,
+        100
+      ],
+      "rainfall": [
+        2500,
+        100000
+      ],
+      "colour": [
+        12,
+        98,
+        42
+      ]
+    },
+    {
+      "name": "monsoon_forest",
+      "temperature": [
+        -100,
+        100
+      ],
+      "rainfall": [
+        0,
+        100000
+      ],
+      "colour": [
+        40,
+        128,
+        58
+      ]
+    }
+  ],
+  "wet_highest": 600,
+  "wet_slope": 1.2,
+  "wet_reach": 0.004,
+  "wet_flow": 150,
+  "wet_rain": 1800
+}

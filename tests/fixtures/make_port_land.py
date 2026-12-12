@@ -1,0 +1,106 @@
+# Copyright (c) 2026 Zethrel. All rights reserved. See LICENSE.
+"""Makes port/land/: what the C# world maker's dry lands, lake kinds, deltas, biomes, landforms, coasts and geology must
+give (game step 62).
+
+Run from this folder, with the generator's folder (Zethrel/Wardens-Reckoning) as the argument:
+
+    python make_port_land.py D:\\Zethrel-Github-Projects\\Wardens-Reckoning
+
+(A seed, a size and a folder may follow, for trying other worlds.) The game's tests keep two: port/land (seed 19, 160 x
+160: mesas, canyons, a delta, an atoll) and port/land-lakes (`python make_port_land.py <generator> 5 128
+port/land-lakes`: salt and mineral lakes, salt flats). The generator makes a small world and keeps, as
+little-endian doubles row after row, gzipped: the eroded heights and the rain guess, the heights after the dry lands
+and their badland strength; the land after the fjords and before the lakes' kinds (silted), its temperature and rain; the flow after the
+lakes' kinds and the dried beds and salt flats; the heights after the deltas and the flow on the new coast; and the
+biomes, landforms and coasts (each cell's number), and the fault lines. meta.json holds the rest. Given the same
+inputs, the C# port must give the same.
+"""
+import gzip
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+import numpy as np  # noqa: E402
+from north import (climate, climate_settings, coast_settings, coasts, deltas, erosion, erosion_settings,  # noqa: E402
+                   fjords, geology, geology_settings, lake_settings, landforms, palette, plate_settings, terrain, water)
+
+SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 19
+SIZE = int(sys.argv[3]) if len(sys.argv) > 3 else 160
+folder = Path(sys.argv[4]) if len(sys.argv) > 4 else Path(__file__).parent / "port" / "land"
+folder.mkdir(parents=True, exist_ok=True)
+
+
+def save(name, grid):
+    (folder / (name + ".f64.gz")).write_bytes(gzip.compress(np.asarray(grid, dtype="<f8").tobytes(), mtime=0))
+
+
+def cells(grid_set):
+    return sorted([x, y] for x, y in (grid_set or ()))
+
+
+sea_level = palette.SEA_LEVEL
+shape = terrain.shape(SIZE, SIZE, SEED, "small")
+h = shape.heights
+cell = shape.cell
+save("faults", np.asarray(shape.faults, dtype=float))
+_worn, rain = erosion.erode(h, sea_level, cell, climate_settings, lake_settings, erosion_settings, SEED)
+save("eroded", h)
+save("rainguess", rain)
+badland = landforms.shape_dry_lands(h, rain, sea_level, cell, erosion_settings, SEED)
+save("dried", h)
+save("badland", badland)
+cut = fjords.carve_fjords(h, sea_level, cell, climate_settings, coast_settings, SEED)
+save("fjorded", h)
+made = water.shape_water(h, sea_level)
+erosion.silt_lakes(h, made, erosion_settings.SILTED_DEPTH)
+save("silted", h)
+weather = climate.build_climate(h, made, sea_level, climate_settings, SEED)
+save("temperature", weather.temperature)
+save("rainfall", weather.rainfall)
+water.add_flow(made, weather.rainfall, weather.temperature, lake_settings)
+reach = lake_settings.MINERAL_REACH / cell
+water.balance_lakes(made, h, weather.temperature, lake_settings, shape.volcanoes, reach)
+save("balanced_flow", made.flow)
+balanced = {"lakes": [[list(c) for c in lake] for lake in made.lakes], "kinds": made.kinds,
+            "dried": cells(made.dried), "salt_flats": cells(made.salt_flats)}
+built, made = deltas.add_deltas(h, made, weather, cell, sea_level, coast_settings, lake_settings, shape.volcanoes,
+                                reach, SEED)
+save("deltaed", h)
+save("delta_flow", made.flow)
+biomes = climate.biome_map(weather, made, climate_settings.BIOMES, h, sea_level, climate_settings, cell)
+names = [b["name"] for b in climate_settings.BIOMES]
+save("biomes", [[-1 if b is None else names.index(b["name"]) for b in row] for row in biomes])
+forms = landforms.find_landforms(h, made, weather.rainfall, badland, cell, sea_level, erosion_settings)
+save("landforms", forms.kind)
+shores = coasts.shape_coasts(h, made, weather.temperature, shape.volcanoes, cell, sea_level, coast_settings, SEED, cut)
+save("coasts", shores.kind)
+across = plate_settings.WORLDS["small"]["across"]
+rocks = geology.find(h, made, weather.rainfall, biomes, shape, shores, sea_level, climate_settings.PEAK_HEIGHT_METRES,
+                     geology_settings, SEED, across ** 2)
+
+
+def features(found):
+    return [[f.x, f.y, f.cells] for f in found]
+
+
+meta = {
+    "seed": SEED, "size": SIZE, "cell": cell, "area": across ** 2,
+    "volcanoes": [[v.x, v.y, v.kind, v.origin, v.active] for v in shape.volcanoes],
+    "fjords": [[f.x, f.y, [list(c) for c in f.cells]] for f in cut],
+    "balanced": balanced,
+    "deltas": [[d.x, d.y, d.cells, [[list(c) for c in path] for path in d.channels]] for d in built],
+    "delta_water": {"lakes": [[list(c) for c in lake] for lake in made.lakes], "kinds": made.kinds,
+                    "channels": cells(made.channels)},
+    "mesas": features(forms.mesas), "canyons": features(forms.canyons),
+    "bays": features(shores.bays), "capes": features(shores.capes), "harbours": features(shores.harbours),
+    "atolls": features(shores.atolls),
+    "mines": [[s.x, s.y, s.kind] for s in rocks.mines], "caves": [[s.x, s.y, s.kind] for s in rocks.caves],
+}
+(folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+kinds = {k: made.kinds.count(k) for k in ("fresh", "salt", "mineral")} if made.kinds else {}
+print("wrote", folder, "seed", SEED, "size", SIZE, "| lakes", kinds, "salt flats", len(balanced["salt_flats"]),
+      "| deltas", len(built), "| landforms", np.bincount(np.asarray(forms.kind).ravel(), minlength=6).tolist(),
+      "| coasts", np.bincount(np.asarray(shores.kind).ravel(), minlength=5).tolist(),
+      "bays", len(shores.bays), "capes", len(shores.capes), "harbours", len(shores.harbours), "atolls", len(shores.atolls),
+      "| mines", len(rocks.mines), "caves", len(rocks.caves))

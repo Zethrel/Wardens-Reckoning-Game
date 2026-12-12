@@ -14,6 +14,17 @@ public sealed class WaterMap
     public required int[,] Steps { get; init; }
     /// <summary>The rain through each cell, its whole catchment (AddFlow); null until then.</summary>
     public double[,]? Flow { get; set; }
+    /// <summary>Each lake's kind, in the order of Lakes: "fresh", "salt" or "mineral" (BalanceLakes; null until then:
+    /// all fresh).</summary>
+    public List<string>? Kinds { get; set; }
+    /// <summary>The lake bed a shrinking lake has left dry, and the part of it that is a salt flat (BalanceLakes).</summary>
+    public bool[,]? Dried { get; set; }
+    public bool[,]? SaltFlats { get; set; }
+    /// <summary>The channels a river splits into over its delta (Deltas): drawn as rivers, and fresh water.</summary>
+    public bool[,]? Channels { get; set; }
+
+    /// <summary>The kind of lake number `number`: "fresh" until BalanceLakes has worked the kinds out.</summary>
+    public string KindOf(int number) => Kinds == null ? "fresh" : Kinds[number];
 
     /// <summary>Every cell in a lake, as a grid of true and false.</summary>
     public bool[,] LakeCells()
@@ -262,5 +273,134 @@ public static class Water
                 flow[br, bc] += flow[r, c];
         }
         return flow;
+    }
+
+    /// <summary>
+    /// Shrinks every lake its water cannot keep full, and gives each lake its kind, in place (game step 62, the
+    /// generator's water.balance_lakes).
+    ///
+    /// A lake loses water to the sun from all its surface. If the runoff of its whole catchment (the flow where it
+    /// spills out) is at least that loss, it stays full and spills on: a **fresh** lake. If not, it has no outlet: its
+    /// water sinks until its surface is small enough for the rain to keep it, the lowest of its bed filling first. That
+    /// lake is **salt**, and the bed it leaves is dry; the lower part of that (SaltFlatShare) is a salt flat. The river
+    /// it fed gets nothing more from it, so the flow below is lowered by all it spilled. The lakes are visited from the
+    /// highest to the lowest, so a lake knows what the lakes above it still send. A lake within `reach` cells of a
+    /// volcano (not a seamount) is a **mineral** lake.
+    /// </summary>
+    public static WaterMap BalanceLakes(WaterMap water, double[,] heights, double[,] temperature, LakeRules rules,
+                                        IReadOnlyList<Volcano>? volcanoes = null, double reach = 0)
+    {
+        int rows = heights.GetLength(0), columns = heights.GetLength(1), size = rows * columns;
+        double share = ReferenceCells / (rows * columns);
+        var loss = new double[size];
+        var flow = new double[size];
+        var ground = new double[size];
+        var surface = new double[size];
+        var sea = new bool[size];
+        var below = new int[size];
+        for (int i = 0; i < size; i++)
+        {
+            int r = i / columns, c = i % columns;
+            loss[i] = Evaporation(temperature[r, c], rules) / RainPerUnit * share;
+            flow[i] = water.Flow![r, c];
+            ground[i] = heights[r, c];
+            surface[i] = water.Surface[r, c];
+            sea[i] = water.Ocean[r, c];
+            below[i] = Below(water.Steps, r, c) is var (br, bc) ? br * columns + bc : -1;
+        }
+        var numbered = water.Lakes.Select(lake => lake.Select(p => p.Y * columns + p.X).ToArray()).ToList();
+        var lakeOf = Enumerable.Repeat(-1, size).ToArray();          // which lake each cell was in
+        for (int n = 0; n < numbered.Count; n++)
+            foreach (int i in numbered[n])
+                lakeOf[i] = n;
+        var kept = Enumerable.Repeat(-1, size).ToArray();            // which lake each cell still belongs to
+        var dried = new bool[rows, columns];
+        var salt = new bool[rows, columns];
+        var closed = new HashSet<int>();
+        var highestFirst = Enumerable.Range(0, numbered.Count)
+                                     .OrderBy(n => -numbered[n].Max(i => surface[i])).ThenBy(n => n).ToList();
+        foreach (int number in highestFirst)
+        {
+            var cells = numbered[number];
+            // Where the water leaves the lake (usually one spill point): all of it passes there.
+            var spills = cells.Where(i => below[i] < 0 || lakeOf[below[i]] != number).Select(i => (Outlet: i, Amount: flow[i])).ToList();
+            double caught = Grid.PythonSum(spills.Select(s => s.Amount));
+            if (caught >= Grid.PairwiseSum(cells.Select(i => loss[i]).ToList()))
+            {
+                foreach (int i in cells)
+                    kept[i] = number;
+                continue;
+            }
+            // Too little water: the lowest cells fill first, as far as the rain can keep them.
+            closed.Add(number);
+            var lowFirst = cells.OrderBy(i => ground[i]).ToArray();   // OrderBy is stable
+            int held = 0;
+            double running = 0;
+            foreach (int i in lowFirst)
+            {
+                running += loss[i];
+                if (running > caught)
+                    break;
+                held++;
+            }
+            for (int k = 0; k < held; k++)
+                kept[lowFirst[k]] = number;
+            double level = held > 0 ? ground[lowFirst[held - 1]] : ground[lowFirst[0]];
+            double crust = level + (cells.Max(i => surface[i]) - level) * rules.SaltFlatShare;
+            for (int k = held; k < lowFirst.Length; k++)
+            {
+                int i = lowFirst[k];
+                dried[i / columns, i % columns] = true;
+                if (ground[i] <= crust)
+                    salt[i / columns, i % columns] = true;
+                flow[i] = 0;                                  // no river runs across the dry bed
+            }
+            // Nothing spills out any more: the rivers below lose all of it, down to the sea.
+            foreach (var (outlet, spilled) in spills)
+                for (int j = below[outlet]; j >= 0 && !sea[j]; j = below[j])
+                    flow[j] = Math.Max(0, flow[j] - spilled);
+        }
+
+        // The lakes again, each kept part on its own (a shrinking lake may split in two), largest first.
+        var labels = new int[rows, columns];
+        for (int i = 0; i < size; i++)
+            labels[i / columns, i % columns] = kept[i];
+        var near = NearVolcanoes(volcanoes ?? Array.Empty<Volcano>(), rows, columns, reach);
+        var found = new List<(List<(int X, int Y)> Lake, string Kind)>();
+        foreach (var area in Grid.Areas(labels))
+        {
+            string kind = closed.Contains(labels[area[0] / columns, area[0] % columns]) ? "salt" : "fresh";
+            var lake = area.Select(i => (X: i % columns, Y: i / columns)).OrderBy(p => p).ToList();
+            if (lake.Any(p => near[p.Y, p.X]))
+                kind = "mineral";
+            found.Add((lake, kind));
+        }
+        found = found.OrderBy(f => -f.Lake.Count).ThenBy(f => f.Lake[0]).ToList();
+        water.Lakes = found.Select(f => f.Lake).ToList();
+        water.Kinds = found.Select(f => f.Kind).ToList();
+        water.Dried = dried;
+        water.SaltFlats = salt;
+        var flowGrid = new double[rows, columns];
+        for (int i = 0; i < size; i++)
+            flowGrid[i / columns, i % columns] = flow[i];
+        water.Flow = flowGrid;
+        return water;
+    }
+
+    /// <summary>True within `reach` cells of a volcano above the sea (seamounts do not count).</summary>
+    public static bool[,] NearVolcanoes(IReadOnlyList<Volcano> volcanoes, int rows, int columns, double reach)
+    {
+        var near = new bool[rows, columns];
+        int span = (int)Math.Ceiling(reach);
+        foreach (var volcano in volcanoes)
+        {
+            if (volcano.Kind == "seamount")
+                continue;
+            for (int y = Math.Max(0, volcano.Y - span); y < Math.Min(rows, volcano.Y + span + 1); y++)
+                for (int x = Math.Max(0, volcano.X - span); x < Math.Min(columns, volcano.X + span + 1); x++)
+                    if ((x - volcano.X) * (x - volcano.X) + (y - volcano.Y) * (y - volcano.Y) <= reach * reach)
+                        near[y, x] = true;
+        }
+        return near;
     }
 }

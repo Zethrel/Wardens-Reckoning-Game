@@ -1,0 +1,21 @@
+{
+  "about": "Dry and worn land (game step 62): the generator's north/erosion_settings.py, its landforms. Before the water, dry uplands above 'mesa_lowest' with less than 'mesa_dry' mm of rain (fading out over 'mesa_fade' more) are terraced into steps 'mesa_step' high, 'mesa_riser' of each step a steep riser; dry land below that, with less than 'badland_dry' mm, is cut into gullies ('badland_size' world units across, at most 'badland_depth' deep) where the rock is soft (patches 'soft_rock_size' across, about 'soft_rock_share' of the land). After the water: a river of at least 'river_flow' with ground 'canyon_depth' higher within 'canyon_reach' world units is a canyon (under 'canyon_dry' mm of rain) or a gorge; land steeper than 'inland_cliff_slope' (height per world unit) away from the sea is an inland cliff; a flat terraced top at least as high as everything within 'mesa_reach' is a mesa. 'smallest_mesa' and 'smallest_canyon' are counted in cells of a 512 map.",
+  "mesa_dry": 400,
+  "mesa_fade": 200,
+  "mesa_lowest": 0.49,
+  "mesa_step": 0.015,
+  "mesa_riser": 0.3,
+  "badland_dry": 400,
+  "badland_size": 0.012,
+  "badland_depth": 0.012,
+  "soft_rock_size": 0.08,
+  "soft_rock_share": 0.2,
+  "river_flow": 150,
+  "canyon_depth": 0.015,
+  "canyon_reach": 0.006,
+  "canyon_dry": 600,
+  "inland_cliff_slope": 18.0,
+  "mesa_reach": 0.03,
+  "smallest_mesa": 12,
+  "smallest_canyon": 12
+}

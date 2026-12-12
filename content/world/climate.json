@@ -1,5 +1,5 @@
 {
-  "about": "The climate (game step 61, library Review 65 K9): the first values are the generator's north/climate_settings.py of 20 October 2026. Temperatures in degrees Celsius at sea level on the map's north and south edges; the highest peak's height in metres; where the wind blows from (west, east, north or south); how wet the world is (1 is ordinary). The biomes come with step 62.",
+  "about": "The climate (game step 61, library Review 65 K9): the first values are the generator's north/climate_settings.py of 20 October 2026. Temperatures in degrees Celsius at sea level on the map's north and south edges; the highest peak's height in metres; where the wind blows from (west, east, north or south); how wet the world is (1 is ordinary). The biomes are in biomes.json (step 62).",
   "north_temperature": 5,
   "south_temperature": 35,
   "peak_height_metres": 6000,
