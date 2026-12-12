@@ -50,15 +50,15 @@ public partial class ColonyScreen
     // play at ×1 while it plays, as combat will), pretend a caravan arrived, or skip the quiet gap.
     void AddMusicTestMenu(FlowContainer row)
     {
-        const int Combat = Soundtrack.Combat, WelcomeTest = 12, SkipGap = 13, CombatRevision = 14, Silent = 15;
+        const int Combat = Soundtrack.Combat, WelcomeTest = 100, SkipGap = 101, Silent = 102;
         var music = main.Music!;
         var popup = MenuOnBar(row, "Music test", "Preview soundtrack cues and simulate engagement").GetPopup();
-        for (int i = 0; i < Combat; i++)
-            popup.AddItem(Soundtrack.Tracks[i].Title, i);
+        for (int i = 0; i < Soundtrack.Tracks.Length; i++)
+            if (i != Combat && i != Soundtrack.Title)
+                popup.AddItem(Soundtrack.Tracks[i].Title, i);
         popup.AddSeparator();
-        popup.AddCheckItem("Stand the Line (test combat at 1x)", Combat);
-        if (music.HasCombatRevision)
-            popup.AddCheckItem("Combat revision (test combat at 1x)", CombatRevision);
+        popup.AddCheckItem("Against the Odds (test combat at 1x)", Combat);
+
         popup.AddCheckItem("No combat music (test combat at 1x)", Silent);
         popup.AddItem("Simulate caravan arrival", WelcomeTest);
         popup.AddItem("Skip current music gap", SkipGap);
@@ -66,20 +66,19 @@ public partial class ColonyScreen
         {
             popup.SetItemChecked(popup.GetItemIndex(Silent), music.PreviewMode == CombatMusicPreview.Silent);
             popup.SetItemChecked(popup.GetItemIndex(Combat), music.PreviewMode == CombatMusicPreview.Approved);
-            if (music.HasCombatRevision)
-                popup.SetItemChecked(popup.GetItemIndex(CombatRevision), music.PreviewMode == CombatMusicPreview.Revision);
+
         };
         popup.IdPressed += id =>
         {
             switch (id)
             {
                 case Combat:
-                case CombatRevision:
+
                 case Silent:
                     var mode = id switch
                     {
                         Combat => CombatMusicPreview.Approved,
-                        CombatRevision => CombatMusicPreview.Revision,
+
                         _ => CombatMusicPreview.Silent,
                     };
                     music.PreviewMode = music.PreviewMode == mode ? CombatMusicPreview.Off : mode;

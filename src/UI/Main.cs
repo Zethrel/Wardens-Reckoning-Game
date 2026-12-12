@@ -14,6 +14,8 @@ public partial class Main : Node
 {
     Node? screen;
     bool quitting;
+    AudioStreamPlayer? titleMusic;
+    Tween? titleFade;
 
     public override void _Ready()
     {
@@ -189,7 +191,7 @@ public partial class Main : Node
 
     /// <summary>The colony screen of `session` showing its colony at home, or the site of expedition `visit` (step
     /// 44c2b): switching maps makes a new screen; the session, and both maps, run on as they were.</summary>
-    public void ShowColony(Session session, string name, CaravanId? visit, string? message = null)
+    public void ShowColony(Session session, string name, CaravanId? visit, string? message = null, bool newlyFounded = false)
     {
         var shown = new ColonyScreen(this, session, name, visit);
         if (Music?.Session != session)
@@ -199,7 +201,8 @@ public partial class Main : Node
                 RemoveChild(Music);
                 Music.QueueFree();
             }
-            Music = new SessionMusic { Session = session };
+            FadeTitleMusic();
+            Music = new SessionMusic { Session = session, FoundingCuePending = newlyFounded };
             AddChild(Music);
         }
         Music!.Screen = shown;
@@ -212,6 +215,7 @@ public partial class Main : Node
     {
         GetTree().Paused = false;
         Show(new MainMenu(this, message));
+        PlayTitleMusic();
     }
 
     /// <summary>Opens the exported world in `path` (its folder or its world.json); back to the menu with the reason if it cannot.</summary>
@@ -345,7 +349,7 @@ public partial class Main : Node
             ShowMainMenu("The colony could not be founded: " + e.Message);
             return;
         }
-        Play(colony);
+        Play(colony, newlyFounded: true);
     }
 
     /// <summary>
@@ -385,12 +389,12 @@ public partial class Main : Node
     }
 
     // The colony screen for `colony`, its autosaves in a folder of their own, any warnings shown on its bar.
-    void Play(Colony.Colony colony, IReadOnlyList<string>? warnings = null)
+    void Play(Colony.Colony colony, IReadOnlyList<string>? warnings = null, bool newlyFounded = false)
     {
         GetTree().Paused = false;
         string name = "colony-" + colony.Seed;
         var session = new Session(colony, Saves.AutosavesOf(name));
-        ShowColony(session, name, null);
+        ShowColony(session, name, null, newlyFounded: newlyFounded);
         var shown = (ColonyScreen)screen!;
         foreach (var warning in warnings ?? Array.Empty<string>())
             shown.Tell(warning);
@@ -404,12 +408,43 @@ public partial class Main : Node
         return at >= 0 && at + 1 < arguments.Length && long.TryParse(arguments[at + 1], out long seed) ? seed : null;
     }
 
+    void PlayTitleMusic()
+    {
+        titleFade?.Kill();
+        titleFade = null;
+        if (titleMusic == null)
+        {
+            string path = "res://assets/music/" + Soundtrack.Tracks[Soundtrack.Title].File + ".ogg";
+            if (!ResourceLoader.Exists(path) || ResourceLoader.Load<AudioStreamOggVorbis>(path) is not { } stream)
+                return;
+            stream.Loop = true;
+            titleMusic = new AudioStreamPlayer { Bus = "Music", Stream = stream, ProcessMode = ProcessModeEnum.Always };
+            AddChild(titleMusic);
+        }
+        titleMusic.VolumeDb = 0;
+        if (!titleMusic.Playing)
+            titleMusic.Play();
+    }
+
+    void FadeTitleMusic()
+    {
+        if (titleMusic?.Playing != true)
+            return;
+        titleFade?.Kill();
+        titleFade = CreateTween().SetPauseMode(Tween.TweenPauseMode.Process).SetIgnoreTimeScale(true);
+        titleFade.TweenMethod(Callable.From<float>(gain => titleMusic.VolumeDb = Mathf.LinearToDb(Mathf.Max(gain, 0.0001f))),
+                             Mathf.DbToLinear(titleMusic.VolumeDb), 0.0f, 1);
+        titleFade.TweenCallback(Callable.From(titleMusic.Stop));
+    }
+
     public async void Quit()
     {
         if (quitting)
             return;
         quitting = true;
         Music?.StopPlayback();
+        titleFade?.Kill();
+        titleMusic?.Stop();
 
         // Let the audio server retire its playback objects before the scene tree shuts down.
         var tree = GetTree();

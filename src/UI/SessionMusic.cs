@@ -4,7 +4,7 @@ using WardensReckoning.Colony;
 
 namespace WardensReckoning.UI;
 
-internal enum CombatMusicPreview { Off, Approved, Revision, Silent }
+internal enum CombatMusicPreview { Off, Approved, Silent }
 
 /// <summary>
 /// The music of one colony being played (step 56, library Review 64): made when the colony is opened (Main.ShowColony)
@@ -18,7 +18,7 @@ internal enum CombatMusicPreview { Off, Approved, Revision, Silent }
 /// and the gap stands still (H4). Everything here runs on real seconds, never on the game's ticks, and uses its own
 /// dice: muted, missing or broken, the music changes nothing in the game (H2, H3).
 ///
-/// **Combat** (H8): there is no combat yet, so Stand the Line is heard only from the debug test menu
+/// **Combat** (H8): there is no combat yet, so Against the Odds is heard only from the debug test menu
 /// (ColonyScreen.Music.cs), which also holds play at ×1 while it plays, as combat will.
 /// </summary>
 internal partial class SessionMusic : Node
@@ -31,13 +31,15 @@ internal partial class SessionMusic : Node
     readonly int[] cues = { -1, -1 };
     readonly double[] gains = new double[2];
     Random random = new(0);                 // the music's own dice, seeded from the colony's seed in _Ready
-    int active = -1, lastOrdinary = -1;
+    int active = -1;
+    readonly List<int> recentOrdinary = new(3);
     double gapRemaining;
     double? welcomeUntil;
     double fadeDuration = OrdinaryFade;
     bool exitingCombat;
     bool silentCombat;
     bool started;
+    bool foundingCuePlaying;
     CaravanId? lastFocus;
     ulong previousTime;
 
@@ -45,9 +47,7 @@ internal partial class SessionMusic : Node
     public ColonyScreen? Screen { get; set; }
     public CombatMusicPreview PreviewMode { get; set; }
     public bool CombatPreview => PreviewMode != CombatMusicPreview.Off;
-    AudioStreamOggVorbis? combatRevision;
-    public bool HasCombatRevision => combatRevision != null;
-    AudioStreamOggVorbis? CombatStream => PreviewMode == CombatMusicPreview.Revision ? combatRevision ?? streams[Combat] : streams[Combat];
+    public bool FoundingCuePending { get; init; }
     public static bool TestEnabled => OS.IsDebugBuild()
         && (Engine.IsEmbeddedInEditor() || EngineDebugger.IsActive() || OS.GetCmdlineUserArgs().Contains("--music-test"));
 
@@ -66,7 +66,7 @@ internal partial class SessionMusic : Node
             var stream = ResourceLoader.Load<AudioStreamOggVorbis>(path);
             if (stream != null)
             {
-                stream.Loop = i == Combat;
+                stream.Loop = i == Combat || i == Soundtrack.Title;
                 stream.LoopOffset = 0;
                 streams[i] = stream;
             }
@@ -75,13 +75,6 @@ internal partial class SessionMusic : Node
         {
             players[i] = new AudioStreamPlayer { Bus = "Music", VolumeDb = -80 };
             AddChild(players[i]);
-        }
-        const string revisionPath = "res://assets/music/Stand the Line - combat revision.ogg";
-        if (TestEnabled && ResourceLoader.Exists(revisionPath))
-        {
-            combatRevision = ResourceLoader.Load<AudioStreamOggVorbis>(revisionPath);
-            if (combatRevision != null)
-                combatRevision.Loop = true;
         }
         previousTime = Time.GetTicksUsec();
         if (TestEnabled)
@@ -101,7 +94,6 @@ internal partial class SessionMusic : Node
             player.Stream = null;
         }
         Array.Clear(streams);
-        combatRevision = null;
     }
 
     public override void _Process(double delta)
@@ -146,7 +138,7 @@ internal partial class SessionMusic : Node
                 return;
             }
 
-            if (active < 0 || cues[active] != Combat || players[active].Stream != CombatStream)
+            if (active < 0 || cues[active] != Combat || players[active].Stream != streams[Combat])
                 Play(Combat, CombatFade);
             else if (exitingCombat)
             {
@@ -188,7 +180,13 @@ internal partial class SessionMusic : Node
         if (!started)
         {
             started = true;
-            Choose(focus, OrdinaryFade);
+            if (FoundingCuePending && streams[Morning] != null)
+            {
+                Play(Morning, 1);
+                foundingCuePlaying = true;
+            }
+            else
+                Choose(focus, OrdinaryFade);
             return;
         }
         if (active >= 0)
@@ -196,9 +194,10 @@ internal partial class SessionMusic : Node
             if (!players[active].Playing)
             {
                 active = -1;
+                foundingCuePlaying = false;
                 StartGap();
             }
-            else if (changedFocus)
+            else if (changedFocus && !foundingCuePlaying)
                 Choose(focus, OrdinaryFade);
             return;
         }
@@ -223,7 +222,7 @@ internal partial class SessionMusic : Node
 
         int[] pool = Soundtrack.Eligible(focus != null, focus != null && Screen!.NearKnownRoadOrRuin(focus.Value),
                                          time.Hour, time.Season, dawn, dusk);
-        if (Soundtrack.Pick(pool, i => streams[i] != null, lastOrdinary, random) is not int cue)
+        if (Soundtrack.Pick(pool, i => streams[i] != null, recentOrdinary, random) is not int cue)
         {
             StartGap();
             return;
@@ -238,7 +237,7 @@ internal partial class SessionMusic : Node
     void Play(int cue, double fade)
     {
         int next = active == 0 ? 1 : 0;
-        if ((cue == Combat ? CombatStream : streams[cue]) is not { } stream)
+        if (streams[cue] is not { } stream)
         {
             // Keep a working ordinary track audible if the combat asset is absent.
             return;
@@ -257,10 +256,15 @@ internal partial class SessionMusic : Node
         players[next].VolumeDb = -80;
         players[next].Stream = stream;
         players[next].Play();
-        if (cue != Combat)
-            lastOrdinary = cue;
+        foundingCuePlaying = false;
+        if (cue != Combat && cue != Soundtrack.Title)
+        {
+            recentOrdinary.Add(cue);
+            if (recentOrdinary.Count > 3)
+                recentOrdinary.RemoveAt(0);
+        }
         if (TestEnabled)
-            GD.Print($"Music playing: {(stream == combatRevision ? "Stand the Line - combat revision" : Soundtrack.Tracks[cue].Title)}; loop: {stream.Loop}; speed: {(int)Session.Speed}x.");
+            GD.Print($"Music playing: {Soundtrack.Tracks[cue].Title}; loop: {stream.Loop}; speed: {(int)Session.Speed}x.");
     }
 
     void StartGap()
@@ -272,7 +276,7 @@ internal partial class SessionMusic : Node
 
     public void Preview(int cue)
     {
-        if (!CombatPreview && cue != Combat)
+        if (!CombatPreview && cue != Combat && cue != Soundtrack.Title)
             Play(cue, OrdinaryFade);
     }
 
