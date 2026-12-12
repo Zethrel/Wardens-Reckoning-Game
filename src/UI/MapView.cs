@@ -225,7 +225,7 @@ public partial class MapView : Node2D
         set { painted = value; ShowLayers(); if (borders != null) Redraw(); }
     }
 
-    /// <summary>Who holds the land over the painted map (step 59d): a faint tint and border lines; P on the map.</summary>
+    /// <summary>Who holds the land over the painted map (step 59d): border lines (no tint since 59e); P on the map.</summary>
     public bool Politics
     {
         get => politics;
@@ -236,9 +236,6 @@ public partial class MapView : Node2D
     // Who holds each cell this year (step 59d), for the painted map's border lines.
     int[]? holders;
 
-    /// <summary>How strong the tint of who holds the land is over the painted map (step 59d): faint, so the land shows
-    /// through; the border lines carry the shapes. At most the Settings' border strength.</summary>
-    const int PaintedTint = 28;
     bool painted;
 
     /// <summary>The grid over the painted map (step 59c): G on the world map.</summary>
@@ -417,7 +414,7 @@ public partial class MapView : Node2D
 
     // Who holds the land, as lines (step 59d): along every cell edge between land of two different holders, a line in
     // each holder's colour on its own side, so a border reads as two colours side by side, whatever the zoom. Not
-    // along coasts, nor towards land no one holds (there the faint tint ends): those edges follow cells, and beside a
+    // along coasts, nor towards land no one holds: those edges follow cells, and beside a
     // curved coast they would draw boxes.
     void DrawBorderLines(Node2D layer, Transform2D toScreen, Transform2D inverse, int x0, int y0, int x1, int y1, float pixelsPerCell)
     {
@@ -657,9 +654,9 @@ public partial class MapView : Node2D
             townLayer?.QueueRedraw();
             return;
         }
-        // Over the painted map (step 59d) a faint tint, or none when the political layer is off; the lines are drawn
-        // with the towns.
-        int alpha = !painted ? Settings.BorderAlpha : politics ? Math.Min(Settings.BorderAlpha, PaintedTint) : 0;
+        // Over the painted map no tint at all (step 59e, the maintainer: "remove the tint, and keep border lines", so a
+        // border found while exploring does not tell which side is whose land); the lines are drawn with the towns.
+        int alpha = painted ? 0 : Settings.BorderAlpha;
         Pictures.BordersInto(borderBytes, world, world.Borders(Year), land, (byte)alpha);
         holders ??= new int[world.Size * world.Size];
         Pictures.HoldersInto(holders, world, world.Borders(Year), land);

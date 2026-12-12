@@ -141,7 +141,8 @@ instant.
 ## Round four (step 59d): who holds the land, on the painted map
 
 Over the painted map the borders picture's solid squares hid the landscape. Now, over the painted map only, the
-picture is a faint tint (`PaintedTint`, 28 of 255), and `DrawBorderLines` draws a line along every cell edge between
+picture is left empty (step 59e removed the faint tint first tried: the maintainer wanted a border found while
+exploring not to tell which side is whose land), and `DrawBorderLines` draws a line along every cell edge between
 land of two different holders, one line in each holder's colour on its own side. **P** turns this political layer off
 and on. Lines are not drawn along coasts or towards land no one holds: those edges follow square cells, and beside a
 curved coast they would draw boxes.

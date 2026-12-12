@@ -56,7 +56,7 @@ public static class Settings
     public static bool MapPainted { get; set; } = true;
     public static bool MapGrid { get; set; }
 
-    /// <summary>Who holds the land, over the painted map (step 59d): border lines and a faint tint; P on the map.</summary>
+    /// <summary>Who holds the land, over the painted map (step 59d): border lines; P on the map.</summary>
     public static bool MapPolitics { get; set; } = true;
 
     /// <summary>The relief shading on the world map (step 59b), R on the map. On by default.</summary>
