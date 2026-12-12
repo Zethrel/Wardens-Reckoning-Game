@@ -45,16 +45,35 @@ public sealed record SettlementRules(IReadOnlyDictionary<string, double> SiteWei
                                      double MinDistance, double BorderHeightCost, double BorderRiverCost, double MinSiteScore,
                                      double PeoplePerFood)
 {
+    /// <summary>Each people's own site weights, in the order the file gives them (they are added in that order), and
+    /// how many extra settlements it founds at the start; by the people's name.</summary>
+    public IReadOnlyDictionary<string, (IReadOnlyList<(string Part, double Weight)> Weights, int Extra)> PeopleSites { get; init; } =
+        new Dictionary<string, (IReadOnlyList<(string, double)>, int)>();
+
+    /// <summary>How much food each biome grows for a people, by the people's name and the biome's.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>> PeopleFood { get; init; } =
+        new Dictionary<string, IReadOnlyDictionary<string, double>>();
+
     public static SettlementRules Read(string json)
     {
         var v = new JsonValues(json, "settlements.json");
         Dictionary<string, double> Table(string key) =>
-            (v.O(key)).ToDictionary(p => p.Key, p => p.Value!.GetValue<double>());
+            v.O(key).ToDictionary(p => p.Key, p => p.Value!.GetValue<double>());
         var comfortable = v.A("comfortable_temperature");
+        var sites = v.O("people_sites").ToDictionary(p => p.Key, p =>
+        {
+            var wants = p.Value!.AsObject();
+            IReadOnlyList<(string, double)> weights = (wants["weights"] as JsonObject ?? new JsonObject())
+                .Select(w => (w.Key, w.Value!.GetValue<double>())).ToList();
+            return (weights, wants["extra"]?.GetValue<int>() ?? 0);
+        });
+        var food = v.O("people_food").ToDictionary(p => p.Key,
+            p => (IReadOnlyDictionary<string, double>)p.Value!.AsObject().ToDictionary(b => b.Key, b => b.Value!.GetValue<double>()));
         return new SettlementRules(Table("site_weights"), Table("biome_food"), v.D("default_food"),
                                    (comfortable[0]!.GetValue<double>(), comfortable[1]!.GetValue<double>()),
                                    v.D("max_settlements"), v.D("min_distance"), v.D("border_height_cost"),
-                                   v.D("border_river_cost"), v.D("min_site_score"), v.D("people_per_food"));
+                                   v.D("border_river_cost"), v.D("min_site_score"), v.D("people_per_food"))
+        { PeopleSites = sites, PeopleFood = food };
     }
 }
 

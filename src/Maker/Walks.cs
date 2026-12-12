@@ -118,26 +118,27 @@ public static partial class Grid
     /// Dijkstra's algorithm from every cell in `starts` at once: what reaching each cell costs from the nearest start
     /// (NaN where none reaches) and which start that is (its place in `starts`, -1 where none). A step onto a cell costs
     /// that cell's `cost`, 1.414 times as much on a diagonal; ties go to the way that joined the queue first (the
-    /// generator's grids.cheapest_from).
+    /// generator's grids.cheapest_from). Came is the cell (y × columns + x) each cheapest way arrived from, -1 at a start.
     /// </summary>
-    public static (double[,] Spent, int[,] Origin) CheapestFrom(double[,] cost, IReadOnlyList<(int X, int Y)> starts)
+    public static (double[,] Spent, int[,] Origin, int[,] Came) CheapestFrom(double[,] cost, IReadOnlyList<(int X, int Y)> starts)
     {
         int rows = cost.GetLength(0), columns = cost.GetLength(1);
         var spent = new double[rows, columns];
         var origin = new int[rows, columns];
+        var came = new int[rows, columns];
         var queued = new double[rows, columns];
         for (int r = 0; r < rows; r++)
             for (int c = 0; c < columns; c++)
             {
                 spent[r, c] = double.NaN;
-                origin[r, c] = -1;
+                origin[r, c] = came[r, c] = -1;
                 queued[r, c] = double.PositiveInfinity;
             }
-        var waiting = new PriorityQueue<(int R, int C, int N), (double Spent, long Order)>();
+        var waiting = new PriorityQueue<(int R, int C, int N, int From), (double Spent, long Order)>();
         long order = 0;
         for (int n = 0; n < starts.Count; n++)
         {
-            waiting.Enqueue((starts[n].Y, starts[n].X, n), (0.0, order++));
+            waiting.Enqueue((starts[n].Y, starts[n].X, n, -1), (0.0, order++));
             queued[starts[n].Y, starts[n].X] = 0;
         }
         while (waiting.TryDequeue(out var at, out var priority))
@@ -146,6 +147,7 @@ public static partial class Grid
                 continue;
             spent[at.R, at.C] = priority.Spent;
             origin[at.R, at.C] = at.N;
+            came[at.R, at.C] = at.From;
             foreach (var (dx, dy) in Neighbours)
             {
                 int ar = at.R + dy, ac = at.C + dx;
@@ -155,11 +157,11 @@ public static partial class Grid
                 if (reach < queued[ar, ac])
                 {
                     queued[ar, ac] = reach;
-                    waiting.Enqueue((ar, ac, at.N), (reach, order));
+                    waiting.Enqueue((ar, ac, at.N, at.R * columns + at.C), (reach, order));
                 }
                 order++;
             }
         }
-        return (spent, origin);
+        return (spent, origin, came);
     }
 }

@@ -26,6 +26,12 @@ public sealed class LandCheck
     public static readonly SettlementRules SettlementRules_ = SettlementRules.Read(Content("settlements.json"));
     public static readonly CultureRules CultureRules_ = CultureRules.Read(Content("cultures.json"));
     public static readonly RegionRules RegionRules_ = RegionRules.Read(Content("regions.json"));
+    public static readonly FactionRules FactionRules_ = FactionRules.Read(Content("factions.json"));
+
+    /// <summary>The factions and routes the last Run made.</summary>
+    public Powers? Powers_;
+    public Settled? LastSettled;
+    public List<Route>? Routes_;
 
     /// <summary>The peoples the last Run made, and the land they live on (for tests of the names).</summary>
     public PeopleMap? Folk;
@@ -209,6 +215,44 @@ public sealed class LandCheck
         // A river's size is its flow, which NumPy's own e^x (runoff) can leave a last digit apart: compared to 12 digits.
         Same("places", Meta["places"]!.AsArray().Select(p => $"{(string)p![0]!} {(int)p[1]!},{(int)p[2]!} {(int)p[3]!} {Near(p[4]!.GetValue<double>())}"),
              folk.Places.Select(p => $"{p.Kind} {p.X},{p.Y} {p.Culture} {Near(p.Size)}"));
+
+        // Step 63c: the deposits (their sizes are the generator's dice), each people's extra settlements, the factions
+        // and the route network; then the regions, found on the land as the peoples hold it after the extras.
+        var sizes = Meta["deposit_sizes"]!.AsArray().Select(d => d![2]!.GetValue<double>()).ToList();
+        var deposits = Factions.PlaceDeposits(h, again, SeaLevel, FactionRules_, Seed, sizes);
+        Same("deposit places", Meta["deposit_sizes"]!.AsArray().Select(d => $"{(int)d![0]!},{(int)d[1]!}"), deposits.Select(d => $"{d.X},{d.Y}"));
+        var likes = new Tastes(CultureRules_.Cultures, SettlementRules_, FactionRules_, biomes, BiomeRules_, h, again, SeaLevel, settled);
+        var extras = likes.FoundExtras(folk, deposits, Seed);
+        likes.Recount(Seed, folk);
+        Same("extras", Meta["extras"]!.AsArray().Select(v => (int)v!), extras);
+        Same("settlements after", Meta["settlements_after"]!.AsArray().Select(t => string.Join(" ",
+                 t!.AsArray().Select(v => v == null ? "-" : Json(v.GetValue<double>())))),
+             settled.Settlements.Select(t => $"{t.X} {t.Y} {Json(t.Score)} {t.Land} {Json(t.Food)} {t.Capacity} {t.Population} {(t.Culture is int c ? c.ToString() : "-")}"));
+        Same("owners after", Load("owner_after"), ToDouble(settled.Owner, v => v), 0);
+        Same("culture of after", Load("culture_of_after"), ToDouble(folk.CultureOf, v => v), 0);
+        var powers = Factions.Build(h, again, settled, folk, SeaLevel, FactionRules_, RaceRules_, deposits);
+        (Powers_, LastSettled) = (powers, settled);
+        string Numbers(JsonNode? o) => string.Join(" ", o!.AsObject().OrderBy(p => p.Key, StringComparer.Ordinal)
+                                                          .Select(p => p.Key + "=" + Json(p.Value!.GetValue<double>())));
+        string Mine<TK>(IEnumerable<KeyValuePair<TK, double>> d) => string.Join(" ", d.Select(p => (p.Key!.ToString()!, p.Value))
+                                                          .OrderBy(p => p.Item1, StringComparer.Ordinal).Select(p => p.Item1 + "=" + Json(p.Value)));
+        Same("factions", Meta["factions"]!.AsArray().Select(f => string.Join(" | ", (string)f!["name"]!, (string)f["path"]!,
+                 Numbers(f["traits"]), Numbers(f["shares"]), (string?)f["capital"]?.ToJsonString() ?? "-", (int)f["land"]!, (int)f["population"]!,
+                 Json(f["supply"]!.GetValue<double>()), Json(f["need"]!.GetValue<double>()), Numbers(f["border"]), Numbers(f["opinions"]),
+                 (int)f["people"]!, (string)f["key"]!)),
+             powers.Factions.Select(f => string.Join(" | ", f.Name, f.Path, Mine(f.Traits), Mine(f.LandShares), f.Capital, f.Land, f.Population,
+                 Json(f.MetalSupply), Json(f.MetalNeed), Mine(f.Border.Select(b => new KeyValuePair<int, double>(b.Key, b.Value))),
+                 Mine(f.Opinions), f.People, f.SettingsName)));
+        Same("deposits", Meta["deposits"]!.AsArray().Select(d => $"{(int)d![0]!},{(int)d[1]!} {Json(d[2]!.GetValue<double>())} {(d[3] == null ? -1 : (int)d[3]!)}"),
+             powers.Deposits.Select(d => $"{d.X},{d.Y} {Json(d.Metal)} {d.Owner}"));
+        Same("waiting", Meta["waiting"]!.AsArray().Select(w => $"{(string)w![0]!} {(int)w[1]!}"), powers.Waiting.Select(w => $"{w.Key} {w.People}"));
+        var (_, travel) = Routes.TravelCosts(again, settled, Lakes.RiverFlow);
+        var routes = Routes.Build(settled.Settlements, travel);
+        Routes_ = routes;
+        Same("routes", Meta["routes"]!.AsArray().Select(r => $"{(int)r![0]!}-{(int)r[1]!} {Json(r[2]!.GetValue<double>())} " +
+                 string.Join(" ", Cells(r[3]))),
+             routes.Select(r => $"{r.A}-{r.B} {Json(r.Cost)} " + string.Join(" ", r.Cells.Select(c => $"({c.X}, {c.Y})"))));
+
         var found = Regions.Find(h, again, biomes, BiomeRules_, folk.PeopleGrid(), SeaLevel, Climate_.PeakHeightMetres, RegionRules_);
         Same("regions", Meta["regions"]!.AsArray().Select(r => $"{(string)r![0]!} {(int)r[1]!} {(int)r[2]!},{(int)r[3]!} {(r[4] == null ? -1 : (int)r[4]!)} {(bool)r[5]!}"),
              found.Select(r => $"{r.Kind} {r.Cells} {r.X},{r.Y} {r.People} {r.Nearest}"));

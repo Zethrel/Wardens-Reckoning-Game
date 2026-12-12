@@ -1,0 +1,824 @@
+{
+  "about": "The factions (game step 63): the generator's north/faction_settings.py. 'factions': every faction the world may have, by key: its name, race, colour, path and traits (planning, risk, greed from 0 to 1; some have war_readiness, cohesion, faith or fertility too). The first factions are 'always_first' and then others in an order the dice draw, one for every 'towns_per_faction' settlements and at least 'fewest', each starting at a homeland of its race; the rest wait and may rise later. 'land_influences': [kind of land, trait, change] moves a faction's trait by the change times its share of that land (coast, rivers, highlands, lowlands). 'metal_deposits' deposits lie in high land, each holding 'deposit_size' metal (low, high); a faction needs 'metal_need' metal a year per 1000 people by its path. 'paths': what each path is like; 'path_opinions': what a path thinks of another (from -1 to 1, 'path_opinion_default' if not listed); 'race_opinions' and 'belief_opinions' likewise; 'path_land': biomes a path farms as others; 'path_harvest', 'path_steadiness' and 'path_names' are for the history (step 64). 'relations': the words for opinions, each from its lowest value. 'default_faction': the faction a people without one in 'factions' starts as.",
+  "factions": {
+    "hearthfall_commons": {
+      "name": "Hearthfall Commons",
+      "race": "human",
+      "colour": [
+        180,
+        160,
+        120
+      ],
+      "path": "handcraft",
+      "planning": 0.5,
+      "risk": 0.3,
+      "greed": 0.2
+    },
+    "glowgrave_conclave": {
+      "name": "Glowgrave Conclave",
+      "race": "elf",
+      "colour": [
+        119,
+        180,
+        177
+      ],
+      "path": "attunement",
+      "planning": 0.3,
+      "risk": 0.7,
+      "greed": 0.4
+    },
+    "vernier_guild": {
+      "name": "The Vernier Guild",
+      "race": "gnome",
+      "colour": [
+        85,
+        95,
+        150
+      ],
+      "path": "mechanism",
+      "planning": 0.8,
+      "risk": 0.5,
+      "greed": 0.6
+    },
+    "deephands": {
+      "name": "The Deephands",
+      "race": "dwarf",
+      "colour": [
+        120,
+        80,
+        50
+      ],
+      "path": "forgecraft",
+      "planning": 0.7,
+      "risk": 0.4,
+      "greed": 0.6
+    },
+    "saltmarch_league": {
+      "name": "The Saltmarch League",
+      "race": "human",
+      "colour": [
+        70,
+        120,
+        170
+      ],
+      "path": "tidecraft",
+      "planning": 0.6,
+      "risk": 0.6,
+      "greed": 0.7
+    },
+    "ashwake": {
+      "name": "The Ashwake",
+      "race": "giant",
+      "colour": [
+        170,
+        60,
+        40
+      ],
+      "path": "forgecraft",
+      "planning": 0.4,
+      "risk": 0.8,
+      "greed": 0.5
+    },
+    "whisperward": {
+      "name": "The Whisperward",
+      "race": "elf",
+      "colour": [
+        90,
+        70,
+        110
+      ],
+      "path": "whispercraft",
+      "planning": 0.9,
+      "risk": 0.4,
+      "greed": 0.6
+    },
+    "mycelian_circle": {
+      "name": "The Mycelian Circle",
+      "race": "dryad",
+      "colour": [
+        140,
+        110,
+        150
+      ],
+      "path": "attunement",
+      "planning": 0.6,
+      "risk": 0.3,
+      "greed": 0.2
+    },
+    "skywatch": {
+      "name": "The Skywatch",
+      "race": "harpy",
+      "colour": [
+        150,
+        190,
+        230
+      ],
+      "path": "mechanism",
+      "planning": 0.7,
+      "risk": 0.7,
+      "greed": 0.3
+    },
+    "grimtide": {
+      "name": "The Grimtide",
+      "race": "orc_raider",
+      "colour": [
+        110,
+        40,
+        40
+      ],
+      "path": "wilding",
+      "planning": 0.2,
+      "risk": 0.9,
+      "greed": 0.7,
+      "war_readiness": 0.8
+    },
+    "glassmakers_enclave": {
+      "name": "The Glassmakers' Enclave",
+      "race": "gnome",
+      "colour": [
+        180,
+        210,
+        220
+      ],
+      "path": "transmutation",
+      "planning": 0.7,
+      "risk": 0.6,
+      "greed": 0.5
+    },
+    "rootway_wardens": {
+      "name": "The Rootway Wardens",
+      "race": "elf_wood",
+      "colour": [
+        60,
+        110,
+        50
+      ],
+      "path": "wilding",
+      "planning": 0.6,
+      "risk": 0.4,
+      "greed": 0.2
+    },
+    "coinhouse": {
+      "name": "The Coinhouse",
+      "race": "human",
+      "colour": [
+        200,
+        170,
+        40
+      ],
+      "path": "ledgercraft",
+      "planning": 0.8,
+      "risk": 0.3,
+      "greed": 0.9
+    },
+    "hollow_choir": {
+      "name": "The Hollow Choir",
+      "race": "goblin",
+      "colour": [
+        60,
+        60,
+        70
+      ],
+      "path": "gravecraft",
+      "planning": 0.5,
+      "risk": 0.6,
+      "greed": 0.4,
+      "faith": 0.9
+    },
+    "stitched": {
+      "name": "The Stitched",
+      "race": "gnome",
+      "colour": [
+        150,
+        150,
+        130
+      ],
+      "path": "mechanism",
+      "planning": 0.9,
+      "risk": 0.3,
+      "greed": 0.2,
+      "fertility": 0.2
+    },
+    "sluice_assembly": {
+      "name": "The Sluice Assembly",
+      "race": "dwarf",
+      "colour": [
+        60,
+        150,
+        170
+      ],
+      "path": "tidecraft",
+      "planning": 0.8,
+      "risk": 0.3,
+      "greed": 0.6
+    },
+    "emberdraught": {
+      "name": "The Emberdraught",
+      "race": "halfling",
+      "colour": [
+        190,
+        110,
+        50
+      ],
+      "path": "handcraft",
+      "planning": 0.4,
+      "risk": 0.5,
+      "greed": 0.4
+    },
+    "loomfast": {
+      "name": "The Loomfast",
+      "race": "human",
+      "colour": [
+        170,
+        80,
+        130
+      ],
+      "path": "handcraft",
+      "planning": 0.6,
+      "risk": 0.3,
+      "greed": 0.4
+    },
+    "quillmark": {
+      "name": "The Quillmark",
+      "race": "halfling",
+      "colour": [
+        230,
+        220,
+        190
+      ],
+      "path": "mechanism",
+      "planning": 0.7,
+      "risk": 0.4,
+      "greed": 0.4
+    },
+    "salvehand": {
+      "name": "The Salvehand",
+      "race": "lizardfolk",
+      "colour": [
+        110,
+        170,
+        120
+      ],
+      "path": "physic",
+      "planning": 0.7,
+      "risk": 0.3,
+      "greed": 0.3
+    },
+    "widegrass_riders": {
+      "name": "The Widegrass Riders",
+      "race": "centaur",
+      "colour": [
+        190,
+        180,
+        90
+      ],
+      "path": "wilding",
+      "planning": 0.3,
+      "risk": 0.7,
+      "greed": 0.4,
+      "cohesion": 0.7
+    },
+    "kilnrow": {
+      "name": "The Kilnrow",
+      "race": "dwarf",
+      "colour": [
+        170,
+        100,
+        70
+      ],
+      "path": "handcraft",
+      "planning": 0.6,
+      "risk": 0.3,
+      "greed": 0.4
+    },
+    "brinewalkers": {
+      "name": "The Brinewalkers",
+      "race": "kobold",
+      "colour": [
+        220,
+        220,
+        210
+      ],
+      "path": "tidecraft",
+      "planning": 0.5,
+      "risk": 0.4,
+      "greed": 0.5
+    },
+    "frostmoor": {
+      "name": "The Frostmoor",
+      "race": "yeti",
+      "colour": [
+        170,
+        210,
+        240
+      ],
+      "path": "tidecraft",
+      "planning": 0.6,
+      "risk": 0.3,
+      "greed": 0.4
+    },
+    "censer_road": {
+      "name": "The Censer Road",
+      "race": "human_nomad",
+      "colour": [
+        200,
+        130,
+        160
+      ],
+      "path": "waykeeping",
+      "planning": 0.5,
+      "risk": 0.6,
+      "greed": 0.6
+    },
+    "resonant": {
+      "name": "The Resonant",
+      "race": "elf",
+      "colour": [
+        130,
+        100,
+        200
+      ],
+      "path": "resonance",
+      "planning": 0.5,
+      "risk": 0.4,
+      "greed": 0.3
+    },
+    "undermuck": {
+      "name": "The Undermuck",
+      "race": "goblin",
+      "colour": [
+        100,
+        90,
+        50
+      ],
+      "path": "reclamation",
+      "planning": 0.4,
+      "risk": 0.5,
+      "greed": 0.3
+    },
+    "sealwrights": {
+      "name": "The Sealwrights",
+      "race": "human",
+      "colour": [
+        120,
+        40,
+        70
+      ],
+      "path": "ledgercraft",
+      "planning": 0.9,
+      "risk": 0.2,
+      "greed": 0.5
+    },
+    "longstep_couriers": {
+      "name": "The Longstep Couriers",
+      "race": "halfling",
+      "colour": [
+        210,
+        150,
+        90
+      ],
+      "path": "waykeeping",
+      "planning": 0.7,
+      "risk": 0.5,
+      "greed": 0.5
+    },
+    "sleepless": {
+      "name": "The Sleepless",
+      "race": "naga",
+      "colour": [
+        50,
+        50,
+        120
+      ],
+      "path": "dreamcraft",
+      "planning": 0.4,
+      "risk": 0.6,
+      "greed": 0.3
+    }
+  },
+  "always_first": [
+    "hearthfall_commons",
+    "glowgrave_conclave",
+    "vernier_guild"
+  ],
+  "fewest": 3,
+  "towns_per_faction": 5,
+  "land_influences": [
+    [
+      "coast",
+      "planning",
+      0.1
+    ],
+    [
+      "rivers",
+      "risk",
+      0.1
+    ],
+    [
+      "highlands",
+      "risk",
+      -0.2
+    ],
+    [
+      "lowlands",
+      "greed",
+      -0.1
+    ]
+  ],
+  "metal_deposits": 6,
+  "deposit_size": [
+    1000,
+    5000
+  ],
+  "metal_need": {
+    "handcraft": 1.0,
+    "attunement": 1.5,
+    "mechanism": 1.7,
+    "forgecraft": 2.0,
+    "tidecraft": 1.0,
+    "ledgercraft": 0.8,
+    "whispercraft": 0.5,
+    "wilding": 0.6,
+    "physic": 0.8,
+    "gravecraft": 0.7,
+    "resonance": 1.0,
+    "transmutation": 1.5,
+    "waykeeping": 0.8,
+    "reclamation": 0.9,
+    "dreamcraft": 0.6
+  },
+  "paths": {
+    "handcraft": {
+      "suits": {
+        "greed": "low"
+      }
+    },
+    "attunement": {
+      "suits": {
+        "planning": "low",
+        "risk": "high"
+      },
+      "marks_land": true,
+      "works_rituals": true
+    },
+    "mechanism": {
+      "suits": {
+        "planning": "high"
+      }
+    },
+    "forgecraft": {
+      "suits": {
+        "risk": "high",
+        "greed": "high"
+      }
+    },
+    "tidecraft": {
+      "suits": {
+        "planning": "high",
+        "risk": "low"
+      }
+    },
+    "ledgercraft": {
+      "suits": {
+        "planning": "high",
+        "greed": "high"
+      }
+    },
+    "whispercraft": {
+      "suits": {
+        "risk": "low",
+        "greed": "high"
+      }
+    },
+    "wilding": {
+      "suits": {
+        "planning": "low",
+        "greed": "low"
+      }
+    },
+    "physic": {
+      "suits": {
+        "risk": "low",
+        "greed": "low"
+      }
+    },
+    "gravecraft": {
+      "suits": {
+        "planning": "low",
+        "risk": "low"
+      }
+    },
+    "resonance": {
+      "suits": {
+        "risk": "high",
+        "greed": "low"
+      }
+    },
+    "transmutation": {
+      "suits": {
+        "planning": "high",
+        "risk": "high"
+      }
+    },
+    "waykeeping": {
+      "suits": {
+        "planning": "high",
+        "greed": "low"
+      }
+    },
+    "reclamation": {
+      "suits": {
+        "planning": "high",
+        "greed": "low",
+        "risk": "low"
+      }
+    },
+    "dreamcraft": {
+      "suits": {
+        "planning": "low",
+        "risk": "high",
+        "greed": "low"
+      }
+    }
+  },
+  "path_opinions": {
+    "handcraft": {
+      "handcraft": 0.7,
+      "attunement": -0.3,
+      "mechanism": -0.5
+    },
+    "attunement": {
+      "handcraft": 0.2,
+      "attunement": 0.5,
+      "mechanism": -0.7,
+      "dreamcraft": 0.2
+    },
+    "mechanism": {
+      "handcraft": 0.2,
+      "attunement": -0.7,
+      "mechanism": 0.5,
+      "forgecraft": 0.3,
+      "wilding": -0.2
+    },
+    "forgecraft": {
+      "forgecraft": 0.5,
+      "mechanism": 0.3
+    },
+    "tidecraft": {
+      "tidecraft": 0.5,
+      "waykeeping": 0.3
+    },
+    "ledgercraft": {
+      "ledgercraft": 0.5,
+      "whispercraft": -0.2
+    },
+    "whispercraft": {
+      "whispercraft": 0.5,
+      "ledgercraft": 0.3
+    },
+    "wilding": {
+      "wilding": 0.5,
+      "mechanism": -0.4
+    },
+    "physic": {
+      "physic": 0.5,
+      "gravecraft": -0.6
+    },
+    "gravecraft": {
+      "gravecraft": 0.5,
+      "physic": -0.5
+    },
+    "resonance": {
+      "resonance": 0.5,
+      "gravecraft": -0.3
+    },
+    "transmutation": {
+      "transmutation": 0.5,
+      "attunement": 0.2,
+      "mechanism": 0.2
+    },
+    "waykeeping": {
+      "waykeeping": 0.5,
+      "tidecraft": 0.3
+    },
+    "reclamation": {
+      "reclamation": 0.5
+    },
+    "dreamcraft": {
+      "dreamcraft": 0.5,
+      "attunement": 0.3
+    }
+  },
+  "path_opinion_default": 0.0,
+  "race_opinions": {
+    "human": {
+      "halfling": 0.15,
+      "elf": -0.15
+    },
+    "halfling": {
+      "human": 0.15
+    },
+    "dwarf": {
+      "gnome": 0.15,
+      "dwarf_deep": -0.2
+    },
+    "dwarf_deep": {
+      "dwarf": -0.2
+    },
+    "gnome": {
+      "dwarf": 0.15
+    },
+    "elf": {
+      "dryad": 0.15,
+      "human": -0.15
+    },
+    "dryad": {
+      "elf": 0.15
+    },
+    "centaur": {
+      "orc_raider": 0.15
+    },
+    "orc_raider": {
+      "centaur": 0.15,
+      "*": -0.2
+    },
+    "*": {
+      "orc_raider": -0.2
+    }
+  },
+  "belief_opinions": {
+    "fear": {
+      "fear": 0.0,
+      "worship": 0.0,
+      "deny": 0.0,
+      "unknowing": 0.0
+    },
+    "worship": {
+      "fear": 0.0,
+      "worship": 0.0,
+      "deny": 0.0,
+      "unknowing": 0.0
+    },
+    "deny": {
+      "fear": 0.0,
+      "worship": 0.0,
+      "deny": 0.0,
+      "unknowing": 0.0
+    },
+    "unknowing": {
+      "fear": 0.0,
+      "worship": 0.0,
+      "deny": 0.0,
+      "unknowing": 0.0
+    }
+  },
+  "path_land": {
+    "attunement": {
+      "alpine_meadow": "meadow",
+      "permafrost": "meadow",
+      "tundra": "meadow"
+    },
+    "mechanism": {
+      "alpine_meadow": "temperate_forest",
+      "permafrost": "temperate_forest",
+      "tundra": "temperate_forest"
+    },
+    "handcraft": {
+      "alpine_meadow": "temperate_forest",
+      "permafrost": "temperate_forest",
+      "tundra": "temperate_forest"
+    },
+    "forgecraft": {
+      "alpine_meadow": "temperate_forest",
+      "permafrost": "temperate_forest",
+      "tundra": "temperate_forest"
+    },
+    "tidecraft": {
+      "alpine_meadow": "temperate_forest",
+      "permafrost": "temperate_forest",
+      "tundra": "temperate_forest",
+      "desert_scrub": "mediterranean",
+      "cold_desert": "tundra"
+    },
+    "ledgercraft": {
+      "alpine_meadow": "temperate_forest",
+      "permafrost": "temperate_forest",
+      "tundra": "temperate_forest"
+    },
+    "whispercraft": {
+      "alpine_meadow": "temperate_forest",
+      "permafrost": "temperate_forest",
+      "tundra": "temperate_forest"
+    },
+    "wilding": {
+      "alpine_meadow": "meadow",
+      "permafrost": "meadow",
+      "tundra": "meadow",
+      "taiga": "meadow"
+    },
+    "physic": {
+      "alpine_meadow": "temperate_forest",
+      "permafrost": "temperate_forest",
+      "tundra": "temperate_forest"
+    },
+    "gravecraft": {
+      "alpine_meadow": "temperate_forest",
+      "permafrost": "temperate_forest",
+      "tundra": "temperate_forest"
+    },
+    "resonance": {
+      "alpine_meadow": "temperate_forest",
+      "permafrost": "temperate_forest",
+      "tundra": "temperate_forest"
+    },
+    "transmutation": {
+      "alpine_meadow": "temperate_forest",
+      "permafrost": "temperate_forest",
+      "tundra": "temperate_forest"
+    },
+    "waykeeping": {
+      "alpine_meadow": "temperate_forest",
+      "permafrost": "temperate_forest",
+      "tundra": "temperate_forest"
+    },
+    "reclamation": {
+      "alpine_meadow": "temperate_forest",
+      "permafrost": "temperate_forest",
+      "tundra": "temperate_forest",
+      "bog": "meadow",
+      "swamp": "fen"
+    },
+    "dreamcraft": {
+      "alpine_meadow": "temperate_forest",
+      "permafrost": "temperate_forest",
+      "tundra": "temperate_forest"
+    }
+  },
+  "path_harvest": {
+    "handcraft": 1.3,
+    "attunement": 1.2,
+    "mechanism": 1.1,
+    "forgecraft": 1.1,
+    "tidecraft": 1.3,
+    "ledgercraft": 1.1,
+    "whispercraft": 1.1,
+    "wilding": 1.2,
+    "physic": 1.2,
+    "gravecraft": 1.1,
+    "resonance": 1.15,
+    "transmutation": 1.15,
+    "waykeeping": 1.15,
+    "reclamation": 1.35,
+    "dreamcraft": 1.1
+  },
+  "path_steadiness": {
+    "handcraft": 0.5,
+    "attunement": 0.7,
+    "mechanism": 0.3,
+    "forgecraft": 0.6,
+    "tidecraft": 0.4,
+    "ledgercraft": 0.5,
+    "whispercraft": 0.7,
+    "wilding": 0.6,
+    "physic": 0.6,
+    "gravecraft": 0.7,
+    "resonance": 0.6,
+    "transmutation": 0.5,
+    "waykeeping": 0.5,
+    "reclamation": 0.6,
+    "dreamcraft": 0.7
+  },
+  "path_names": {},
+  "relations": [
+    [
+      -1.0,
+      "hostile"
+    ],
+    [
+      -0.6,
+      "distrustful"
+    ],
+    [
+      -0.3,
+      "wary"
+    ],
+    [
+      0.0,
+      "neutral"
+    ],
+    [
+      0.5,
+      "friendly"
+    ],
+    [
+      0.8,
+      "allied"
+    ]
+  ],
+  "default_faction": {
+    "path": "handcraft",
+    "planning": 0.5,
+    "risk": 0.5,
+    "greed": 0.5
+  }
+}

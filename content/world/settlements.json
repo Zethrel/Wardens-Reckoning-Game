@@ -1,5 +1,5 @@
 {
-  "about": "Settlements (game step 63): the generator's north/settlement_settings.py. Every cell of land is scored from 0 to 1 by five parts (fresh water near, the food its biome grows, a comfortable temperature, flat land, the coast near), weighted by 'site_weights'. The best sites, at least 'min_site_score' and 'min_distance' cells of a 256 map apart, are taken, at most 'max_settlements' in a small world (more by area). Each takes the land it reaches most cheaply: a step costs 1, plus 'border_height_cost' times the height above the sea (0 at the shore, 1 at the highest peak), plus 'border_river_cost' across a river, so borders follow ridges and rivers. Its land's food ('biome_food', 'default_food' for a biome not listed) times 'people_per_food' is how many it can feed; a new settlement holds 40 to 90 % of that. 'comfortable_temperature' is the warmth people like (degrees).",
+  "about": "Settlements (game step 63): the generator's north/settlement_settings.py. Every cell of land is scored from 0 to 1 by five parts (fresh water near, the food its biome grows, a comfortable temperature, flat land, the coast near), weighted by 'site_weights'. The best sites, at least 'min_site_score' and 'min_distance' cells of a 256 map apart, are taken, at most 'max_settlements' in a small world (more by area). Each takes the land it reaches most cheaply: a step costs 1, plus 'border_height_cost' times the height above the sea (0 at the shore, 1 at the highest peak), plus 'border_river_cost' across a river, so borders follow ridges and rivers. Its land's food ('biome_food', 'default_food' for a biome not listed) times 'people_per_food' is how many it can feed; a new settlement holds 40 to 90 % of that. 'comfortable_temperature' is the warmth people like (degrees). A people may have tastes of its own: 'people_sites' gives its own site weights (with three more parts it may look for: 'high_ground', 'near_metal' and 'away_from_others') and how many 'extra' settlements it founds at the start; 'people_food' how much food each biome grows for it.",
   "site_weights": {
     "fresh_water": 2,
     "food": 3,
@@ -41,5 +41,106 @@
   "border_height_cost": 4,
   "border_river_cost": 3,
   "min_site_score": 0.4,
-  "people_per_food": 40
+  "people_per_food": 40,
+  "people_sites": {
+    "human": {
+      "weights": {
+        "fresh_water": 2,
+        "food": 3,
+        "away_from_others": 1
+      },
+      "extra": 10
+    },
+    "elf": {
+      "weights": {
+        "high_ground": 3,
+        "near_metal": 2,
+        "fresh_water": 1,
+        "food": 1
+      },
+      "extra": 10
+    },
+    "gnome": {
+      "weights": {
+        "fresh_water": 1,
+        "food": 2,
+        "away_from_others": 3
+      },
+      "extra": 10
+    }
+  },
+  "people_food": {
+    "human": {
+      "glacier": 0.0,
+      "ice_field": 0.0,
+      "permafrost": 0.15,
+      "bog": 0.35,
+      "tundra": 0.1,
+      "fen": 0.5,
+      "marsh": 0.6,
+      "swamp": 0.5,
+      "cold_desert": 0.15,
+      "desert": 0.15,
+      "desert_scrub": 0.25,
+      "alpine_meadow": 0.35,
+      "taiga": 0.25,
+      "veldt": 0.7,
+      "prairie": 0.8,
+      "temperate_rainforest": 0.35,
+      "meadow": 0.85,
+      "temperate_forest": 0.5,
+      "mediterranean": 0.75,
+      "savanna": 0.65,
+      "rainforest": 0.35,
+      "monsoon_forest": 0.5
+    },
+    "elf": {
+      "glacier": 0.0,
+      "ice_field": 0.0,
+      "permafrost": 0.35,
+      "bog": 0.25,
+      "tundra": 0.1,
+      "fen": 0.4,
+      "marsh": 0.5,
+      "swamp": 0.4,
+      "cold_desert": 0.15,
+      "desert": 0.15,
+      "desert_scrub": 0.25,
+      "alpine_meadow": 0.55,
+      "taiga": 0.25,
+      "veldt": 0.5,
+      "prairie": 0.6,
+      "temperate_rainforest": 0.35,
+      "meadow": 0.65,
+      "temperate_forest": 0.5,
+      "mediterranean": 0.65,
+      "savanna": 0.45,
+      "rainforest": 0.25,
+      "monsoon_forest": 0.4
+    },
+    "gnome": {
+      "glacier": 0.0,
+      "ice_field": 0.0,
+      "permafrost": 0.35,
+      "bog": 0.15,
+      "tundra": 0.1,
+      "fen": 0.3,
+      "marsh": 0.4,
+      "swamp": 0.3,
+      "cold_desert": 0.15,
+      "desert": 0.15,
+      "desert_scrub": 0.25,
+      "alpine_meadow": 0.55,
+      "taiga": 0.05,
+      "veldt": 0.5,
+      "prairie": 0.5,
+      "temperate_rainforest": 0.15,
+      "meadow": 0.55,
+      "temperate_forest": 0.3,
+      "mediterranean": 0.65,
+      "savanna": 0.45,
+      "rainforest": 0.25,
+      "monsoon_forest": 0.4
+    }
+  }
 }
