@@ -157,7 +157,7 @@ public static class WorldFile
             foreach (var (x, y) in water.Lakes[n])
                 lakeKind[y, x] = kind;
         }
-        var (holders, farms) = MapHolders(made);
+        var (holders, farms) = (made.Map.Holders, made.Map.Farms);
         int[] Flat(Func<int, int, int> f)
         {
             var values = new int[size * size];
@@ -177,25 +177,6 @@ public static class WorldFile
             ["coasts"] = Flat((x, y) => made.Coasts.Kind[y, x]),
             ["landforms"] = Flat((x, y) => made.Landforms.Kind[y, x]),
         };
-    }
-
-    /// <summary>Who holds each map cell, and which settlement farms it (-1: none). On a map no finer than the history's
-    /// grid these are the history's own; on a finer one, for now, each region's (step 64b puts them on the map with
-    /// bent borders, as the generator's coarse.FineView does).</summary>
-    static (int[,] Holders, int[,] Farms) MapHolders(MadeWorld made)
-    {
-        int f = made.Land.Factor, size = made.Size;
-        var holders = new int[size, size];
-        var farms = new int[size, size];
-        int rows = made.Folk.CultureOf.GetLength(0), columns = made.Folk.CultureOf.GetLength(1);
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                int ry = Math.Min(y / f, rows - 1), rx = Math.Min(x / f, columns - 1);
-                holders[y, x] = made.Folk.CultureOf[ry, rx];
-                farms[y, x] = made.Settled.Owner[ry, rx];
-            }
-        return (holders, farms);
     }
 
     // --- world.json -------------------------------------------------------------
@@ -229,18 +210,18 @@ public static class WorldFile
             ["factions"] = new JsonArray(powers.Factions.Select(f => (JsonNode?)FactionData(f)).ToArray()),
             ["settlements"] = new JsonArray(places.Select((p, i) => (JsonNode?)new JsonObject
             {
-                ["x"] = p.X, ["y"] = p.Y, ["score"] = N(p.Score), ["land"] = p.Land, ["food"] = N(p.Food), ["capacity"] = p.Capacity,
+                ["x"] = made.Map.Towns[i].X, ["y"] = made.Map.Towns[i].Y, ["score"] = N(p.Score), ["land"] = p.Land, ["food"] = N(p.Food), ["capacity"] = p.Capacity,
                 ["population"] = p.Population, ["ruined"] = p.Ruined, ["peak"] = p.Population, ["name"] = p.Name,
                 ["culture"] = N(p.Culture), ["origin"] = N(p.Culture), ["conquered_in"] = null, ["founded_from"] = null, ["index"] = i,
             }).ToArray()),
-            ["routes"] = new JsonArray(made.Routes.Select(r => (JsonNode?)new JsonObject
+            ["routes"] = new JsonArray(made.Routes.Select((r, i) => (JsonNode?)new JsonObject
             {
                 ["a"] = r.A, ["b"] = r.B, ["cost"] = N(r.Cost),
-                ["cells"] = new JsonArray(r.Cells.Select(c => (JsonNode?)Cell(c.X, c.Y)).ToArray()),
+                ["cells"] = new JsonArray(made.Map.Routes[i].Select(c => (JsonNode?)Cell(c.X, c.Y)).ToArray()),
             }).ToArray()),
-            ["mines"] = new JsonArray(powers.Deposits.Select(d => (JsonNode?)new JsonObject
+            ["mines"] = new JsonArray(powers.Deposits.Select((d, i) => (JsonNode?)new JsonObject
             {
-                ["x"] = d.X, ["y"] = d.Y, ["metal"] = N(d.Metal), ["owner"] = N(d.Owner < 0 ? null : d.Owner), ["name"] = d.Name,
+                ["x"] = made.Map.Mines[i].X, ["y"] = made.Map.Mines[i].Y, ["metal"] = N(d.Metal), ["owner"] = N(d.Owner < 0 ? null : d.Owner), ["name"] = d.Name,
                 ["first"] = N(d.First),
             }).ToArray()),
             ["volcanoes"] = new JsonArray(made.Shape.Volcanoes.Select(v => (JsonNode?)new JsonObject
@@ -259,7 +240,7 @@ public static class WorldFile
                 }).ToArray()),
             },
             ["landforms"] = new JsonObject { ["mesas"] = Features(made.Landforms.Mesas), ["canyons"] = Features(made.Landforms.Canyons) },
-            ["places"] = new JsonArray(folk.Places.Select(p => (JsonNode?)Place(p)).ToArray()),
+            ["places"] = new JsonArray(folk.Places.Select((p, i) => (JsonNode?)Place(p, made.Map.Places[i])).ToArray()),
             ["wars"] = new JsonArray(),
             ["alliances"] = new JsonArray(),
             ["rituals"] = new JsonArray(),
@@ -309,9 +290,9 @@ public static class WorldFile
     static JsonArray Sites(IEnumerable<Site> found) =>
         new(found.Select(s => (JsonNode?)new JsonObject { ["x"] = s.X, ["y"] = s.Y, ["kind"] = s.Kind }).ToArray());
 
-    static JsonObject Place(NamedPlace p) => new()
+    static JsonObject Place(NamedPlace p, (int X, int Y) at) => new()
     {
-        ["kind"] = p.Kind, ["name"] = p.Name, ["x"] = p.X, ["y"] = p.Y, ["culture"] = p.Culture, ["size"] = N(p.Size),
+        ["kind"] = p.Kind, ["name"] = p.Name, ["x"] = at.X, ["y"] = at.Y, ["culture"] = p.Culture, ["size"] = N(p.Size),
         ["since"] = p.Since, ["gone"] = N(p.Gone), ["note"] = p.Note,
     };
 

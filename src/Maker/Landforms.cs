@@ -29,7 +29,7 @@ public static class Landforms
 
     /// <summary>a // b as NumPy works it out (from the remainder, then rounded), so a height on a step's very edge
     /// lands on the same step as in the generator.</summary>
-    static double FloorDivide(double a, double b)
+    internal static double FloorDivide(double a, double b)
     {
         double mod = a % b;                          // C#'s % on doubles is C's fmod: exact
         double div = (a - mod) / b;

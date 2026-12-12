@@ -26,6 +26,11 @@ public sealed record WorldRules(PlateRules Plates, ClimateRules Climate, LakeRul
 /// plates, the first factions, the deposits' sizes), to compare the rest with it.</summary>
 public sealed record Given(IReadOnlyList<Starter>? Starters = null, IReadOnlyList<double>? DepositSizes = null, Shape? Shape = null);
 
+/// <summary>What the history's world holds, on the map's cells: the towns, mines and named places, the routes' cells, and
+/// who holds and farms each map cell (-1: no one). The history's own grid, when the map is no finer.</summary>
+public sealed record OnMap(List<(int X, int Y)> Towns, List<(int X, int Y)> Mines, List<(int X, int Y)> Places,
+                           List<List<(int X, int Y)>> Routes, int[,] Holders, int[,] Farms);
+
 /// <summary>A world as the maker made it, before its history: the map (every cell) and the history's world (region by
 /// region; the map itself when it is no finer).</summary>
 public sealed class MadeWorld
@@ -56,6 +61,8 @@ public sealed class MadeWorld
     public required int[,] TravelKind { get; init; }
     public required double[,] TravelCost { get; init; }
     public required List<Route> Routes { get; init; }
+    /// <summary>The history's world on the map's cells.</summary>
+    public required OnMap Map { get; init; }
     /// <summary>Every people's own site score the start worked out, by people and path.</summary>
     public required IReadOnlyDictionary<(int People, string? Path), double[,]> TasteScores { get; init; }
     /// <summary>How wide the world is in world units, and its area.</summary>
@@ -126,13 +133,57 @@ public static class WorldMaker
         var powers = Factions.Build(land.Heights, land.Water, settled, folk, SeaLevel, rules.Factions, rules.Races, deposits);
         var (kind, cost) = Routes.TravelCosts(land.Water, settled, rules.Lakes.RiverFlow);
         var routes = Routes.Build(settled.Settlements, cost);
+        var onMap = f > 1 ? PutOnMap(f, h, made, temperature, biomes, rules, seed, cell, settled, folk, powers, routes)
+                          : new OnMap(settled.Settlements.Select(p => (p.X, p.Y)).ToList(), powers.Deposits.Select(d => (d.X, d.Y)).ToList(),
+                                      folk.Places.Select(p => (p.X, p.Y)).ToList(), routes.Select(r => r.Cells.ToList()).ToList(),
+                                      folk.CultureOf, settled.Owner);
         return new MadeWorld
         {
             Seed = seed, WorldSize = world, Size = size, SeaLevel = SeaLevel, Rules = rules, Shape = shape, Heights = h, Water = made,
             Temperature = temperature, Rainfall = rainfall, Biomes = biomes, Fjords = fjords, Deltas = deltas, Landforms = forms,
             Coasts = shores, Geology = rocks, Homelands = homelands, Land = land, Settled = settled, NearPlaces = near, Folk = folk,
             Powers = powers, Extras = extras, TravelKind = kind, TravelCost = cost, Routes = routes,
-            TasteScores = likes.Scores,
+            TasteScores = likes.Scores, Map = onMap,
         };
+    }
+
+    /// <summary>
+    /// A whole world: made (Make), written into `folder` at year 0 (WorldFile), read back as the game reads an export,
+    /// its year 0 set up (Sim's HistoryStart) and `years` years of history run by the game's own history (Sim's
+    /// YearCore), with `historySeed` for the history's dice. `progress`, if given, hears each year as it is done.
+    /// </summary>
+    public static Sim.Game MakeWithHistory(long seed, long historySeed, int size, string world, int years, WorldRules rules,
+                                           string folder, Action<int>? progress = null, Given? given = null)
+    {
+        var made = Make(seed, size, world, rules, given);
+        WorldFile.Write(made, historySeed, folder);
+        var game = new Sim.Game(World.ExportedWorld.Read(folder), historySeed);
+        Sim.HistoryStart.Begin(game);
+        for (int year = 1; year <= years; year++)
+        {
+            Sim.YearCore.RunYear(game);
+            progress?.Invoke(year);
+        }
+        return game;
+    }
+
+    /// <summary>The history's world put on the map's cells (FineView), in the generator's order: the towns first (each
+    /// takes its region's best site not yet taken), then who holds and farms each cell, the named places, the mines and
+    /// the routes.</summary>
+    static OnMap PutOnMap(int f, double[,] h, WaterMap made, double[,] temperature, int[,] biomes, WorldRules rules, long seed,
+                          double cell, Settled settled, PeopleMap folk, Powers powers, List<Route> routes)
+    {
+        var (scores, _) = Settlements.SiteScores(h, made, temperature, biomes, rules.Biomes, SeaLevel, rules.Climate.PeakHeightMetres,
+                                                 rules.Settlements);
+        var lakes = made.Lakes.SelectMany(l => l).OrderBy(p => p).ToList();
+        var view = new FineView(f, made.Ocean, scores, Peoples.RiverMouths(made, rules.Lakes.RiverFlow).Select(m => (m.X, m.Y)),
+                                lakes, cell, seed, h);
+        var towns = settled.Settlements.Select(p => view.Town(p.X, p.Y)).ToList();
+        var farms = view.Holders(settled.Owner);
+        var holders = view.Holders(folk.CultureOf);
+        var places = folk.Places.Select(view.Place).ToList();
+        var mines = powers.Deposits.Select(d => view.Land(d.X, d.Y)).ToList();
+        var paths = routes.Select(r => view.Path(r.Cells)).ToList();
+        return new OnMap(towns, mines, places, paths, holders, farms);
     }
 }

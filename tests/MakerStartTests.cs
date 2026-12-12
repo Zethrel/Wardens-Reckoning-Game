@@ -21,20 +21,24 @@ public class MakerStartTests
         Given_["starters"]!.AsArray().Select(s => new Starter((string)s![0]!, (int)s[1]!, (int)s[2]!, (int)s[3]!)).ToList(),
         Given_["deposit_sizes"]!.AsArray().Select(v => v!.GetValue<double>()).ToList(), GivenShape())));
 
-    static byte[] Bytes(string name)
+    static byte[] Bytes(string name) => Bytes(Folder, name);
+
+    internal static byte[] Bytes(string folder, string name)
     {
-        using var file = File.OpenRead(Path.Combine(Folder, name));
+        using var file = File.OpenRead(Path.Combine(folder, name));
         using var unzipped = new GZipStream(file, CompressionMode.Decompress);
         using var bytes = new MemoryStream();
         unzipped.CopyTo(bytes);
         return bytes.ToArray();
     }
 
+    static Shape GivenShape() => GivenShape(Folder, Given_);
+
     /// <summary>The generator's land, as its plates shaped it (the plates are its dice).</summary>
-    static Shape GivenShape()
+    internal static Shape GivenShape(string folder, JsonNode given)
     {
-        var b = Bytes("heights.f64.gz");
-        var faults = Bytes("faults.u1.gz");
+        var b = Bytes(folder, "heights.f64.gz");
+        var faults = Bytes(folder, "faults.u1.gz");
         int n = (int)Math.Sqrt(faults.Length);
         var heights = new double[n, n];
         var faultGrid = new bool[n, n];
@@ -47,15 +51,17 @@ public class MakerStartTests
         var none = new double[0, 0];
         return new Shape
         {
-            Heights = heights, Faults = faultGrid, Cell = (double)Given_["cell"]!,
-            Volcanoes = Given_["volcanoes"]!.AsArray().Select(v => new Volcano((int)v![0]!, (int)v[1]!, (string)v[2]!, (string)v[3]!, (bool)v[4]!)).ToList(),
+            Heights = heights, Faults = faultGrid, Cell = (double)given["cell"]!,
+            Volcanoes = given["volcanoes"]!.AsArray().Select(v => new Volcano((int)v![0]!, (int)v[1]!, (string)v[2]!, (string)v[3]!, (bool)v[4]!)).ToList(),
             Plate = empty, Other = empty, Gap = none, Push = none, Slide = none, Crust = none, Plates = new List<Plate>(),
         };
     }
 
-    static JsonObject Load()
+    static JsonObject Load() => Load(Folder);
+
+    internal static JsonObject Load(string folder)
     {
-        using var file = File.OpenRead(Path.Combine(Folder, "world.json.gz"));
+        using var file = File.OpenRead(Path.Combine(folder, "world.json.gz"));
         using var unzipped = new GZipStream(file, CompressionMode.Decompress);
         return JsonNode.Parse(unzipped)!.AsObject();
     }
