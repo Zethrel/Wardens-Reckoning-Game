@@ -92,4 +92,18 @@ public class MapPilotTests
         Pictures.ReliefInto(rgba, World, hide: (x, y) => true);
         Assert.All(Enumerable.Range(0, size * size), i => Assert.Equal(255, rgba[i * 4]));
     }
+
+    [Fact]
+    public void The_broad_kind_is_read_from_the_biome_the_cell_has()
+    {
+        // The biomes grid holds 0 for none, else 1 + the biome's place in the list (the generator's export-format.md):
+        // the broad map reads the right name (step 59c: it was one place off).
+        var biomes = World.Grid("biomes").Values;
+        var water = World.Grid("water").Values;
+        var names = World.Data["biomes"]!.AsArray().Select(b => (string)b!).ToList();
+        var broad = Pictures.BroadMap(World);
+        for (int i = 0; i < biomes.Length; i++)
+            if (water[i] == 0 && biomes[i] > 0 && broad[i] != Pictures.Broad.Mountain)
+                Assert.Equal(Pictures.BroadOf(names[biomes[i] - 1]), broad[i]);
+    }
 }

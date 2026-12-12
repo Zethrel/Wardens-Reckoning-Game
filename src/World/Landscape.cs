@@ -135,7 +135,7 @@ public static class Landscape
             for (int i = 0; i < landKind.Length; i++)
                 if (water[i] == 0 || water[i] == 3)
                 {
-                    landKind[i] = Pictures.BroadOf(biomes[i] >= 0 && biomes[i] < names.Count ? names[biomes[i]] : "");
+                    landKind[i] = Pictures.BroadOf(biomes[i] > 0 && biomes[i] - 1 < names.Count ? names[biomes[i] - 1] : "");  // 0 none, else 1 + its place
                     known[i] = true;
                 }
             // Water cells take the kind of land beside them (so land painted a little into a water cell along a curved

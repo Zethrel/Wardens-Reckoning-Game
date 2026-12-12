@@ -124,7 +124,7 @@ public static class Pictures
                 1 => Broad.Sea,
                 2 or 3 => Broad.InlandWater,             // lakes (salt ones too: from afar a lake is a lake) and rivers
                 _ when above >= MountainHeight => Broad.Mountain,
-                _ => BroadOf(biomes[i] >= 0 && biomes[i] < names.Count ? names[biomes[i]] : ""),
+                _ => BroadOf(biomes[i] > 0 && biomes[i] - 1 < names.Count ? names[biomes[i] - 1] : ""),   // 0 none, else 1 + its place
             };
         }
         return result;
