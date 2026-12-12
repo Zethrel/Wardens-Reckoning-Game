@@ -428,7 +428,7 @@ public static class Splits
     /// (and the same trait of its values and nature) moved by up to TRAIT_SPREAD, another belief with BELIEF_CHANCE,
     /// another government with GOVERNMENT_CHANCE. A path of its own (OFFSHOOT_CHANCE) is not in the game yet (lesson 7).
     /// </summary>
-    static void Vary(Game game, FactionNow child, int year, List<GameEvent> told)
+    internal static void Vary(Game game, FactionNow child, int year, List<GameEvent> told)
     {
         var settings = game.Settings;
         var dice = game.DiceFor("newcomers");
@@ -479,7 +479,7 @@ public static class Splits
     /// set: one draw against STANCES' chances in order; it remembers every other faction by the stance's "memory"
     /// more (or less) kindly. Told after the split.
     /// </summary>
-    static void Settle(Game game, int child, int year, List<GameEvent> told)
+    internal static void Settle(Game game, int child, int year, List<GameEvent> told)
     {
         var stances = game.Settings.Stances;
         if (!game.Founders.Contains(child) || stances.Count == 0)

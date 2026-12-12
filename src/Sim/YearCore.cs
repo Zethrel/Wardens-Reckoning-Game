@@ -38,6 +38,8 @@ public static class YearCore
 
         // Who holds which paths and towns as the year begins (for learning at its end).
         var learningStart = Learning.Remember(game);
+        // Each town's people as the year begins, for the floor at its end (step 64c).
+        var peopleAtStart = EmptyWorld.Remember(game);
 
         // A new era, if the last is over (step 9c): its temper sets how often the happenings come.
         int firstEvent = game.Events.Count;
@@ -142,7 +144,8 @@ public static class YearCore
 
             // Ruin: no one left, or too few for too long.
             town.LowYears = population < settings.RuinPopulation ? town.LowYears + 1 : 0;
-            if (population < 1 || town.LowYears >= settings.RuinYears)
+            // (unless the floor spares it: the world would fall below its last people, step 64c)
+            if ((population < 1 || town.LowYears >= settings.RuinYears) && !EmptyWorld.Spared(game, i))
             {
                 town.Ruined = true;
                 if (town.Holder is int fell)
@@ -171,11 +174,14 @@ public static class YearCore
         Capitals.Mend(game, year);                  // a capital lost this year, before the splits measure from it
         Splits.Year(game, hardship, year);
         Migration.Year(game, year);
+        EmptyWorld.Newcomers(game, year);           // newcomers to an emptying world (step 64c)
         Drift.Year(game, year);
         Capitals.Mend(game, year, moving: true);    // and perhaps a capital moved
         Learning.Year(game, learningStart, deals, year);
         if (happening)                              // a big event may end the era early (step 9c)
             Happenings.EndYear(game, game.DiceFor("eras").Random, year, game.Events.Skip(firstEvent));
+
+        EmptyWorld.Floor(game, peopleAtStart, year);  // the last safety net (step 64c)
 
         Chronicle.YearEnds(game, year);             // an era ended: its notable events told (step 10)
 

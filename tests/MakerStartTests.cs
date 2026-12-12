@@ -143,7 +143,6 @@ public class MakerStartTests
         Assert.Equal(Canon(Export[key], names), Canon(Written.Value[key], names));
 
     [Theory]
-    [InlineData("settings")]
     [InlineData("memory")]
     [InlineData("words")]
     [InlineData("history_columns")]
@@ -160,6 +159,19 @@ public class MakerStartTests
     [InlineData("drift_targets")]
     public void The_continuation_is_the_generators(string key) =>
         Assert.Equal(Canon(Export["continue"]![key]), Canon(Written.Value["continue"]![key]));
+
+    [Fact]
+    public void The_settings_are_the_generators_and_the_games_own_empty_world()
+    {
+        // Step 64c: the game adds what the generator has not got (Review 65 K12): the module for newcomers and the
+        // floor, and the chronicle's two kinds of entry for them.
+        var mine = Written.Value["continue"]!["settings"]!.DeepClone().AsObject();
+        Assert.True(mine.Remove("empty_world"));
+        foreach (string part in new[] { "NOTABLE", "TEMPLATES" })
+            foreach (string kind in new[] { "newcomers_came", "held_on" })
+                Assert.True(mine["chronicle"]![part]!.AsObject().Remove(kind), part + " " + kind);
+        Assert.Equal(Canon(Export["continue"]!["settings"]), Canon(mine));
+    }
 
     [Fact]
     public void The_towns_carry_the_generators_people_sizes_and_what_they_are_near()

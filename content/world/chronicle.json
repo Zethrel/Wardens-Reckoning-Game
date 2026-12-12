@@ -37,7 +37,9 @@
     "path_forgotten": 1,
     "hybrid_unlocked": 3,
     "new_capital": 2,
-    "capital_moved": 2
+    "capital_moved": 2,
+    "held_on": 2,
+    "newcomers_came": 3
   },
   "repeat_fade": 0.5,
   "templates": {
@@ -140,6 +142,14 @@
     ],
     "capital_moved": [
       "In {year}, the {faction} moved their seat of power from {old} to {place}."
+    ],
+    "held_on": [
+      "In {year}, with the world nearly empty, the last people of {place} held on.",
+      "In {year}, {place} did not fall: its people held on when so few were left anywhere."
+    ],
+    "newcomers_came": [
+      "In {year}, newcomers came {how} and settled the ruins of {places}: the {faction}, ruled by {ruler}.",
+      "In {year}, when the land stood nearly empty, the {faction} came {how} and made their homes in the ruins of {places}."
     ]
   },
   "title": "World {seed}"

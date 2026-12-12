@@ -149,6 +149,11 @@ public sealed class GameSettings
                                IReadOnlyDictionary<string, double> Traits);
     public IReadOnlyDictionary<string, Start> Starts { get; }
 
+    /// <summary>Newcomers to an emptying world and the floor (game step 64c, library Review 65 K12), from the world's
+    /// empty_world.json. Null when the world has none (a world the generator made): then nothing comes and nothing is
+    /// spared, and the years play out as the generator's.</summary>
+    public EmptyWorldRules? EmptyWorld { get; }
+
     /// <summary>Feeding by tastes (tastes.py): settlement_settings.py BIOME_FOOD, DEFAULT_FOOD, PEOPLE_PER_FOOD and
     /// PEOPLE_FOOD (a people's own food by biome); trade_settings.py GOODS' "biomes" (what a biome yields of each good,
     /// in the order of GOODS) and PEOPLE_GOODS; faction_settings.py PATH_LAND (the biome a path farms another as).</summary>
@@ -842,6 +847,7 @@ public sealed class GameSettings
         PathAbilities = factions["PATHS"]!.AsObject().ToDictionary(p => p.Key, p => (IReadOnlySet<string>)p.Value!.AsObject()
             .Where(a => a.Value is JsonValue v && v.TryGetValue(out bool yes) && yes).Select(a => a.Key).ToHashSet());
 
+        EmptyWorld = settings["empty_world"] is JsonObject emptying ? EmptyWorldRules.Read(emptying) : null;
         var learning = settings["learning"] as JsonObject ?? new JsonObject();
         PathsAsSkills = (bool?)learning["PATHS_AS_SKILLS"] ?? false;
         StartPaths = learning["START_PATHS"] is JsonObject startPaths

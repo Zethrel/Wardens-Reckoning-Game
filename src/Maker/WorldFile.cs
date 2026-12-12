@@ -25,7 +25,8 @@ public static class WorldFile
     public static readonly (string Module, string File)[] Modules =
     {
         ("attunement", "attunement.json"), ("chokepoints", "chokepoints.json"), ("chronicle", "chronicle.json"),
-        ("death", "death.json"), ("factions", "factions.json"), ("happenings", "happenings.json"), ("history", "history.json"),
+        ("death", "death.json"), ("empty_world", "empty_world.json"), ("factions", "factions.json"),
+        ("happenings", "happenings.json"), ("history", "history.json"),
         ("leaders", "leaders.json"), ("learning", "learning.json"), ("migration", "migration.json"),
         ("settlement", "settlements.json"), ("splits", "splits.json"), ("threats", "threats.json"), ("trade", "trade.json"),
         ("war", "war.json"),

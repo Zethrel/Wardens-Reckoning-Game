@@ -1,0 +1,10 @@
+{
+  "about": "Newcomers to an emptying world, and the floor (game step 64c, library Review 65 K12; src/Sim/EmptyWorld.cs). The game's own: the generator has no such settings, so a world it made gets neither. First values, to tweak. empty_share: below this share of its people at the start, the world counts as emptying. most_chance: the chance a year that newcomers come when no one is left (it grows from 0 at the empty_share line). most_towns: how many ruins a band may settle beyond its first (1 + emptiness x most_towns, rounded down): with 3, up to three more, four in all, and four only when no one is left; fewer if fewer ruins lie within reach. people: settlers in each ruin. reach: how far the band's ruins may lie from the first, in cells of a history grid 256 wide. quiet_years: at least this many years between two bands. floor: below this many people the year's losses stop (0 turns it off).",
+  "empty_share": 0.25,
+  "most_chance": 0.5,
+  "most_towns": 3,
+  "people": 800,
+  "reach": 40,
+  "quiet_years": 10,
+  "floor": 1000
+}
