@@ -56,6 +56,9 @@ public static class Settings
     public static bool MapPainted { get; set; } = true;
     public static bool MapGrid { get; set; }
 
+    /// <summary>Who holds the land, over the painted map (step 59d): border lines and a faint tint; P on the map.</summary>
+    public static bool MapPolitics { get; set; } = true;
+
     /// <summary>The relief shading on the world map (step 59b), R on the map. On by default.</summary>
     public static bool MapRelief { get; set; } = true;
 
@@ -120,6 +123,7 @@ public static class Settings
         MapRelief = config.GetValue("map", "relief", true).AsBool();
         MapPainted = config.GetValue("map", "painted", true).AsBool();
         MapGrid = config.GetValue("map", "grid", false).AsBool();
+        MapPolitics = config.GetValue("map", "politics", true).AsBool();
         MapOpenZoom = Math.Clamp(config.GetValue("map", "open_zoom", 32).AsInt32(), 16, 96);
         YearsPerSecond = Math.Clamp(config.GetValue("game", "years_per_second", 2.0).AsDouble(), 0.5, 20);
         InterfaceSize = Math.Clamp(config.GetValue("display", "interface_size", 1.0).AsDouble(), 0.75, 2);
@@ -148,6 +152,7 @@ public static class Settings
         config.SetValue("map", "relief", MapRelief);
         config.SetValue("map", "painted", MapPainted);
         config.SetValue("map", "grid", MapGrid);
+        config.SetValue("map", "politics", MapPolitics);
         config.SetValue("map", "open_zoom", MapOpenZoom);
         config.SetValue("game", "years_per_second", YearsPerSecond);
         config.SetValue("display", "interface_size", InterfaceSize);

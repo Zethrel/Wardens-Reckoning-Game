@@ -58,6 +58,28 @@ public static class Pictures
         }
     }
 
+    /// <summary>Who holds each map cell in a year (step 59d), as the borders picture colours it: the faction's number,
+    /// or -1 for water and land no one holds. Written into `holders` (Size * Size), so the same array is reused.</summary>
+    public static void HoldersInto(int[] holders, ExportedWorld world, int[]? regions, bool[] land)
+    {
+        Array.Fill(holders, -1);
+        if (regions == null)
+            return;
+        int size = world.Size, factor = world.HistoryFactor;
+        for (int y = 0; y < size; y++)
+        {
+            int row = Math.Min(y / factor, world.BorderRows - 1) * world.BorderColumns;
+            for (int x = 0; x < size; x++)
+            {
+                if (!land[y * size + x])
+                    continue;
+                int holder = regions[row + Math.Min(x / factor, world.BorderColumns - 1)];
+                if (holder >= 0 && holder < world.Factions.Count)
+                    holders[y * size + x] = holder;
+            }
+        }
+    }
+
     /// <summary>Which map cells are land for the borders: the water grid's 0 (land) and 3 (river).</summary>
     public static bool[] Land(ExportedWorld world)
     {

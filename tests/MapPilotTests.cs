@@ -106,4 +106,25 @@ public class MapPilotTests
             if (water[i] == 0 && biomes[i] > 0 && broad[i] != Pictures.Broad.Mountain)
                 Assert.Equal(Pictures.BroadOf(names[biomes[i] - 1]), broad[i]);
     }
+
+    [Fact]
+    public void Holders_match_the_borders_picture()
+    {
+        // Step 59d: the painted map's border lines follow the same holders as the borders picture: a cell is coloured
+        // in the picture exactly when it has a holder, in that holder's colour.
+        int size = World.Size;
+        var land = Pictures.Land(World);
+        var regions = World.Borders(World.Years);
+        var holders = new int[size * size];
+        var rgba = new byte[size * size * 4];
+        Pictures.HoldersInto(holders, World, regions, land);
+        Pictures.BordersInto(rgba, World, regions, land, 200);
+        Assert.Contains(holders, h => h >= 0);
+        for (int i = 0; i < holders.Length; i++)
+        {
+            Assert.Equal(holders[i] >= 0 ? 200 : 0, rgba[i * 4 + 3]);
+            if (holders[i] >= 0)
+                Assert.Equal(World.Factions[holders[i]].Red, rgba[i * 4]);
+        }
+    }
 }

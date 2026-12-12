@@ -98,7 +98,7 @@ public partial class MapScreen : Node
     public Func<int>? SeenVersion { get; init; }
 
     // The map pilot's lines in the legend (step 59): which cells and which fog are shown, and the keys that switch them.
-    Label? pilotView, pilotGrid, pilotCells, pilotFog, pilotRelief;
+    Label? pilotView, pilotGrid, pilotPolitics, pilotCells, pilotFog, pilotRelief;
 
     // The pilot's two switches (library Review 65 L8): T for the cells, F for the fog; kept in the settings.
     void SwitchPilot(bool cells)
@@ -120,6 +120,11 @@ public partial class MapScreen : Node
         {
             pilotGrid.Visible = painted;
             pilotGrid.Text = "G  Grid: " + (Settings.MapGrid ? "on" : "off");
+        }
+        if (pilotPolitics != null)
+        {
+            pilotPolitics.Visible = painted;
+            pilotPolitics.Text = "P  Who holds the land: " + (Settings.MapPolitics ? "on" : "off");
         }
         if (pilotCells != null)
             pilotCells.Visible = !painted;
@@ -413,7 +418,8 @@ public partial class MapScreen : Node
         frame.AddChild(view);
         map = new MapView(world) { Hidden = !whole, Sites = back == null, Home = home, Destinations = Destinations, Parties = Parties, LeftCamps = LeftCamps, PickingCell = Pick != null,
                            Pilot = back != null && home != null, Seen = Seen, SeenVersion = SeenVersion,
-                           Tiles = Settings.MapPilotTiles, Parchment = Settings.MapPilotParchment, Relief = Settings.MapRelief, Painted = Settings.MapPainted, Grid = Settings.MapGrid };
+                           Tiles = Settings.MapPilotTiles, Parchment = Settings.MapPilotParchment, Relief = Settings.MapRelief, Painted = Settings.MapPainted, Grid = Settings.MapGrid,
+                           Politics = Settings.MapPolitics };
         // A click on a cell (step 51a2, the maintainer's choice): a box with what is known of it. While picking, the box
         // has the button that picks it; without a Describe (no colony), a click picks at once, as before.
         // CellClicked comes only while picking (from the start, or on the open map, step 51a3), CellLooked otherwise.
@@ -635,12 +641,16 @@ public partial class MapScreen : Node
             return;
         }
         // The map pilot's switches (step 59), on a colony's world map.
-        if (map is { Pilot: true } && key.Keycode is Key.V or Key.G)
+        if (map is { Pilot: true } && key.Keycode is Key.V or Key.G or Key.P)
         {
             if (key.Keycode == Key.V)
                 map.Painted = Settings.MapPainted = !Settings.MapPainted;
-            else if (map.Painted)
+            else if (!map.Painted)
+            { }                                         // G and P belong to the painted map
+            else if (key.Keycode == Key.G)
                 map.Grid = Settings.MapGrid = !Settings.MapGrid;
+            else
+                map.Politics = Settings.MapPolitics = !Settings.MapPolitics;
             Settings.Save();
             ShowPilot();
             GetViewport().SetInputAsHandled();
@@ -905,6 +915,11 @@ public partial class MapScreen : Node
                 legend.AddChild(pilotView);
                 pilotGrid = Ledger.Label("", Ledger.Body);
                 legend.AddChild(pilotGrid);
+                if (!map!.Hidden)
+                {
+                    pilotPolitics = Ledger.Label("", Ledger.Body);
+                    legend.AddChild(pilotPolitics);
+                }
                 pilotCells = Ledger.Label("", Ledger.Body);
                 legend.AddChild(pilotCells);
                 if (Seen != null)

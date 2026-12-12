@@ -222,8 +222,23 @@ public partial class MapView : Node2D
     public bool Painted
     {
         get => painted;
-        set { painted = value; ShowLayers(); }
+        set { painted = value; ShowLayers(); if (borders != null) Redraw(); }
     }
+
+    /// <summary>Who holds the land over the painted map (step 59d): a faint tint and border lines; P on the map.</summary>
+    public bool Politics
+    {
+        get => politics;
+        set { politics = value; if (borders != null) Redraw(); }
+    }
+    bool politics = true;
+
+    // Who holds each cell this year (step 59d), for the painted map's border lines.
+    int[]? holders;
+
+    /// <summary>How strong the tint of who holds the land is over the painted map (step 59d): faint, so the land shows
+    /// through; the border lines carry the shapes. At most the Settings' border strength.</summary>
+    const int PaintedTint = 28;
     bool painted;
 
     /// <summary>The grid over the painted map (step 59c): G on the world map.</summary>
@@ -376,6 +391,8 @@ public partial class MapView : Node2D
             // The painted map has no squares; the grid only when asked for (G), from 8 pixels a cell.
             if (grid && pixelsPerCell >= 8)
                 DrawGrid(layer, toScreen, inverse, x0, y0, x1, y1);
+            if (politics && !Hidden && pixelsPerCell >= 3)
+                DrawBorderLines(layer, toScreen, inverse, x0, y0, x1, y1, pixelsPerCell);
         }
         else if (tiles && pixelsPerCell >= 12)
         {
@@ -396,6 +413,49 @@ public partial class MapView : Node2D
         }
         else if (!tiles && pixelsPerCell >= 8)
             DrawGrid(layer, toScreen, inverse, x0, y0, x1, y1);
+    }
+
+    // Who holds the land, as lines (step 59d): along every cell edge between land of two different holders, a line in
+    // each holder's colour on its own side, so a border reads as two colours side by side, whatever the zoom. Not
+    // along coasts, nor towards land no one holds (there the faint tint ends): those edges follow cells, and beside a
+    // curved coast they would draw boxes.
+    void DrawBorderLines(Node2D layer, Transform2D toScreen, Transform2D inverse, int x0, int y0, int x1, int y1, float pixelsPerCell)
+    {
+        if (holders == null)
+            return;
+        layer.DrawSetTransformMatrix(inverse);
+        float width = Math.Clamp(pixelsPerCell / 8f, 1.5f, 3f);
+        float inset = width / 2 / pixelsPerCell;        // half a line, in cells, so each colour stays on its own side
+        void Side(int holder, Vector2 a, Vector2 b)
+        {
+            if (holder < 0)
+                return;
+            var f = world.Factions[holder];
+            layer.DrawLine(toScreen * a, toScreen * b, new Color(f.Red / 255f, f.Green / 255f, f.Blue / 255f), width);
+        }
+        int size = world.Size;
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                int here = y * size + x;
+                if (!land[here])
+                    continue;
+                int h = holders[here];
+                // The edge to the east, and the edge to the south: each edge once.
+                if (h < 0)
+                    continue;
+                if (x + 1 < size && land[here + 1] && holders[here + 1] != h && holders[here + 1] >= 0)
+                {
+                    Side(h, new Vector2(x + 1 - inset, y), new Vector2(x + 1 - inset, y + 1));
+                    Side(holders[here + 1], new Vector2(x + 1 + inset, y), new Vector2(x + 1 + inset, y + 1));
+                }
+                if (y + 1 < size && land[here + size] && holders[here + size] != h && holders[here + size] >= 0)
+                {
+                    Side(h, new Vector2(x, y + 1 - inset), new Vector2(x + 1, y + 1 - inset));
+                    Side(holders[here + size], new Vector2(x, y + 1 + inset), new Vector2(x + 1, y + 1 + inset));
+                }
+            }
+        layer.DrawSetTransformMatrix(Transform2D.Identity);
     }
 
     // The grid in screen pixels, one pixel wide whatever the zoom: dark lines, faint enough not to hide the land.
@@ -597,7 +657,12 @@ public partial class MapView : Node2D
             townLayer?.QueueRedraw();
             return;
         }
-        Pictures.BordersInto(borderBytes, world, world.Borders(Year), land, (byte)Settings.BorderAlpha);
+        // Over the painted map (step 59d) a faint tint, or none when the political layer is off; the lines are drawn
+        // with the towns.
+        int alpha = !painted ? Settings.BorderAlpha : politics ? Math.Min(Settings.BorderAlpha, PaintedTint) : 0;
+        Pictures.BordersInto(borderBytes, world, world.Borders(Year), land, (byte)alpha);
+        holders ??= new int[world.Size * world.Size];
+        Pictures.HoldersInto(holders, world, world.Borders(Year), land);
         var image = Image.CreateFromData(world.Size, world.Size, false, Image.Format.Rgba8, borderBytes);
         if (borderTexture == null)
         {

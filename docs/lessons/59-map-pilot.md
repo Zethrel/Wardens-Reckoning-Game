@@ -138,6 +138,17 @@ shows meanwhile. When it is done, `Callable.From(...).CallDeferred()` hands the 
 the only one allowed to change what is on screen. The finished picture is kept per world, so opening the map again is
 instant.
 
+## Round four (step 59d): who holds the land, on the painted map
+
+Over the painted map the borders picture's solid squares hid the landscape. Now, over the painted map only, the
+picture is a faint tint (`PaintedTint`, 28 of 255), and `DrawBorderLines` draws a line along every cell edge between
+land of two different holders, one line in each holder's colour on its own side. **P** turns this political layer off
+and on. Lines are not drawn along coasts or towards land no one holds: those edges follow square cells, and beside a
+curved coast they would draw boxes.
+
+Each line is pushed half its width into its own cell (`inset`, in cells: the width in pixels divided by the pixels a
+cell), so the two colours lie side by side instead of on top of each other.
+
 ## Exercise
 
 1. In `src/World/Pictures.cs`, change `MountainHeight` from `0.3` to `0.2`.
