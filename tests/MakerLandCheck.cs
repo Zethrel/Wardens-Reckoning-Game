@@ -22,6 +22,8 @@ public sealed class LandCheck
     public static readonly CoastRules CoastRules_ = CoastRules.Read(Content("coasts.json"));
     public static readonly BiomeRules BiomeRules_ = BiomeRules.Read(Content("biomes.json"));
     public static readonly GeologyRules GeologyRules_ = GeologyRules.Read(Content("geology.json"));
+    public static readonly RaceRules RaceRules_ = RaceRules.Read(Content("races.json"));
+    public static readonly SettlementRules SettlementRules_ = SettlementRules.Read(Content("settlements.json"));
 
     public LandCheck(string folder)
     {
@@ -172,5 +174,21 @@ public sealed class LandCheck
                                  Climate_.PeakHeightMetres, GeologyRules_, Seed, (double)Meta["area"]!);
         Same("mines", Meta["mines"]!.AsArray().Select(s => $"{(int)s![0]!},{(int)s[1]!} {(string)s[2]!}"), rocks.Mines.Select(s => $"{s.X},{s.Y} {s.Kind}"));
         Same("caves", Meta["caves"]!.AsArray().Select(s => $"{(int)s![0]!},{(int)s[1]!} {(string)s[2]!}"), rocks.Caves.Select(s => $"{s.X},{s.Y} {s.Kind}"));
+
+        // Step 63: the races' homelands, and the settlements (on the map itself: these worlds are no finer than the
+        // history's grid).
+        double area = (double)Meta["area"]!;
+        var homes = Races.FindHomelands(h, again, rainfall, biomes, BiomeRules_, Cell, faultGrid, volcanoes, shores, SeaLevel,
+                                        Climate_.PeakHeightMetres, GeologyRules_, RaceRules_, Seed, area);
+        Same("homelands", Meta["homelands"]!.AsArray().Select(s => $"{(int)s![0]!},{(int)s[1]!} {(string)s[2]!}"), homes.Select(s => $"{s.X},{s.Y} {s.Kind}"));
+        var settled = Settlements.Build(h, again, temperature, biomes, BiomeRules_, SeaLevel, Climate_.PeakHeightMetres,
+                                        SettlementRules_, Seed, area, Lakes.RiverFlow);
+        Same("site scores", Load("scores"), settled.Scores, 0);
+        Same("settlements", Meta["settlements"]!.AsArray().Select(t => string.Join(" ", t!.AsArray().Select(v => Json(v!.GetValue<double>())))),
+             settled.Settlements.Select(t => $"{t.X} {t.Y} {Json(t.Score)} {t.Land} {Json(t.Food)} {t.Capacity} {t.Population}"));
+        Same("owners", Load("owner"), ToDouble(settled.Owner, v => v), 0);
     }
+
+    /// <summary>A number written in full, to compare with the generator's.</summary>
+    static string Json(double v) => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
 }

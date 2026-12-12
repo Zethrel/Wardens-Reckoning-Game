@@ -1,0 +1,347 @@
+{
+  "about": "The races of the world (game step 63): the generator's north/race_settings.py. Three groups: 'people' build towns and factions; 'special' races need places the peoples do not (the sea, cliffs, deep forest, high mountains); 'threat' races are the history's named threats and have no homelands. Each race: its group; 'lifespan' in years (null: undying); the 'biomes' its homelands may be in; optional 'places' its homelands must also be (the places of geology.json, and 'sea': shallow sea within 'sea_reach' world units of land); 'homelands', how many a small world has (more in bigger worlds, by area); 'spacing' between them in world units. A sub-race has 'of', its race, and shares its race's lifespan and homelands. The order matters: each race's homelands are drawn with its own place in the list.",
+  "races": [
+    {
+      "name": "human",
+      "group": "people",
+      "lifespan": 80,
+      "homelands": 4,
+      "spacing": 0.2,
+      "biomes": [
+        "meadow",
+        "prairie",
+        "temperate_forest",
+        "mediterranean",
+        "savanna",
+        "monsoon_forest"
+      ]
+    },
+    {
+      "name": "dwarf",
+      "group": "people",
+      "lifespan": 350,
+      "homelands": 3,
+      "spacing": 0.25,
+      "places": [
+        "mountains",
+        "hills"
+      ],
+      "biomes": [
+        "alpine_meadow",
+        "taiga",
+        "tundra",
+        "temperate_forest",
+        "cold_desert"
+      ]
+    },
+    {
+      "name": "elf",
+      "group": "people",
+      "lifespan": 750,
+      "homelands": 2,
+      "spacing": 0.3,
+      "biomes": [
+        "temperate_forest",
+        "temperate_rainforest",
+        "rainforest"
+      ]
+    },
+    {
+      "name": "halfling",
+      "group": "people",
+      "lifespan": 130,
+      "homelands": 2,
+      "spacing": 0.2,
+      "places": [
+        "lowland"
+      ],
+      "biomes": [
+        "meadow",
+        "prairie",
+        "mediterranean"
+      ]
+    },
+    {
+      "name": "gnome",
+      "group": "people",
+      "lifespan": 400,
+      "homelands": 2,
+      "spacing": 0.25,
+      "places": [
+        "hills"
+      ],
+      "biomes": [
+        "temperate_forest",
+        "meadow",
+        "alpine_meadow",
+        "taiga"
+      ]
+    },
+    {
+      "name": "orc",
+      "group": "people",
+      "lifespan": 50,
+      "homelands": 3,
+      "spacing": 0.2,
+      "biomes": [
+        "veldt",
+        "desert_scrub",
+        "cold_desert",
+        "tundra",
+        "prairie"
+      ]
+    },
+    {
+      "name": "goblin",
+      "group": "people",
+      "lifespan": 40,
+      "homelands": 3,
+      "spacing": 0.15,
+      "biomes": [
+        "swamp",
+        "marsh",
+        "taiga",
+        "temperate_forest",
+        "desert_scrub"
+      ]
+    },
+    {
+      "name": "kobold",
+      "group": "people",
+      "lifespan": 60,
+      "homelands": 2,
+      "spacing": 0.15,
+      "places": [
+        "hills"
+      ],
+      "biomes": [
+        "desert",
+        "desert_scrub",
+        "mediterranean",
+        "alpine_meadow"
+      ]
+    },
+    {
+      "name": "human_bandit",
+      "group": "people",
+      "of": "human",
+      "note": "lives by the road, from what others carry"
+    },
+    {
+      "name": "human_nomad",
+      "group": "people",
+      "of": "human",
+      "note": "follows the herds and the seasons"
+    },
+    {
+      "name": "dwarf_pirate",
+      "group": "people",
+      "of": "dwarf",
+      "note": "a dwarf of the sea halls, raiding by ship"
+    },
+    {
+      "name": "dwarf_deep",
+      "group": "people",
+      "of": "dwarf",
+      "note": "lives below ground and seldom comes up"
+    },
+    {
+      "name": "elf_wood",
+      "group": "people",
+      "of": "elf",
+      "note": "builds in the trees, not on the ground"
+    },
+    {
+      "name": "orc_raider",
+      "group": "people",
+      "of": "orc",
+      "note": "a war band that moves with the plunder"
+    },
+    {
+      "name": "merfolk",
+      "group": "special",
+      "lifespan": 200,
+      "homelands": 3,
+      "spacing": 0.25,
+      "places": [
+        "sea"
+      ],
+      "biomes": []
+    },
+    {
+      "name": "selkie",
+      "group": "special",
+      "lifespan": 120,
+      "homelands": 2,
+      "spacing": 0.25,
+      "places": [
+        "coast"
+      ],
+      "biomes": [
+        "tundra",
+        "taiga",
+        "temperate_rainforest",
+        "bog",
+        "permafrost"
+      ]
+    },
+    {
+      "name": "harpy",
+      "group": "special",
+      "lifespan": 60,
+      "homelands": 2,
+      "spacing": 0.2,
+      "places": [
+        "cliffs"
+      ],
+      "biomes": [
+        "mediterranean",
+        "desert_scrub",
+        "alpine_meadow",
+        "meadow",
+        "tundra",
+        "prairie"
+      ]
+    },
+    {
+      "name": "dryad",
+      "group": "special",
+      "lifespan": 900,
+      "homelands": 2,
+      "spacing": 0.3,
+      "biomes": [
+        "temperate_forest",
+        "temperate_rainforest",
+        "rainforest",
+        "monsoon_forest"
+      ]
+    },
+    {
+      "name": "centaur",
+      "group": "special",
+      "lifespan": 150,
+      "homelands": 2,
+      "spacing": 0.3,
+      "places": [
+        "lowland"
+      ],
+      "biomes": [
+        "prairie",
+        "savanna",
+        "veldt"
+      ]
+    },
+    {
+      "name": "giant",
+      "group": "special",
+      "lifespan": 500,
+      "homelands": 2,
+      "spacing": 0.3,
+      "places": [
+        "mountains"
+      ],
+      "biomes": [
+        "alpine_meadow",
+        "glacier",
+        "ice_field",
+        "tundra",
+        "taiga"
+      ]
+    },
+    {
+      "name": "troll",
+      "group": "special",
+      "lifespan": 300,
+      "homelands": 2,
+      "spacing": 0.25,
+      "biomes": [
+        "bog",
+        "fen",
+        "taiga",
+        "tundra"
+      ]
+    },
+    {
+      "name": "naga",
+      "group": "special",
+      "lifespan": 400,
+      "homelands": 2,
+      "spacing": 0.25,
+      "biomes": [
+        "swamp",
+        "rainforest",
+        "monsoon_forest"
+      ]
+    },
+    {
+      "name": "lizardfolk",
+      "group": "special",
+      "lifespan": 60,
+      "homelands": 2,
+      "spacing": 0.2,
+      "biomes": [
+        "marsh",
+        "swamp",
+        "fen"
+      ]
+    },
+    {
+      "name": "yeti",
+      "group": "special",
+      "lifespan": 150,
+      "homelands": 1,
+      "spacing": 0.3,
+      "biomes": [
+        "glacier",
+        "ice_field",
+        "permafrost"
+      ]
+    },
+    {
+      "name": "dragon",
+      "group": "threat",
+      "lifespan": 3000
+    },
+    {
+      "name": "lich",
+      "group": "threat",
+      "lifespan": null
+    },
+    {
+      "name": "vampire",
+      "group": "threat",
+      "lifespan": null
+    },
+    {
+      "name": "werewolf",
+      "group": "threat",
+      "lifespan": 120
+    },
+    {
+      "name": "wraith",
+      "group": "threat",
+      "lifespan": null
+    },
+    {
+      "name": "wight",
+      "group": "threat",
+      "lifespan": null
+    },
+    {
+      "name": "banshee",
+      "group": "threat",
+      "lifespan": null
+    },
+    {
+      "name": "ghoul",
+      "group": "threat",
+      "lifespan": null
+    },
+    {
+      "name": "zombie",
+      "group": "threat",
+      "lifespan": null
+    }
+  ],
+  "sea_reach": 0.03
+}

@@ -1,0 +1,4 @@
+{
+  "about": "The history (game step 63; more with step 64): the generator's north/history_settings.py. The history runs on a grid of 'history_grid' regions per world unit, however finely the map is drawn: a map with more cells than that has its heights averaged block by block, and the water, climate and biomes worked out again on the blocks.",
+  "history_grid": 128
+}

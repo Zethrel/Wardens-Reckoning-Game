@@ -19,6 +19,7 @@ sealed class JsonValues
     public double D(string key) => root[key]?.GetValue<double>() ?? throw new InvalidDataException(file + ": " + key + " missing");
     public int I(string key) => root[key]?.GetValue<int>() ?? throw new InvalidDataException(file + ": " + key + " missing");
     public string S(string key) => (string?)root[key] ?? throw new InvalidDataException(file + ": " + key + " missing");
+    public JsonObject O(string key) => root[key] as JsonObject ?? throw new InvalidDataException(file + ": " + key + " missing");
     public JsonArray A(string key) => root[key] as JsonArray ?? throw new InvalidDataException(file + ": " + key + " missing");
 }
 
@@ -40,15 +41,16 @@ public sealed record ClimateRules(double NorthTemperature, double SouthTemperatu
 }
 
 /// <summary>Lakes and runoff (step 61; content/world/lakes.json, from lake_settings.py): evaporation in millimetres a
-/// year is EvaporationAtZero + EvaporationPerDegree × the temperature, never below EvaporationLeast.</summary>
+/// year is EvaporationAtZero + EvaporationPerDegree × the temperature, never below EvaporationLeast. Water is a river from a flow
+/// of RiverFlow; a lake has a name from MinLakeSize cells.</summary>
 public sealed record LakeRules(double EvaporationAtZero, double EvaporationPerDegree, double EvaporationLeast,
-                               double SaltFlatShare, double MineralReach)
+                               double SaltFlatShare, double MineralReach, double RiverFlow, int MinLakeSize)
 {
     public static LakeRules Read(string json)
     {
         var v = new JsonValues(json, "lakes.json");
         return new LakeRules(v.D("evaporation_at_zero"), v.D("evaporation_per_degree"), v.D("evaporation_least"),
-                             v.D("salt_flat_share"), v.D("mineral_reach"));
+                             v.D("salt_flat_share"), v.D("mineral_reach"), v.D("river_flow"), v.I("min_lake_size"));
     }
 }
 
@@ -78,7 +80,7 @@ public sealed record FjordRules(double Cold, double Mountain, double Length, dou
 }
 
 /// <summary>Small helpers for grids ([row, column]) that several parts of the world maker share.</summary>
-public static class Grid
+public static partial class Grid
 {
     /// <summary>The eight neighbours of a cell, as (step across, step down), in the order every walk tries them (the
     /// generator's grids.NEIGHBOURS).</summary>
@@ -110,19 +112,36 @@ public static class Grid
     {
         if (factor == 1)
             return (double[,])grid.Clone();
-        int rows = grid.GetLength(0) / factor, columns = grid.GetLength(1) / factor;
+        return Blocks(grid, factor, grid.GetLength(0) / factor, grid.GetLength(1) / factor);
+    }
+
+    /// <summary>One value per `factor` × `factor` block: the block's average, a ragged edge counting its own cells (the
+    /// last row and column repeated to fill the block; the generator's coarse.block_mean).</summary>
+    public static double[,] BlockMean(double[,] grid, int factor) =>
+        Blocks(grid, factor, (grid.GetLength(0) + factor - 1) / factor, (grid.GetLength(1) + factor - 1) / factor);
+
+    /// <summary>The blocks' averages, added as NumPy's mean over a block adds them: each row of the block pairwise,
+    /// then the rows' sums one after another.</summary>
+    static double[,] Blocks(double[,] grid, int factor, int rows, int columns)
+    {
+        int lastRow = grid.GetLength(0) - 1, lastColumn = grid.GetLength(1) - 1;
         var result = new double[rows, columns];
+        var row = new double[factor];
         for (int r = 0; r < rows; r++)
             for (int c = 0; c < columns; c++)
             {
                 double sum = 0;
                 for (int i = 0; i < factor; i++)
+                {
                     for (int j = 0; j < factor; j++)
-                        sum += grid[r * factor + i, c * factor + j];
+                        row[j] = grid[Math.Min(r * factor + i, lastRow), Math.Min(c * factor + j, lastColumn)];
+                    sum += PairwiseSum(row);
+                }
                 result[r, c] = sum / (factor * factor);
             }
         return result;
     }
+
     /// <summary>`mask` grown by `steps` cells in every direction (the eight neighbours, each step; the generator's
     /// coasts.grow).</summary>
     public static bool[,] Grow(bool[,] mask, int steps)

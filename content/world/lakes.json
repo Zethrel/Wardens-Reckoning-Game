@@ -1,8 +1,10 @@
 {
-  "about": "Lakes and runoff (game step 61): the generator's north/lake_settings.py. Evaporation in millimetres a year: evaporation_at_zero + evaporation_per_degree x the temperature, never less than evaporation_least. Only the rain that runs off reaches the rivers: rain x e^(-evaporation / rain). salt_flat_share and mineral_reach (world units) are for the lakes' kinds (step 62): a lake whose water cannot keep it full shrinks and turns salt, and 'salt_flat_share' of the bed it leaves (the lower part) is a salt flat; a lake within 'mineral_reach' of a volcano is a mineral lake.",
+  "about": "Lakes and runoff (game step 61): the generator's north/lake_settings.py. Evaporation in millimetres a year: evaporation_at_zero + evaporation_per_degree x the temperature, never less than evaporation_least. Only the rain that runs off reaches the rivers: rain x e^(-evaporation / rain). salt_flat_share and mineral_reach (world units) are for the lakes' kinds (step 62): a lake whose water cannot keep it full shrinks and turns salt, and 'salt_flat_share' of the bed it leaves (the lower part) is a salt flat; a lake within 'mineral_reach' of a volcano is a mineral lake. A river is water with a flow of at least 'river_flow' (the generator's water_style.py); a lake counts as a named lake from 'min_lake_size' cells.",
   "evaporation_at_zero": 400,
   "evaporation_per_degree": 55,
   "evaporation_least": 100,
   "salt_flat_share": 0.5,
-  "mineral_reach": 0.012
+  "mineral_reach": 0.012,
+  "river_flow": 200,
+  "min_lake_size": 4
 }

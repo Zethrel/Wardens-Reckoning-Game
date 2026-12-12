@@ -12,7 +12,8 @@ port/land-lakes`: salt and mineral lakes, salt flats). The generator makes a sma
 little-endian doubles row after row, gzipped: the eroded heights and the rain guess, the heights after the dry lands
 and their badland strength; the land after the fjords and before the lakes' kinds (silted), its temperature and rain; the flow after the
 lakes' kinds and the dried beds and salt flats; the heights after the deltas and the flow on the new coast; and the
-biomes, landforms and coasts (each cell's number), and the fault lines. meta.json holds the rest. Given the same
+biomes, landforms and coasts (each cell's number), the fault lines, the settlements' site scores and who holds
+each cell. meta.json holds the rest. Given the same
 inputs, the C# port must give the same.
 """
 import gzip
@@ -23,7 +24,8 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import numpy as np  # noqa: E402
 from north import (climate, climate_settings, coast_settings, coasts, deltas, erosion, erosion_settings,  # noqa: E402
-                   fjords, geology, geology_settings, lake_settings, landforms, palette, plate_settings, terrain, water)
+                   fjords, geology, geology_settings, lake_settings, landforms, palette, plate_settings, race_settings,
+                   races, settlement_settings, settlements, terrain, water, water_style)
 
 SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 19
 SIZE = int(sys.argv[3]) if len(sys.argv) > 3 else 160
@@ -79,6 +81,14 @@ across = plate_settings.WORLDS["small"]["across"]
 rocks = geology.find(h, made, weather.rainfall, biomes, shape, shores, sea_level, climate_settings.PEAK_HEIGHT_METRES,
                      geology_settings, SEED, across ** 2)
 
+homes = races.find_homelands(h, made, weather.rainfall, biomes, shape, shores, sea_level,
+                             climate_settings.PEAK_HEIGHT_METRES, geology_settings, race_settings, SEED, across ** 2)
+# The settlements, on the map itself: these worlds are no finer than the history's grid (step 63's history fixture is).
+settled = settlements.build_settlements(h, made, weather, biomes, sea_level, climate_settings.PEAK_HEIGHT_METRES,
+                                        settlement_settings, SEED, across ** 2, water_style.RIVER_BANDS[0][0])
+save("scores", settled.scores)
+save("owner", [[-1 if o is None else o for o in row] for row in settled.owner])
+
 
 def features(found):
     return [[f.x, f.y, f.cells] for f in found]
@@ -96,6 +106,8 @@ meta = {
     "bays": features(shores.bays), "capes": features(shores.capes), "harbours": features(shores.harbours),
     "atolls": features(shores.atolls),
     "mines": [[s.x, s.y, s.kind] for s in rocks.mines], "caves": [[s.x, s.y, s.kind] for s in rocks.caves],
+    "homelands": [[home.x, home.y, home.kind] for home in homes],
+    "settlements": [[t.x, t.y, t.score, t.land, t.food, t.capacity, t.population] for t in settled.settlements],
 }
 (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
 kinds = {k: made.kinds.count(k) for k in ("fresh", "salt", "mineral")} if made.kinds else {}
@@ -103,4 +115,5 @@ print("wrote", folder, "seed", SEED, "size", SIZE, "| lakes", kinds, "salt flats
       "| deltas", len(built), "| landforms", np.bincount(np.asarray(forms.kind).ravel(), minlength=6).tolist(),
       "| coasts", np.bincount(np.asarray(shores.kind).ravel(), minlength=5).tolist(),
       "bays", len(shores.bays), "capes", len(shores.capes), "harbours", len(shores.harbours), "atolls", len(shores.atolls),
-      "| mines", len(rocks.mines), "caves", len(rocks.caves))
+      "| mines", len(rocks.mines), "caves", len(rocks.caves), "| homelands", len(homes),
+      "| settlements", len(settled.settlements), sum(t.population for t in settled.settlements), "people")

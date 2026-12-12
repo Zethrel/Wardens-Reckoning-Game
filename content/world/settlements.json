@@ -1,0 +1,45 @@
+{
+  "about": "Settlements (game step 63): the generator's north/settlement_settings.py. Every cell of land is scored from 0 to 1 by five parts (fresh water near, the food its biome grows, a comfortable temperature, flat land, the coast near), weighted by 'site_weights'. The best sites, at least 'min_site_score' and 'min_distance' cells of a 256 map apart, are taken, at most 'max_settlements' in a small world (more by area). Each takes the land it reaches most cheaply: a step costs 1, plus 'border_height_cost' times the height above the sea (0 at the shore, 1 at the highest peak), plus 'border_river_cost' across a river, so borders follow ridges and rivers. Its land's food ('biome_food', 'default_food' for a biome not listed) times 'people_per_food' is how many it can feed; a new settlement holds 40 to 90 % of that. 'comfortable_temperature' is the warmth people like (degrees).",
+  "site_weights": {
+    "fresh_water": 2,
+    "food": 3,
+    "climate": 1,
+    "flat_land": 1,
+    "coast": 1
+  },
+  "biome_food": {
+    "glacier": 0.0,
+    "ice_field": 0.0,
+    "permafrost": 0.05,
+    "bog": 0.15,
+    "tundra": 0.1,
+    "fen": 0.3,
+    "marsh": 0.4,
+    "swamp": 0.3,
+    "cold_desert": 0.05,
+    "desert": 0.05,
+    "desert_scrub": 0.15,
+    "alpine_meadow": 0.25,
+    "taiga": 0.25,
+    "veldt": 0.5,
+    "prairie": 0.7,
+    "temperate_rainforest": 0.35,
+    "meadow": 0.75,
+    "temperate_forest": 0.5,
+    "mediterranean": 0.55,
+    "savanna": 0.45,
+    "rainforest": 0.35,
+    "monsoon_forest": 0.5
+  },
+  "default_food": 0.3,
+  "comfortable_temperature": [
+    5,
+    25
+  ],
+  "max_settlements": 30,
+  "min_distance": 12,
+  "border_height_cost": 4,
+  "border_river_cost": 3,
+  "min_site_score": 0.4,
+  "people_per_food": 40
+}
