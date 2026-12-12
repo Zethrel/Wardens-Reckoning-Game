@@ -1,0 +1,7 @@
+{
+  "about": "Where a colony can be founded, chosen once the history is over (game step 64d; the generator's north/local_settings.py). sites: how many founding sites, at most, best first. stream_flow: a land cell whose flow (its rain and all its catchment's, on a map 256 cells wide) is at least this has a stream. lake_gap and sea_gap: a site beside a fresh lake or the sea has its map moved towards it until its middle is this many metres from the cell's edge, so the water is on the map.",
+  "sites": 24,
+  "stream_flow": 5,
+  "lake_gap": 70,
+  "sea_gap": 90
+}

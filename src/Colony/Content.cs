@@ -1769,7 +1769,7 @@ public sealed class Content
         // Local maps the game makes (step 44c1, library Review 60 E10): the generator's rules, ported.
         var localRules = LocalRules.None;
         if (Open("local_maps.json", "about", "size", "clearing", "river_offset", "river_winding", "river_width", "beach",
-                 "mud_bank", "mud_bank_scale", "landform_rough", "landform_rocks", "biome_ground") is JsonObject lm)
+                 "mud_bank", "mud_bank_scale", "landform_rough", "landform_rocks", "biome_ground", "stream_width") is JsonObject lm)
         {
             const string at = "local_maps.json";
             var biomeGround = new SortedDictionary<string, BiomeGround>(StringComparer.Ordinal);
@@ -1796,7 +1796,9 @@ public sealed class Content
                 check.Range(lm, at, "river_width") ?? (1, 1), check.Int(lm, at, "beach", 0) ?? 0,
                 check.NotNegative(lm, at, "landform_rough") ?? 0, check.NotNegative(lm, at, "landform_rocks") ?? 1, biomeGround,
                 // Mud along fresh water (step 51b, library Review 62 F6).
-                check.Range(lm, at, "mud_bank") ?? (0, 0), check.Positive(lm, at, "mud_bank_scale") ?? 12);
+                check.Range(lm, at, "mud_bank") ?? (0, 0), check.Positive(lm, at, "mud_bank_scale") ?? 12,
+                // A stream across a founding site's map (step 64d), narrower than a river.
+                check.Range(lm, at, "stream_width") ?? (1.5, 3));
         }
         if (Open("rumours.json", "about", "per_founder", "learned_years", "founders", "bandits", "distance", "certainty", "templates", "weights", "invented") is JsonObject ru)
         {

@@ -63,6 +63,9 @@ public sealed class MadeWorld
     public required List<Route> Routes { get; init; }
     /// <summary>The history's world on the map's cells.</summary>
     public required OnMap Map { get; init; }
+    /// <summary>The lands, seas, ranges and biome regions to name, found on the map before the history (named after it:
+    /// AfterHistory.NameRegions, step 64d).</summary>
+    public required List<Region> Regions { get; init; }
     /// <summary>Every people's own site score the start worked out, by people and path.</summary>
     public required IReadOnlyDictionary<(int People, string? Path), double[,]> TasteScores { get; init; }
     /// <summary>How wide the world is in world units, and its area.</summary>
@@ -137,23 +140,32 @@ public static class WorldMaker
                           : new OnMap(settled.Settlements.Select(p => (p.X, p.Y)).ToList(), powers.Deposits.Select(d => (d.X, d.Y)).ToList(),
                                       folk.Places.Select(p => (p.X, p.Y)).ToList(), routes.Select(r => r.Cells.ToList()).ToList(),
                                       folk.CultureOf, settled.Owner);
+        // The regions to name: found now, on the map, from the land and the peoples as they are before the history
+        // (each map cell's people: its holder's, on a finer map the borders bent as FineView bends them).
+        int[,] holders = onMap.Holders;
+        var peopleOf = new int[holders.GetLength(0), holders.GetLength(1)];
+        Coasts.Each(peopleOf.GetLength(0), peopleOf.GetLength(1), (r, c) => peopleOf[r, c] = folk.PeopleAt(holders[r, c]));
+        var regions = Maker.Regions.Find(h, made, biomes, rules.Biomes, peopleOf, SeaLevel, peak, rules.Regions);
         return new MadeWorld
         {
             Seed = seed, WorldSize = world, Size = size, SeaLevel = SeaLevel, Rules = rules, Shape = shape, Heights = h, Water = made,
             Temperature = temperature, Rainfall = rainfall, Biomes = biomes, Fjords = fjords, Deltas = deltas, Landforms = forms,
             Coasts = shores, Geology = rocks, Homelands = homelands, Land = land, Settled = settled, NearPlaces = near, Folk = folk,
             Powers = powers, Extras = extras, TravelKind = kind, TravelCost = cost, Routes = routes,
-            TasteScores = likes.Scores, Map = onMap,
+            TasteScores = likes.Scores, Map = onMap, Regions = regions,
         };
     }
 
     /// <summary>
     /// A whole world: made (Make), written into `folder` at year 0 (WorldFile), read back as the game reads an export,
     /// its year 0 set up (Sim's HistoryStart) and `years` years of history run by the game's own history (Sim's
-    /// YearCore), with `historySeed` for the history's dice. `progress`, if given, hears each year as it is done.
+    /// YearCore), with `historySeed` for the history's dice, then finished (AfterHistory: the regions named, the history
+    /// saved beside the world and, with `local`, the founding sites and their maps). `progress`, if given, hears each
+    /// year as it is done.
     /// </summary>
     public static Sim.Game MakeWithHistory(long seed, long historySeed, int size, string world, int years, WorldRules rules,
-                                           string folder, Action<int>? progress = null, Given? given = null)
+                                           string folder, Action<int>? progress = null, Given? given = null,
+                                           Colony.LocalRules? local = null)
     {
         var made = Make(seed, size, world, rules, given);
         WorldFile.Write(made, historySeed, folder);
@@ -164,6 +176,8 @@ public static class WorldMaker
             Sim.YearCore.RunYear(game);
             progress?.Invoke(year);
         }
+        // After the history: the regions named, the founding sites and their maps (with `local`), the history saved.
+        AfterHistory.Finish(made, game, folder, local);
         return game;
     }
 

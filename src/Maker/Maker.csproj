@@ -11,5 +11,6 @@
   <ItemGroup>
     <ProjectReference Include="../World/World.csproj" />
     <ProjectReference Include="../Sim/Sim.csproj" />
+    <ProjectReference Include="../Colony/Colony.csproj" />
   </ItemGroup>
 </Project>

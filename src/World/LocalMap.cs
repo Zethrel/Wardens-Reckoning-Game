@@ -63,6 +63,39 @@ public sealed class LocalMap
         };
     }
 
+    /// <summary>The letters a local map file gives its surfaces and things (the generator's local_settings.py SURFACES
+    /// and THINGS).</summary>
+    public static readonly IReadOnlyDictionary<string, char> SurfaceLetters = new Dictionary<string, char>
+    {
+        ["grass"] = 'g', ["rough"] = 'r', ["sand"] = 'a', ["snow"] = 'n', ["mud"] = 'm', ["fresh_water"] = 'w',
+        ["salt_water"] = 's',
+    };
+    public static readonly IReadOnlyDictionary<string, char> ThingLetters = new Dictionary<string, char>
+    {
+        ["tree"] = 'T', ["rock"] = 'R',
+    };
+
+    /// <summary>This map as a local map file holds it (the generator's local/site-NN.json; game step 64d writes the
+    /// founding sites of a world the game made), as founding site `site` with its `score`. Read reads it back.</summary>
+    public JsonObject ToJson(int site, double score)
+    {
+        string Row(int y, Func<int, char> letter) => new(Enumerable.Range(0, Size).Select(x => letter(y * Size + x)).ToArray());
+        char SurfaceLetter(int i) => SurfaceLetters.TryGetValue(surfaces[i], out char l) ? l
+            : throw new InvalidOperationException("no letter for the surface \"" + surfaces[i] + "\"");
+        char ThingLetter(int i) => things[i] is null ? '.' : ThingLetters.TryGetValue(things[i]!, out char l) ? l
+            : throw new InvalidOperationException("no letter for the thing \"" + things[i] + "\"");
+        return new JsonObject
+        {
+            ["format"] = Format, ["version"] = SupportedVersion, ["site"] = site, ["score"] = score,
+            ["x"] = X, ["y"] = Y, ["size"] = Size, ["metres_per_cell"] = MetresPerCell,
+            ["biome"] = Biome, ["fresh_water"] = FreshWater, ["water"] = Water,
+            ["surfaces"] = new JsonObject(SurfaceLetters.Select(p => KeyValuePair.Create(p.Value.ToString(), (JsonNode?)p.Key))),
+            ["things"] = new JsonObject(ThingLetters.Select(p => KeyValuePair.Create(p.Value.ToString(), (JsonNode?)p.Key))),
+            ["ground"] = new JsonArray(Enumerable.Range(0, Size).Select(y => (JsonNode?)Row(y, SurfaceLetter)).ToArray()),
+            ["on_ground"] = new JsonArray(Enumerable.Range(0, Size).Select(y => (JsonNode?)Row(y, ThingLetter)).ToArray()),
+        };
+    }
+
     /// <summary>Reads and checks a local map file: its format and version, its size, and that every row is as long
     /// as the map is wide and uses only the letters its keys give. Throws WorldFileException saying what is wrong.</summary>
     public static LocalMap Read(string path)

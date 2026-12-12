@@ -6,6 +6,7 @@
   "river_offset": 30,
   "river_winding": 18,
   "river_width": [4, 8],
+  "stream_width": [1.5, 3],
   "beach": 4,
   "mud_bank": [2, 4],
   "mud_bank_scale": 12.0,

@@ -88,3 +88,22 @@ world in eleven over 300 years). Seed 7 at 256 was struck in year 185 (136,386 p
 people each, fell into ruin together nine years later, after ten years below the ruin size (`ruin_years`). Seed 11 at
 512 was struck in year 3 and was held at the floor (1,000 people) for its first years, then filled by 16 bands. In the
 other 19, the world never came near the line, so neither part acted.
+
+## Step 64d: founding sites and regions
+
+The seven seeds at 256 cells, 300 years, finished by `AfterHistory` (12 December 2026, cloud). "Water" is what each
+site's map was moved to (`ToWater`); "Folder" the whole world folder, the history save and site maps included:
+
+| Seed | Founding sites | With fresh water | Water | Regions named | Folder |
+|---|---|---|---|---|---|
+| 7 | 24 | 10 | stream 10, sea 3, none 11 | 14 | 11.9 MB |
+| 11 | 10 | 3 | stream 3, sea 1, none 6 | 12 | 8.6 MB |
+| 23 | 4 | 1 | stream 1, sea 3 | 14 | 8.5 MB |
+| 42 | 24 | 10 | stream 10, sea 4, none 10 | 12 | 12.2 MB |
+| 5 | 24 | 8 | stream 8, sea 9, none 7 | 22 | 11.4 MB |
+| 99 | 24 | 9 | stream 9, sea 2, none 13 | 12 | 13.0 MB |
+| 123 | 17 | 5 | stream 5, sea 5, none 7 | 11 | 10.1 MB |
+
+The generator's (its docs/port-reference.md): 10 to 24 sites, 0 to 7 with fresh water. The game's are 4 to 24, 1 to
+10 with fresh water: fewer sites on one world (seed 23), and more by fresh water, every one of them by a stream (why
+the game's worlds give more stream sites is not measured yet). No site of the seven lies by a river or a lake.

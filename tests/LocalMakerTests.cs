@@ -169,4 +169,25 @@ public class LocalMakerTests
         var sea = LocalMaker.Make(World, sx, sy, Rules, side: (1, 0), gap: 60);
         Assert.DoesNotContain("mud", sea.Surfaces);
     }
+    [Fact]
+    public void A_stream_crosses_a_stream_cell_narrower_than_a_river()
+    {
+        // Step 64d: a land cell marked as a stream gets a band of fresh water across it, 1.5 to 3 m wide; without the
+        // mark, the same cell has none.
+        var water = World.Grid("water");
+        var (x, y) = First((cx, cy) => cx >= 2 && cy >= 2 && cx < World.Size - 2 && cy < World.Size - 2
+                                       && Enumerable.Range(cx - 2, 5).All(ax => Enumerable.Range(cy - 2, 5).All(ay => water[ax, ay] == 0)));
+        var streams = new bool[World.Size, World.Size];
+        streams[y, x] = true;
+        var plain = LocalMaker.Make(World, x, y, Rules);
+        var stream = LocalMaker.Make(World, x, y, Rules, streams: streams);
+        Assert.False(plain.FreshWater);
+        Assert.True(stream.FreshWater);
+        Assert.Equal("stream", stream.Water);
+        // With nothing wet around, it runs from top to bottom: about as many tiles of water as its width in each of
+        // the map's rows (a little more where it winds), far less than a river's 4 to 8.
+        double perRow = Enumerable.Range(0, stream.Size * stream.Size)
+                                  .Count(i => stream.SurfaceAt(i % stream.Size, i / stream.Size) == "fresh_water") / (double)stream.Size;
+        Assert.InRange(perRow, 1.0, 4.0);
+    }
 }

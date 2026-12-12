@@ -11,7 +11,8 @@ public sealed record BiomeGround(string Surface, double Rough, double Trees, dou
 /// <summary>How the game makes local maps (step 44c1, content/local_maps.json).</summary>
 public sealed record LocalRules(int Size, int Clearing, double RiverOffset, double RiverWinding, (double Low, double High) RiverWidth,
                                 int Beach, double LandformRough, double LandformRocks, IReadOnlyDictionary<string, BiomeGround> Ground,
-                                (double Low, double High) MudBank = default, double MudBankScale = 12)
+                                (double Low, double High) MudBank = default, double MudBankScale = 12,
+                                (double Low, double High) StreamWidth = default)
 {
     public static readonly LocalRules None = new(256, 14, 30, 18, (4, 8), 4, 0.3, 3, new Dictionary<string, BiomeGround>());
 }
@@ -47,9 +48,11 @@ public static class LocalMaker
 
     /// <summary>The local map of world cell (cx, cy). With `side` (dx, dy), the map moves towards that side of the
     /// cell until its middle is `gap` metres from the edge, as the generator moves a founding site to the water beside
-    /// it (its to_water); without, the map is centred on the cell.</summary>
+    /// it (its to_water); without, the map is centred on the cell. `streams`, [y, x] (step 64d: known only while the
+    /// game makes a world, from its water's flow), marks the land cells a stream runs through: a stream cell gets a
+    /// narrower band of fresh water (StreamWidth) as a river cell gets a river.</summary>
     public static LocalMap Make(ExportedWorld world, int cx, int cy, LocalRules rules, (int Dx, int Dy)? side = null,
-                                double gap = 0)
+                                double gap = 0, bool[,]? streams = null)
     {
         int size = world.Size, n = rules.Size;
         double metres = world.MetresPerCell ?? 1_000_000.0 / size;
@@ -122,10 +125,10 @@ public static class LocalMaker
                 fresh[i] = freshLake;
             }
         string? water = null;
-        if (waterGrid[cx, cy] == 3)
+        if (Running(waterGrid, streams, cx, cy) is string running)
         {
-            River(world, cx, cy, xs, ys, metres, seedHere, dice, rules, fresh);
-            water = "river";
+            River(world, cx, cy, xs, ys, metres, seedHere, dice, rules, fresh, running, streams);
+            water = running;
         }
         var wet = new bool[n * n];
         for (int i = 0; i < n * n; i++)
@@ -183,18 +186,18 @@ public static class LocalMaker
     // A river across a river cell: a winding band of fresh water from the side of the higher wet cell beside it to
     // the side of the lower, passing river_offset metres from the middle (the generator's river()).
     static void River(ExportedWorld world, int cx, int cy, double[] xs, double[] ys, double metres, long seed, Dice dice,
-                      LocalRules rules, bool[] fresh)
+                      LocalRules rules, bool[] fresh, string kind = "river", bool[,]? streams = null)
     {
         int size = world.Size, n = xs.Length;
         var height = world.Grid("height");
         var waterGrid = world.Grid("water");
         var around = Around.Select(d => (X: cx + d.Dx, Y: cy + d.Dy)).Where(c => c.X >= 0 && c.Y >= 0 && c.X < size && c.Y < size).ToList();
-        var wet = around.Where(c => waterGrid[c.X, c.Y] is 1 or 2 or 3).ToList();
+        var wet = around.Where(c => waterGrid[c.X, c.Y] is 1 or 2 || Running(waterGrid, streams, c.X, c.Y) != null).ToList();
         (int X, int Y) up, down;
         if (wet.Count > 0)
         {
             down = wet.OrderBy(c => height[c.X, c.Y]).ThenBy(c => c.Y).ThenBy(c => c.X).First();
-            var ups = wet.Where(c => waterGrid[c.X, c.Y] == 3 && c != down).ToList();
+            var ups = wet.Where(c => Running(waterGrid, streams, c.X, c.Y) != null && c != down).ToList();
             up = ups.Count > 0 ? ups.OrderByDescending(c => height[c.X, c.Y]).ThenBy(c => c.Y).ThenBy(c => c.X).First()
                                : (2 * cx - down.X, 2 * cy - down.Y);
         }
@@ -209,7 +212,8 @@ public static class LocalMaker
         double vx = -uy, vy = ux;
         double middleX = (cx + 0.5) * metres, middleY = (cy + 0.5) * metres;
         int side = dice.Random() < 0.5 ? 1 : -1;
-        double width = dice.Uniform(rules.RiverWidth.Low, rules.RiverWidth.High);
+        var (low, high) = kind == "river" ? rules.RiverWidth : rules.StreamWidth;
+        double width = dice.Uniform(low, high);
         var steps = Enumerable.Range(-n, 2 * n).Select(v => v / 60.0).ToArray();
         var winding = Noise.FractalAxes(steps, new[] { 0.5 }, seed + 2, octaves: 3);
         for (int y = 0; y < n; y++)
@@ -223,6 +227,11 @@ public static class LocalMaker
                     fresh[y * n + x] = true;
             }
     }
+
+    // What runs through world cell (x, y): "river" (the world map's own), "stream" (marked in `streams`), or null. A cell
+    // of the sea or a lake has neither (the generator's running()).
+    static string? Running(World.Grid water, bool[,]? streams, int x, int y) =>
+        water[x, y] == 3 ? "river" : streams != null && water[x, y] == 0 && streams[y, x] ? "stream" : null;
 
     // The tiles within `reach` tiles (across, down, or both, a step at a time) of a tile in `mask`.
     static bool[] Near(bool[] mask, int n, int reach)
